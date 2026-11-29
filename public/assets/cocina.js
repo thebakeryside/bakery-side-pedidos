@@ -2,6 +2,7 @@ import { sb, api, $, $$, money, esc, hhmm, when, dayLabel, orderRange, toast, wa
 import { requireLogin, loginHTML } from "./auth.js";
 import { renderManual, manualIncoming } from "./manual.js?v=15";
 import { renderQuotes } from "./cotizaciones.js";
+import { renderRecipes } from "./recetas.js?v=1";
 
 $("#loginSlot").innerHTML = loginHTML("Panel de cocina");
 
@@ -186,6 +187,8 @@ function render(force = false) {
   if (S.tab === "nuevo") { if (v.dataset.on !== "nuevo") { v.dataset.on = "nuevo"; renderManual(v); } return; }
   // cotizaciones: tampoco se redibuja cuando entra un pedido (se perdería lo que se está escribiendo)
   if (S.tab === "cotizaciones") { if (v.dataset.on !== "cotizaciones") { v.dataset.on = "cotizaciones"; renderQuotes(v); } return; }
+  // recetas (modo cocina): no se redibuja con los pedidos que entran
+  if (S.tab === "recetas") { if (v.dataset.on !== "recetas") { v.dataset.on = "recetas"; renderRecipes(v); } return; }
   v.dataset.on = S.tab;
   if (S.tab === "pedidos") {
     const today = new Date().toLocaleDateString("es-EC", { timeZone: "America/Guayaquil" });

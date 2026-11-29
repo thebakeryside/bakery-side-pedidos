@@ -44,6 +44,10 @@ Cocina → Cotizaciones (y Master → Cotizaciones), solo para la cuenta master 
 - **Piso** (45 %): ningún descuento automático deja menos; bajarlo a mano pide confirmación.
 - **Tramos** por cantidad (se suma la categoría) y **tope por producto** (`products.quote_max_disc`; bebidas 10 %). Se editan en Cotizaciones → Reglas de descuento (tabla `quote_rules`).
 
+## Recetas (modo cocina)
+
+Cocina → 📖 Recetas, pensado para el celular. Lee las recetas de Master → Costos con `kitchen_recipes()` (sin costos; cualquier cuenta de cocina) y guarda los pasos con `save_recipe_steps()` en `cost_recipes.steps` (migración 051). Pantalla oscura y siempre encendida (Screen Wake Lock), lote ×½–×3 o "quiero N", ingredientes con check, paso a paso con botones grandes, tocar a la derecha o deslizar, temporizadores con alarma. Código en `recetas.js` y `recetas.css`.
+
 ## Extensión "TBS · Mapas de WhatsApp"
 
 `extension/tbs-mapas-whatsapp/` (Chrome, se carga como extensión descomprimida en la laptop de cocina). Cuando la app de WhatsApp para computadora abre una ubicación en el navegador, la extensión la manda a Cocina: si `/cocina` ya está abierta le envía el evento `tbs-ubicacion`; si no, abre `/cocina?ubicacion=lat,lng`. Cocina abre "＋ Pedido WhatsApp" (`manualIncoming` en `manual.js`) con la ubicación y el envío calculado; si el formulario ya tenía un cliente con ubicación, ese pedido pasa a Borradores. Instrucciones en `LEEME.txt`.

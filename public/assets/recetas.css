@@ -1,0 +1,98 @@
+@charset "utf-8";
+/* The Bakery Side · Cocina → Recetas (modo cocina, celular primero) */
+.rk-head { margin: 14px 0 12px; }
+.rk-search { font-size: 18px; padding: 14px 16px; }
+.rk-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.rk-card { display: grid; gap: 4px; text-align: left; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; min-height: 88px; }
+.rk-card b { font-size: 19px; }
+.rk-card span { color: var(--text-2); }
+.rk-card small { color: var(--text-2); }
+.rk-card em { color: #E0A15A; font-style: normal; }
+.rk-card:active { transform: scale(.98); }
+
+/* pantalla completa, oscura y con letra grande */
+body.rk-open { overflow: hidden; }
+.rk { position: fixed; inset: 0; z-index: 1000; background: #14100E; color: #F6F7DE; display: flex; flex-direction: column;
+  font-family: Archivo, system-ui, sans-serif; padding-top: env(safe-area-inset-top); }
+.rk button { font: inherit; color: inherit; }
+.rk-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+.rk-x { background: none; border: 0; font-size: 18px; font-weight: 600; padding: 10px 6px; color: #F6F7DE; cursor: pointer; }
+.rk-wake, .rk-prog { font-size: 14px; color: #CFC9B6; }
+.rk-body { flex: 1; overflow-y: auto; padding: 4px 18px 120px; -webkit-overflow-scrolling: touch; }
+.rk-title { font-family: "Bebas Neue", Archivo, sans-serif; font-size: 40px; line-height: 1; letter-spacing: .5px; margin: 4px 0 14px; font-weight: 400; }
+.rk-sub { font-size: 20px; margin: 22px 0 10px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.rk-sub small { font-size: 14px; color: #CFC9B6; font-weight: 400; }
+
+.rk-batch { display: grid; gap: 10px; background: #221B17; border-radius: 16px; padding: 12px; }
+.rk-mult { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.rk-mult button { padding: 14px 0; border-radius: 12px; border: 1px solid #4A3B32; background: #2C231E; font-size: 20px; font-weight: 700; cursor: pointer; }
+.rk-mult button[aria-pressed="true"] { background: #F6F7DE; color: #14100E; border-color: #F6F7DE; }
+.rk-want { display: flex; align-items: center; gap: 8px; font-size: 18px; flex-wrap: wrap; }
+.rk-want input { width: 90px; font: inherit; font-size: 22px; font-weight: 700; text-align: center; padding: 8px; border-radius: 10px; border: 1px solid #4A3B32; background: #14100E; color: #F6F7DE; }
+
+.rk-ing { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rk-ing button { width: 100%; display: grid; grid-template-columns: minmax(96px, auto) 1fr; gap: 14px; align-items: center; text-align: left;
+  padding: 14px 16px; border-radius: 14px; border: 1px solid #3A2E27; background: #1E1814; cursor: pointer; font-size: 20px; }
+.rk-q { font-weight: 700; font-size: 24px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rk-ing button[aria-pressed="true"] { opacity: .38; }
+.rk-ing button[aria-pressed="true"] .rk-n { text-decoration: line-through; }
+.rk-ing button[aria-pressed="true"] .rk-q::before { content: "\2713  "; color: #9CC48A; }
+.rk-link { background: none; border: 0; color: #E0A15A !important; font-size: 16px; padding: 12px 0; cursor: pointer; text-decoration: underline; }
+.rk-notes { margin-top: 14px; background: #1E1814; border-radius: 14px; padding: 12px 14px; font-size: 16px; line-height: 1.45; }
+.rk-notes summary { cursor: pointer; color: #CFC9B6; }
+.rk-steps { margin: 0; padding-left: 26px; display: grid; gap: 6px; font-size: 18px; }
+.rk-steps button { background: none; border: 0; text-align: left; padding: 8px 0; line-height: 1.4; cursor: pointer; }
+.rk-steps em { color: #E0A15A; font-style: normal; white-space: nowrap; }
+.rk-empty { font-size: 18px; color: #CFC9B6; }
+
+.rk-bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #14100E 30%); display: grid; gap: 10px; }
+.rk-bar.two { grid-template-columns: 1fr 1.6fr; }
+.rk-go, .rk-prev { padding: 20px 10px; border-radius: 18px; border: 0; font-size: 21px; font-weight: 700; cursor: pointer; }
+.rk-go { background: #F6F7DE; color: #14100E !important; }
+.rk-prev { background: #2C231E; }
+.rk-prev:disabled { opacity: .35; }
+
+/* paso a paso */
+.rk-dots { display: flex; gap: 4px; padding: 0 14px 8px; }
+.rk-dots i { flex: 1; height: 5px; border-radius: 3px; background: #3A2E27; }
+.rk-dots i.d { background: #8A7A6B; }
+.rk-dots i.on { background: #F6F7DE; }
+.rk-stepbox { flex: 1; overflow-y: auto; padding: 18px 20px 150px; display: flex; flex-direction: column; gap: 18px; }
+.rk-steptext { font-size: clamp(26px, 7.4vw, 44px); line-height: 1.25; font-weight: 600; margin: 0; }
+.rk-stepings { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-stepings span { background: #2C231E; border-radius: 12px; padding: 10px 14px; font-size: 19px; }
+.rk-stepings b { font-size: 22px; }
+.rk-tstart { align-self: flex-start; padding: 16px 22px; border-radius: 16px; border: 2px solid #E0A15A; background: transparent; color: #E0A15A !important; font-size: 22px; font-weight: 700; cursor: pointer; }
+.rk-tstart.on { background: #E0A15A; color: #14100E !important; }
+.rk-last { font-size: 20px; color: #9CC48A; margin: 0; }
+.rk-ingbtn { position: fixed; right: 14px; bottom: calc(100px + env(safe-area-inset-bottom)); padding: 12px 16px; border-radius: 999px; border: 1px solid #4A3B32; background: #221B17; font-size: 16px; cursor: pointer; }
+
+/* temporizadores siempre visibles */
+.rk-timers { display: flex; gap: 8px; overflow-x: auto; padding: 0 14px 10px; }
+#rkListTimers .rk-timers { padding: 12px 0 0; }
+.rk-timer { flex: 0 0 auto; display: grid; grid-template-columns: auto auto; column-gap: 10px; align-items: center; text-align: left;
+  padding: 8px 12px; border-radius: 14px; border: 0; background: #E0A15A; color: #14100E !important; cursor: pointer; }
+.rk-tt { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; grid-row: span 2; }
+.rk-tl { font-size: 13px; line-height: 1.2; max-width: 170px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rk-tx { font-size: 12px; opacity: .6; }
+.rk-timer.soon { background: #F2C14E; }
+.rk-timer.done { background: #E5484D; color: #fff !important; animation: rkblink 1s infinite; }
+@keyframes rkblink { 50% { opacity: .55; } }
+
+.rk-sheet { position: fixed; inset: 0; z-index: 1001; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; }
+.rk-sheet-in { width: 100%; max-height: 80vh; overflow-y: auto; background: #1A1411; border-radius: 22px 22px 0 0; padding: 12px 14px calc(18px + env(safe-area-inset-bottom)); }
+.rk-sheet-h { display: flex; justify-content: space-between; align-items: center; font-size: 20px; margin-bottom: 8px; }
+
+.rk-alarm { position: fixed; inset: 0; z-index: 2000; background: rgba(229,72,77,.94); color: #fff; display: grid; place-items: center; text-align: center; padding: 24px; cursor: pointer; }
+.rk-alarm b { font-size: 46px; display: block; }
+.rk-alarm p { font-size: 24px; margin: 10px 0 26px; }
+.rk-alarm .rk-go { background: #fff; color: #14100E !important; padding: 20px 34px; }
+
+.rk-ta { width: 100%; font-size: 18px; line-height: 1.5; min-height: 300px; background: #1E1814; color: #F6F7DE; border: 1px solid #3A2E27; border-radius: 14px; padding: 12px; }
+.rk .muted { color: #CFC9B6; font-size: 16px; line-height: 1.45; }
+.rk .err { color: #FF8A8A; }
+
+@media (min-width: 900px) {
+  .rk-body { max-width: 760px; margin: 0 auto; width: 100%; }
+  .rk-stepbox { max-width: 900px; margin: 0 auto; width: 100%; }
+}
