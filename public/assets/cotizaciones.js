@@ -11,13 +11,13 @@ const pct = (x, d = 0) => (x == null || !isFinite(x) ? "—" : `${(x * 100).toFi
 const num = (v) => Number(String(v ?? "").replace(",", ".")) || 0;
 const uid = () => crypto.randomUUID?.() || String(Date.now() + Math.random());
 
-const Q = { view: "lista", rules: null, cost: null, prods: [], cats: [], list: [], cur: null, iva: 0.15, root: null, filter: "" };
+const Q = { freeMin: 0, view: "lista", rules: null, cost: null, prods: [], cats: [], list: [], cur: null, iva: 0.15, root: null, filter: "" };
 
 // ---------- datos ----------
 async function load() {
   const [rules, st, items, recipes, ri, pres, pi, prods, list] = await Promise.all([
     sb.from("quote_rules").select("*").single(),
-    sb.from("settings").select("iva_rate").single(),
+    sb.from("settings").select("iva_rate,free_ship_min").single(),
     sb.from("cost_items").select("*"),
     sb.from("cost_recipes").select("*").order("name"),
     sb.from("cost_recipe_items").select("*"),
@@ -30,6 +30,7 @@ async function load() {
   if (err) throw err.error;
   Q.rules = normRules(rules.data);
   Q.iva = Number(st.data.iva_rate ?? 0.15);
+  Q.freeMin = Number(st.data.free_ship_min || 0);
   Q.cost = costIndex({ items: items.data, recipes: recipes.data, ri: ri.data, pres: pres.data, pi: pi.data, iva: Q.iva });
   Q.prods = prods.data.filter((p) => Number(p.price) > 0 && !/sorpresa/i.test(p.name))
     .sort((a, b) => (a.categories?.sort ?? 99) - (b.categories?.sort ?? 99) || (a.sort ?? 0) - (b.sort ?? 0));
@@ -120,10 +121,13 @@ function openEditor(q) {
   Q.cur = q ? {
     ...q, items: (q.items || []).map((i) => ({ ...i, key: uid() })),
     deposit_pct: Number(q.deposit_pct ?? Q.rules.deposit_pct), delivery_fee: Number(q.delivery_fee || 0),
+    delivery_list: q.delivery_list == null ? Number(q.delivery_fee || 0) : Number(q.delivery_list),
+    delivery_cost: q.delivery_cost == null ? "" : Number(q.delivery_cost),
+    ship_free: q.delivery_list != null && Number(q.delivery_list) > 0 && Number(q.delivery_fee || 0) < 0.005, ship_touched: !!q.id,
     valid_until: q.valid_until || addDays(Q.rules.valid_days),
   } : {
     id: null, status: "borrador", customer_name: "", customer_phone: "", customer_email: "", event_date: null,
-    delivery: "por_definir", delivery_address: "", delivery_fee: 0, items: [], notes: "", internal_notes: "",
+    delivery: "por_definir", delivery_address: "", delivery_fee: 0, delivery_list: 0, delivery_cost: "", ship_free: false, ship_touched: false, items: [], notes: "", internal_notes: "",
     deposit_pct: Q.rules.deposit_pct, valid_until: addDays(Q.rules.valid_days), terms: Q.rules.terms,
   };
   Q.view = "editar"; Q.prodSearch = ""; draw();
@@ -145,8 +149,27 @@ function calcInput() {
 }
 function calc() {
   const priced = priceLines(calcInput(), Q.rules);
-  const t = totals(priced, { fee: Q.cur.delivery === "domicilio" ? Q.cur.delivery_fee : 0, packaging: Q.rules.packaging_cost, deposit: Q.cur.deposit_pct });
+  const sh = ship(priced);
+  const t = totals(priced, { fee: sh.fee, packaging: Q.rules.packaging_cost, deposit: Q.cur.deposit_pct });
+  // ganancia: productos + lo que paga el cliente de envío − costos − lo que se le paga al motorizado
+  t.ship = sh;
+  t.profit = r2(t.subtotal + sh.fee - t.cost_total - sh.cost);
+  t.margin = t.subtotal > 0 ? t.profit / t.subtotal : null;
+  t.saved = r2(t.discount + sh.gift);
   return { priced, t };
+}
+
+// Envío: valor normal (lo ve el cliente), lo que paga (0 si es regalo) y costo del motorizado (solo master)
+function ship(priced) {
+  const c = Q.cur;
+  if (c.delivery !== "domicilio") return { list: 0, fee: 0, cost: 0, gift: 0, free: false, autoFree: false };
+  const subtotal = priced.reduce((s, l) => s + l.line_total, 0);
+  const autoFree = Q.freeMin > 0 && subtotal >= Q.freeMin - 1e-9;
+  if (!c.ship_touched) c.ship_free = autoFree;                   // se marca sola si pasa el mínimo de Ajustes
+  const list = r2(num(c.delivery_list));
+  const fee = c.ship_free ? 0 : list;
+  const cost = c.delivery_cost === "" || c.delivery_cost == null ? list : r2(num(c.delivery_cost));
+  return { list, fee, cost, gift: r2(Math.max(0, list - fee)), free: c.ship_free, autoFree };
 }
 
 function drawEditor() {
@@ -166,7 +189,9 @@ function drawEditor() {
         <div class="chips">${[["por_definir", "Por definir"], ["domicilio", "A domicilio"], ["retiro", "Retira en local"]].map(([k, l]) => `<label class="chip"><input type="radio" name="qDel" value="${k}"${c.delivery === k ? " checked" : ""}> ${l}</label>`).join("")}</div>
         <div class="form-grid" id="qDelBox" ${c.delivery === "domicilio" ? "" : "hidden"} style="margin-top:8px">
           <div><label class="f" for="qAddr">Dirección o sector</label><input class="in" id="qAddr" value="${esc(c.delivery_address || "")}"></div>
-          <div><label class="f" for="qFee">Envío a cobrar ($)</label><input class="in" id="qFee" inputmode="decimal" value="${c.delivery_fee || ""}" placeholder="0.00"></div>
+          <div><label class="f" for="qFee">Valor del envío ($) <span class="hint">(lo ve el cliente)</span></label><input class="in" id="qFee" inputmode="decimal" value="${c.delivery_list || ""}" placeholder="0.00"></div>
+          <div><label class="f" for="qShipCost">Pago al motorizado ($) <span class="hint">(solo usted; vacío = el valor del envío)</span></label><input class="in" id="qShipCost" inputmode="decimal" value="${c.delivery_cost === "" || c.delivery_cost == null ? "" : c.delivery_cost}" placeholder="igual al envío"></div>
+          <div style="align-self:end"><label class="chip"><input type="checkbox" id="qShipFree"${c.ship_free ? " checked" : ""}> 🎁 Envío gratis (regalo)</label><p class="muted small" id="qShipHint" style="margin:4px 0 0"></p></div>
         </div>
       </div>
 
@@ -209,9 +234,11 @@ function drawEditor() {
 
 function wireEditor() {
   const c = Q.cur;
-  const bind = (id, key, fn = (v) => v) => { const el = $(id); el.oninput = () => { c[key] = fn(el.value); if (["delivery_fee", "deposit_pct"].includes(key)) drawSum(); }; };
+  const bind = (id, key, fn = (v) => v) => { const el = $(id); el.oninput = () => { c[key] = fn(el.value); if (["delivery_list", "delivery_cost", "deposit_pct"].includes(key)) drawSum(); }; };
   bind("#qName", "customer_name"); bind("#qPhone", "customer_phone"); bind("#qEmail", "customer_email");
-  bind("#qEvent", "event_date", (v) => v || null); bind("#qAddr", "delivery_address"); bind("#qFee", "delivery_fee", num);
+  bind("#qEvent", "event_date", (v) => v || null); bind("#qAddr", "delivery_address"); bind("#qFee", "delivery_list", num); bind("#qShipCost", "delivery_cost", (v) => (v.trim() === "" ? "" : num(v)));
+  $("#qShipFree").onchange = (e) => { c.ship_free = e.target.checked; c.ship_touched = true; drawSum(); };
+  const ph = $("#qPhone"); ph.onblur = () => { const n = normPhoneEC(ph.value); if (n.length === 10) { ph.value = n; c.customer_phone = n; } };
   bind("#qValid", "valid_until", (v) => v || null); bind("#qDep", "deposit_pct", (v) => Math.min(1, Math.max(0, num(v) / 100)));
   bind("#qNotes", "notes"); bind("#qInternal", "internal_notes"); bind("#qTerms", "terms");
   $$('input[name="qDel"]').forEach((r) => (r.onchange = () => { c.delivery = r.value; $("#qDelBox").hidden = r.value !== "domicilio"; drawSum(); }));
@@ -365,17 +392,21 @@ function drawSum() {
       <div class="line"><span>Precio normal</span><span class="tabnum">${money(t.subtotal_list)}</span></div>
       ${t.discount > 0 ? `<div class="line"><span>Descuento por cantidad (${pct(t.subtotal_list ? t.discount / t.subtotal_list : 0, 1)})</span><span class="tabnum">−${money(t.discount)}</span></div>` : ""}
       <div class="line"><span>Productos</span><span class="tabnum">${money(t.subtotal)}</span></div>
-      <div class="line"><span>Envío</span><span class="tabnum">${Q.cur.delivery === "domicilio" ? money(t.fee) : Q.cur.delivery === "retiro" ? "Retira" : "Por definir"}</span></div>
+      <div class="line"><span>Envío${t.ship.free ? " (regalo)" : ""}</span><span class="tabnum">${Q.cur.delivery === "domicilio" ? (t.ship.gift > 0 ? `<s class="muted">${money(t.ship.list)}</s> ${t.fee > 0 ? money(t.fee) : "<b style=\"color:var(--ok)\">GRATIS</b>"}` : money(t.fee)) : Q.cur.delivery === "retiro" ? "Retira" : "Por definir"}</span></div>
       <div class="line total"><span>Total</span><span class="tabnum">${money(t.total)}</span></div>
+      ${t.saved > 0 ? `<div class="line"><span style="color:var(--ok)">El cliente ahorra en total</span><span class="tabnum" style="color:var(--ok)">${money(t.saved)}</span></div>` : ""}
       <div class="line"><span class="muted">Anticipo (${pct(Q.cur.deposit_pct)})</span><span class="tabnum muted">${money(t.deposit)}</span></div>
     </div>
     <div class="qprofit">
-      <div><span class="muted small">Costo + empaque</span><b class="tabnum">${money(t.cost_total)}</b></div>
+      <div><span class="muted small">Costo + empaque${t.ship.cost > 0 ? " + motorizado" : ""}</span><b class="tabnum">${money(r2(t.cost_total + t.ship.cost))}</b></div>
       <div><span class="muted small">Ganancia</span><b class="tabnum ${t.profit < 0 ? "bad" : ""}">${money(t.profit)}</b></div>
       <div><span class="muted small">Margen</span><b><span class="mchip ${mLevel(t.margin)}">${pct(t.margin)}</span></b></div>
     </div>
     ${t.uncosted ? `<p class="small warn" style="margin:8px 0 0">⚠️ ${t.uncosted} producto${t.uncosted > 1 ? "s" : ""} sin costo: la ganancia real es menor a la que se muestra.</p>` : ""}
     ${bad.length ? `<p class="small bad" style="margin:8px 0 0">⛔ ${bad.map((l) => esc(l.name || "Producto")).join(", ")} ${bad.length > 1 ? "están" : "está"} por debajo del piso de ${pct(Q.rules.floor_margin)}. Para guardar así tendrá que confirmarlo.</p>` : ""}`;
+  const fb = $("#qShipFree"); if (fb) fb.checked = !!Q.cur.ship_free;
+  const hint = $("#qShipHint");
+  if (hint) hint.textContent = Q.cur.delivery !== "domicilio" ? "" : !(t.ship.list > 0) ? "Ponga el valor del envío para que el cliente vea cuánto se ahorra." : t.ship.autoFree ? `Pasa de ${money(Q.freeMin)} en productos: le toca envío gratis.` : Q.freeMin > 0 ? `Envío gratis desde ${money(Q.freeMin)} en productos.` : "";
 }
 
 // ---------- guardar y enviar ----------
@@ -404,7 +435,8 @@ async function save(sendWhatsApp) {
   const row = {
     customer_name: s.customer_name?.trim() || null, customer_phone: phone, customer_email: s.customer_email?.trim() || null,
     event_date: s.event_date || null, delivery: s.delivery, delivery_address: s.delivery_address?.trim() || null,
-    delivery_fee: s.delivery === "domicilio" ? s.fee : 0, items: s.items, notes: s.notes?.trim() || null, internal_notes: s.internal_notes?.trim() || null,
+    delivery_fee: s.delivery === "domicilio" ? s.fee : 0,
+    delivery_list: s.delivery === "domicilio" ? s.ship.list : null, delivery_cost: s.delivery === "domicilio" ? s.ship.cost : null, items: s.items, notes: s.notes?.trim() || null, internal_notes: s.internal_notes?.trim() || null,
     subtotal_list: s.subtotal_list, discount: s.discount, subtotal: s.subtotal, total: s.total, cost_total: s.cost_total,
     deposit_pct: s.deposit_pct, valid_until: s.valid_until || null, terms: s.terms?.trim() || null,
     updated_at: new Date().toISOString(),
@@ -428,8 +460,12 @@ function waMessage(q) {
     const disc = Number(i.list_price) > Number(i.unit_price) + 0.004;
     return `• ${i.qty} × ${i.name}${i.detail ? ` (${i.detail})` : ""}: ${money(i.unit_price)} c/u${disc ? ` (normal ${money(i.list_price)})` : ""} = ${money(i.line_total)}`;
   });
-  const fee = Number(q.delivery_fee ?? q.fee ?? 0);
-  const del = q.delivery === "domicilio" ? `Envío: ${money(fee)}` : q.delivery === "retiro" ? "Retiro en nuestro local" : "Envío: por confirmar según la dirección";
+  // q puede ser la fila guardada o el borrador del editor (snapshot, con q.ship al día)
+  const fee = q.ship ? q.ship.fee : Number(q.delivery_fee ?? 0);
+  const dlist = q.ship ? q.ship.list : Number(q.delivery_list ?? fee);
+  const gift = q.delivery === "domicilio" ? r2(Math.max(0, dlist - fee)) : 0;
+  const saved = r2(Number(q.discount || 0) + gift);
+  const del = q.delivery === "domicilio" ? (gift > 0 ? `Envío: ~${money(dlist)}~ ${fee > 0 ? money(fee) : "*GRATIS* 🎁"}` : `Envío: ${money(fee)}`) : q.delivery === "retiro" ? "Retiro en nuestro local" : "Envío: por confirmar según la dirección";
   const dep = r2(Number(q.total) * Number(q.deposit_pct));
   return [
     `¡Hola${first ? `, ${first}` : ""}! 🤍 Le comparto su cotización${q.code ? ` ${q.code}` : ""} de The Bakery Side${q.event_date ? ` para el ${fmtDate(q.event_date)}` : ""}:`,
@@ -439,6 +475,7 @@ function waMessage(q) {
     Number(q.discount) > 0 ? `Productos: ${money(q.subtotal)} (ahorra ${money(q.discount)} por cantidad)` : `Productos: ${money(q.subtotal)}`,
     del,
     `*Total: ${money(q.total)}*`,
+    gift > 0 ? `En total se ahorra ${money(saved)}.` : "",
     Number(q.deposit_pct) > 0 && Number(q.deposit_pct) < 1 ? `Para reservar la fecha: anticipo de ${money(dep)} (${Math.round(Number(q.deposit_pct) * 100)} %).` : "",
     q.valid_until ? `Precios válidos hasta el ${fmtDate(q.valid_until)}.` : "",
     q.notes ? `\n${q.notes}` : "",

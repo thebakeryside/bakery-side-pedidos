@@ -69,8 +69,21 @@ export function toast(msg, ms = 2800) {
   clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms);
 }
 
+// Número para wa.me / WhatsApp: siempre internacional sin signos. Acepta 0991234567, 991234567,
+// 099 123 4567, +593 99 123 4567, 593991234567, +593 099… y 00593…; números de otro país (+1, +57…) quedan igual.
+export function waNum(phone) {
+  const raw = String(phone || "").trim();
+  let d = raw.replace(/\D/g, "");
+  if (!d) return "";
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("593")) d = d.slice(3).replace(/^0+/, "");
+  else if (raw.startsWith("+")) return d;                         // otro país, ya viene completo
+  else if (d.startsWith("0")) d = d.replace(/^0+/, "");
+  else if (!(d.length === 9 && d.startsWith("9")) && d.length > 9) return d;  // ya viene con código de otro país
+  return "593" + d;
+}
 export const waLink = (phone, text) => {
-  const p = String(phone || "").replace(/\D/g, "").replace(/^0/, "593");
+  const p = waNum(phone);
   return `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
 };
 // Paneles (cocina, master, moto): abrir WhatsApp directo en la app instalada, sin pestaña intermedia.
@@ -78,7 +91,7 @@ export const waLink = (phone, text) => {
 export const waMode = () => { try { return localStorage.getItem("tbs_wa_mode") || "app"; } catch { return "app"; } };
 export const setWaMode = (m) => { try { localStorage.setItem("tbs_wa_mode", m === "web" ? "web" : "app"); } catch {} };
 export function waAppLink(phone, text) {
-  const p = String(phone || "").replace(/\D/g, "").replace(/^0/, "593");
+  const p = waNum(phone);
   const t = encodeURIComponent(text || "");
   const q = p ? `phone=${p}&text=${t}` : `text=${t}`; // sin número: WhatsApp pide elegir el chat
   return waMode() === "web" ? `https://web.whatsapp.com/send?${q}` : `whatsapp://send?${q}`;
@@ -95,7 +108,8 @@ export const waAttrs = (phone, text) => `href="${esc(waAppLink(phone, text))}"${
 // Número de Ecuador pegado como +593 99 123 4567, 593991234567 o 991234567 → 0991234567
 export function normPhoneEC(v) {
   let d = String(v || "").replace(/\D/g, "");
-  if (d.startsWith("593")) d = d.slice(3);
+  if (d.startsWith("00593")) d = d.slice(2);
+  if (d.startsWith("593")) d = d.slice(3).replace(/^0+/, "");
   if (d.length === 9 && d.startsWith("9")) d = "0" + d;
   return d;
 }

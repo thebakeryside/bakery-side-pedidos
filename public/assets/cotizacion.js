@@ -20,7 +20,12 @@ async function main() {
     ? String(q.terms || "").split(/(?<=\.)\s+/).filter((s) => !/anticipo|saldo/i.test(s)).join(" ").trim()
     : q.terms;
   const wa = q.whatsapp ? waLink(q.whatsapp, `¡Hola! Quiero confirmar la cotización ${q.code} de The Bakery Side.`) : null;
-  const del = q.delivery === "domicilio" ? money(q.delivery_fee) : q.delivery === "retiro" ? "Retiro en local" : "Por confirmar";
+  const fee = Number(q.delivery_fee || 0), dlist = q.delivery_list == null ? fee : Number(q.delivery_list);
+  const gift = q.delivery === "domicilio" ? Math.max(0, Math.round((dlist - fee) * 100) / 100) : 0;
+  const saved = Math.round((Number(q.discount || 0) + gift) * 100) / 100;
+  const del = q.delivery === "domicilio"
+    ? (gift > 0 ? `<s style="opacity:.6">${money(dlist)}</s> ${fee > 0 ? money(fee) : `<b style="color:var(--ok)">GRATIS</b>`}` : money(fee))
+    : q.delivery === "retiro" ? "Retiro en local" : "Por confirmar";
   doc.innerHTML = `
     <article class="sheet">
       <header class="hd">
@@ -44,8 +49,9 @@ async function main() {
       <div class="tot">
         ${disc ? `<div><span>Precio normal</span><span>${money(q.subtotal_list)}</span></div><div class="save"><span>Descuento por cantidad</span><span>−${money(q.discount)}</span></div>` : ""}
         <div><span>Productos</span><span>${money(q.subtotal)}</span></div>
-        <div><span>Envío</span><span>${esc(del)}</span></div>
+        <div${gift > 0 ? ' class="save"' : ""}><span>Envío${gift > 0 && fee === 0 ? " · ¡se lo regalamos! 🎁" : ""}</span><span>${del}</span></div>
         <div class="grand"><span>Total</span><span>${money(q.total)}</span></div>
+        ${gift > 0 ? `<div class="save"><span>Usted ahorra en total</span><span>${money(saved)}</span></div>` : ""}
       </div>
       ${q.notes ? `<div class="box"><p>${esc(q.notes).replace(/\n/g, "<br>")}</p></div>` : ""}
       ${Number(q.deposit_pct) > 0 ? `<div class="box"><h3>Para reservar</h3>
