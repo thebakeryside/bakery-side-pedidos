@@ -6,6 +6,7 @@ import { renderManual } from "./manual.js?v=15";
 import { costos } from "./costos.js";
 import { renderQuotes } from "./cotizaciones.js";
 import { renderGastos } from "./gastos.js?v=1";
+import { renderMuro } from "./muro.js?v=1";
 
 $("#loginSlot").innerHTML = loginHTML("Panel master");
 const todayGye = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
@@ -27,7 +28,7 @@ $$(".tabs [data-tab]").forEach((b) => b.addEventListener("click", () => { S.tab 
 
 function render() {
   $$(".tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
-  ({ ventas, nuevo: () => renderManual($("#view")), cotizaciones: () => renderQuotes($("#view")), costos, gastos: () => renderGastos($("#view"), { loadSales, presetRange, prevRange, rangeLabel, todayGye, nDays, cap }), motorizados, accesos, menu, clientes, resenas, horarios, ajustes })[S.tab]();
+  ({ ventas, nuevo: () => renderManual($("#view")), cotizaciones: () => renderQuotes($("#view")), costos, gastos: () => renderGastos($("#view"), { loadSales, presetRange, prevRange, rangeLabel, todayGye, nDays, cap }), motorizados, accesos, menu, clientes, resenas, muro: () => renderMuro($("#view")), horarios, ajustes })[S.tab]();
 }
 
 // Confirmación dentro de la página (el navegador no muestra ventanas de confirmar aquí)

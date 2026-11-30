@@ -56,7 +56,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Bebas+Neue&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/assets/app.css">
-<link rel="stylesheet" href="/assets/tienda.css?v=21">
+<link rel="stylesheet" href="/assets/tienda.css?v=22">
 <link rel="stylesheet" href="/assets/account.css">
 <!-- Temporada navideña (se activa sola por fecha; ver assets/temporada.js) -->
 <link rel="stylesheet" href="/assets/temporada.css?v=3">
@@ -239,6 +239,13 @@
   </section>
 </main>
 
+<!-- Así llegan a casa: fotos y videos de clientes + reseñas (muro-tienda.js); se muestra solo con contenido -->
+<section class="wall" id="wall" hidden aria-labelledby="wallTitle">
+  <div class="wrap"><p class="wall-k">Nuestros bakers</p><h2 id="wallTitle" class="display">Así llegan a casa</h2></div>
+  <div class="wall-view"><div class="wall-track"></div></div>
+  <p class="wrap wall-cta">¿Ya recibiste el tuyo? <a href="#" target="_blank" rel="noopener">Mándanos tu foto por WhatsApp</a></p>
+</section>
+
 <section class="wrap faq" id="faq" aria-labelledby="faqTitle">
   <h2 id="faqTitle" class="display">Preguntas frecuentes</h2>
   <div class="faq-list">
@@ -303,6 +310,7 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="/assets/muro-tienda.js?v=1"></script>
 <script type="module" src="/assets/tienda.js?v=29"></script>
 </body>
 </html>

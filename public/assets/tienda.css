@@ -584,3 +584,22 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 90px; }
 .repeatfab .cf-n { font-size: 16px; }
 body:has(#repeatBar:not([hidden])) .wa-fab { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 @media (max-width: 899px) { body:has(#repeatBar:not([hidden])) main { padding-bottom: 86px; } }
+
+/* Así llegan a casa: franja continua, sin pausa (pedido de la dueña, 30 nov) */
+.wall { margin: 34px 0 6px; }
+.wall-k { margin: 0; font-size: 11.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--text-2); }
+.wall h2 { margin: 2px 0 14px; }
+.wall-view { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent); }
+.wall-track { display: flex; gap: 12px; width: max-content; padding: 2px 0; animation: wallRun var(--dur, 40s) linear infinite; }
+@keyframes wallRun { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.wall-tile { margin: 0; flex: 0 0 auto; width: 168px; height: 224px; border-radius: 16px; overflow: hidden; position: relative; background: #e9e4d8; }
+.wall-tile img, .wall-tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wall-tile > figcaption { position: absolute; left: 8px; bottom: 8px; font-size: 11.5px; color: #fff; background: rgb(0 0 0 / .38); padding: 3px 8px; border-radius: 999px; backdrop-filter: blur(2px); }
+.wall-rev { background: var(--surface, #fff); border: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; justify-content: space-between; }
+.wall-rev .wr-s { color: var(--tostado); font-size: 13px; letter-spacing: 1px; }
+.wall-rev blockquote { margin: 0; font-size: 15px; line-height: 1.4; font-style: italic; }
+.wall-rev figcaption { font-size: 12px; color: var(--text-2); }
+.wall-cta { margin: 12px auto 0; font-size: 13.5px; color: var(--text-2); }
+.wall-cta a { color: var(--text); font-weight: 600; }
+@media (min-width: 900px) { .wall-tile { width: 200px; height: 266px; } }
+@media (prefers-reduced-motion: reduce) { .wall-track { animation: none; } .wall-view { overflow-x: auto; } }
