@@ -107,7 +107,7 @@ async function init() {
   // estrellas de cada producto (llegan después para no frenar el menú)
   Promise.all([loadRatings(), sb.rpc("review_snippets").then((r) => r.data || [], () => [])]).then(([r, sn]) => {
     state.ratings = r; state.snips = new Map(sn.map((x) => [x.product_id, x]));
-    renderProof(); renderMenu();
+    renderMenu(); // la franja de reseñas de arriba se quitó el 29 nov (ruido visual)
   });
   await refreshAccount();
   if (new URLSearchParams(location.search).get("regalo") === "1") {
