@@ -1,5 +1,5 @@
 // The Bakery Side · tienda → muro "Así llegan a casa"
-// Franja que pasa sola hacia un lado sin detenerse: fotos y videos de clientes (bakers_wall) mezclados con reseñas.
+// Franja que pasa sola hacia un lado sin detenerse: fotos y videos de clientes (bakers_wall) con la reseña del mismo cliente si la dejó.
 // No descarga nada hasta que la persona baja cerca del final; los videos solo corren mientras se ven.
 import { sb, esc } from "./common.js";
 
@@ -12,21 +12,12 @@ if (box) {
 
 async function load() {
   try {
-    const [m, r] = await Promise.all([
-      sb.from("bakers_wall").select("kind,media_url,poster_url,name,place").eq("active", true).order("sort").order("created_at", { ascending: false }).limit(30),
-      sb.rpc("review_snippets"),
-    ]);
-    const media = m.data || [], revs = (r.data || []).filter((x) => x.comment && x.comment.length <= 90);
-    let names = new Map();
-    if (revs.length) {
-      const { data } = await sb.from("products").select("id,name").in("id", revs.map((x) => x.product_id));
-      names = new Map((data || []).map((p) => [p.id, p.name]));
-    }
-    // mezcla: dos fotos o videos, una reseña, y así; si hay pocas fotos, las reseñas llenan
-    const tiles = []; let ri = 0;
-    media.forEach((x, i) => { tiles.push(mediaTile(x)); if (i % 2 === 1 && ri < revs.length) tiles.push(revTile(revs[ri++], names)); });
-    while (ri < revs.length && tiles.length < 10) tiles.push(revTile(revs[ri++], names));
-    if (!media.length || tiles.length < 4) return;
+    // solo fotos y videos; la reseña aparece únicamente si ese mismo cliente la dejó (va sobre su foto). Sin sector.
+    const { data } = await sb.rpc("wall_items");
+    const media = data || [];
+    if (!media.length) return;
+    let tiles = media.map(mediaTile);
+    while (tiles.length < 6) tiles = tiles.concat(media.map(mediaTile)); // con pocas fotos, se repiten para llenar la franja
     const track = box.querySelector(".wall-track");
     // la franja se repite dos veces para que el giro sea continuo (la animación va de 0 a −50 %)
     track.innerHTML = tiles.join("") + tiles.map((t) => t.replace("<figure", '<figure aria-hidden="true"')).join("");
@@ -39,18 +30,16 @@ async function load() {
   } catch {}
 }
 
-const cap = (x) => [x.name, x.place].filter(Boolean).map(esc).join(" · ");
 function mediaTile(x) {
+  const who = x.name ? esc(x.name) : "";
   const inner = x.kind === "video"
     ? `<video src="${esc(x.media_url)}" ${x.poster_url ? `poster="${esc(x.poster_url)}"` : ""} muted loop playsinline preload="none" disablepictureinpicture></video>`
-    : `<img src="${esc(x.media_url)}" alt="${cap(x) ? `Pedido de ${cap(x)}` : "Pedido de un cliente"}" loading="lazy" decoding="async">`;
-  return `<figure class="wall-tile">${inner}${cap(x) ? `<figcaption>${cap(x)}</figcaption>` : ""}</figure>`;
-}
-function revTile(x, names) {
-  const who = String(x.author || "Cliente").trim().split(/\s+/)[0];
-  const stars = "★★★★★".slice(0, Math.max(1, Math.min(5, x.rating || 5)));
-  return `<figure class="wall-tile wall-rev"><span class="wr-s" aria-label="${x.rating} de 5 estrellas">${stars}</span>
-    <blockquote>“${esc(x.comment.trim())}”</blockquote><figcaption>${esc(who)}${names.get(x.product_id) ? ` · ${esc(names.get(x.product_id))}` : ""}</figcaption></figure>`;
+    : `<img src="${esc(x.media_url)}" alt="${who ? `Pedido de ${who}` : "Pedido de un cliente"}" loading="lazy" decoding="async">`;
+  const rev = x.comment
+    ? `<span class="wr-s" aria-label="${x.rating} de 5 estrellas">${"★★★★★".slice(0, Math.max(1, Math.min(5, x.rating || 5)))}</span><q>${esc(x.comment)}</q>`
+    : "";
+  const cap = who || rev ? `<figcaption${rev ? ' class="has-rev"' : ""}>${rev}${who ? `<b>${who}</b>` : ""}</figcaption>` : "";
+  return `<figure class="wall-tile">${inner}${cap}</figure>`;
 }
 function playWhenVisible(track) {
   const vids = track.querySelectorAll("video"); if (!vids.length) return;
