@@ -34,7 +34,7 @@ function mediaTile(x) {
   const who = x.name ? esc(x.name) : "";
   const inner = x.kind === "video"
     ? `<video src="${esc(x.media_url)}" ${x.poster_url ? `poster="${esc(x.poster_url)}"` : ""} muted loop playsinline preload="none" disablepictureinpicture></video>`
-    : `<img src="${esc(x.media_url)}" alt="${who ? `Pedido de ${who}` : "Pedido de un cliente"}" loading="lazy" decoding="async">`;
+    : `<img src="${esc(x.media_url)}" alt="${who ? `Pedido de ${who}` : "Pedido de un cliente"}" loading="lazy" decoding="async" onload="if(this.naturalWidth>this.naturalHeight)this.parentNode.classList.add('wide')">`;
   const rev = x.comment
     ? `<span class="wr-s" aria-label="${x.rating} de 5 estrellas">${"★★★★★".slice(0, Math.max(1, Math.min(5, x.rating || 5)))}</span><q>${esc(x.comment)}</q>`
     : "";

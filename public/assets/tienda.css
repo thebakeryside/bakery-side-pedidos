@@ -601,5 +601,6 @@ body:has(#repeatBar:not([hidden])) .wa-fab { bottom: calc(86px + env(safe-area-i
 .wall-tile q { font-size: 12.5px; line-height: 1.3; font-style: italic; quotes: "“" "”"; }
 .wall-cta { margin: 12px auto 0; font-size: 13.5px; color: var(--text-2); }
 .wall-cta a { color: var(--text); font-weight: 600; }
-@media (min-width: 900px) { .wall-tile { width: 200px; height: 266px; } }
+.wall-tile.wide { width: 336px; }
+@media (min-width: 900px) { .wall-tile { width: 200px; height: 266px; } .wall-tile.wide { width: 400px; } }
 @media (prefers-reduced-motion: reduce) { .wall-track { animation: none; } .wall-view { overflow-x: auto; } }
