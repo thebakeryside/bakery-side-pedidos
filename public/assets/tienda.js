@@ -530,7 +530,7 @@ function cySection() {
   const sub = n === 0 ? "Se vendieron las 30 latas con −10 %. ¡Gracias, bakers!" : n <= 10 ? "¡Últimas latas! Cuando se acaban, se acabó" : sold ? `Ya se llevaron ${sold} · cuando se acaban, se acabó` : "Solo las primeras 30 latas · cuando se acaban, se acabó";
   return `<h3 class="cat-title bf-title" id="cat-cy">Cyber Monday <span class="bf-pill">Solo hoy</span></h3>
   <article class="bf-hero${n === 0 ? " soldout" : ""}" data-cy>
-    <div class="bf-ph"><span class="bf-new">Cyber Monday</span><span class="bf-off">-10%</span><div class="cy-grid n${cans.length}">${imgs}</div></div>
+    <div class="bf-ph"><span class="bf-new">Más virales</span><span class="bf-off">-10%</span><div class="cy-grid n${cans.length}">${imgs}</div></div>
     <div class="bf-body">
       <div class="bf-head"><p class="bf-eyebrow"><span class="bf-dot"></span>Solo hoy · primeras 30 latas</p>
       <h4 class="bf-name">Todas las latas</h4>
