@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ver como celular · The Bakery Side</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap">
+<style>
+  :root { --tinta: #1C1714; --crema: #F6F7DE; --line: #3a302a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #2a221e; color: var(--crema); font: 400 15px/1.4 Archivo, system-ui, sans-serif; display: grid; grid-template-columns: 300px 1fr; }
+  aside { padding: 24px 20px; border-right: 1px solid var(--line); display: grid; align-content: start; gap: 18px; }
+  h1 { font-size: 20px; margin: 0; }
+  p { margin: 0; color: #cfc9b6; font-size: 13.5px; }
+  label { display: grid; gap: 6px; font-size: 13px; color: #cfc9b6; }
+  select, input { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--tinta); color: var(--crema); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, a.btn { font: inherit; font-weight: 600; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--tinta); color: var(--crema); cursor: pointer; text-decoration: none; }
+  button[aria-pressed="true"] { background: var(--crema); color: var(--tinta); }
+  main { display: grid; place-items: center; padding: 24px; overflow: auto; }
+  .stage { display: grid; justify-items: center; gap: 10px; }
+  .phone { background: #0b0b0b; border-radius: 46px; padding: 14px; box-shadow: 0 30px 60px rgb(0 0 0 / .45), inset 0 0 0 2px #333; transform-origin: top center; }
+  .screen { position: relative; border-radius: 34px; overflow: hidden; background: #fff; }
+  .notch { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 110px; height: 26px; border-radius: 14px; background: #0b0b0b; z-index: 2; pointer-events: none; }
+  iframe { display: block; border: 0; width: 100%; height: 100%; }
+  .size { font-size: 12.5px; color: #9c9384; }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; } aside { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<aside>
+  <div>
+    <h1>📱 Ver como celular</h1>
+    <p>La tienda real dentro de un celular. Lo que se ve aquí no cuenta en el embudo de ventas.</p>
+  </div>
+  <label>Celular
+    <select id="dev">
+      <option value="390x844">iPhone 14 / 15 (390 × 844)</option>
+      <option value="375x667">iPhone SE / 8 (375 × 667)</option>
+      <option value="430x932">iPhone Pro Max (430 × 932)</option>
+      <option value="360x800">Android común (360 × 800)</option>
+      <option value="412x915">Android grande (412 × 915)</option>
+    </select>
+  </label>
+  <div>
+    <p style="margin-bottom:8px">Página</p>
+    <div class="row" id="pages">
+      <button type="button" data-p="/" aria-pressed="true">Tienda</button>
+      <button type="button" data-p="/cuenta">Mi cuenta</button>
+      <button type="button" data-p="/chocobombs">Chocobombs</button>
+      <button type="button" data-p="/postres-a-domicilio">Postres a domicilio</button>
+    </div>
+  </div>
+  <label>Otra dirección
+    <input id="url" placeholder="/pedido?t=..." autocomplete="off">
+  </label>
+  <div class="row">
+    <button type="button" id="reload">↻ Recargar</button>
+    <button type="button" id="zoomBtn" aria-pressed="false">Ajustar a la pantalla</button>
+    <a class="btn" href="/master">← Master</a>
+  </div>
+  <p>Consejo: el carrito y la cuenta son los mismos de este navegador. Si agregas productos aquí, también aparecen en la tienda normal.</p>
+</aside>
+<main>
+  <div class="stage">
+    <div class="phone" id="phone"><div class="screen" id="screen"><span class="notch"></span><iframe id="frame" title="Tienda en tamaño celular"></iframe></div></div>
+    <span class="size" id="sizeTxt"></span>
+  </div>
+</main>
+<script>
+  // El navegador queda marcado como "de prueba": la tienda no registra pasos del embudo.
+  try { localStorage.setItem("tbs_prueba", "1"); } catch {}
+  const $ = (s) => document.querySelector(s);
+  const KEY = "tbs_celular";
+  let st = { dev: "390x844", path: "/", fit: true };
+  try { st = { ...st, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  const withTest = (p) => p + (p.includes("?") ? "&" : "?") + "prueba";
+  function fit() {
+    const [w, h] = st.dev.split("x").map(Number);
+    $("#screen").style.width = w + "px"; $("#screen").style.height = h + "px";
+    const avail = innerHeight - 90, full = h + 28;
+    const k = st.fit && full > avail ? avail / full : 1;
+    $("#phone").style.transform = `scale(${k})`;
+    $("#phone").parentElement.style.height = (full * k + 24) + "px";
+    $("#sizeTxt").textContent = `${w} × ${h}${k < 1 ? ` · al ${Math.round(k * 100)} %` : ""}`;
+    $("#zoomBtn").setAttribute("aria-pressed", st.fit);
+  }
+  function go(path) {
+    st.path = path || "/"; save();
+    $("#frame").src = withTest(st.path);
+    document.querySelectorAll("#pages [data-p]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.p === st.path));
+  }
+  $("#dev").value = st.dev;
+  $("#dev").onchange = (e) => { st.dev = e.target.value; save(); fit(); $("#frame").contentWindow?.location.reload(); };
+  $("#pages").onclick = (e) => { const b = e.target.closest("[data-p]"); if (b) go(b.dataset.p); };
+  $("#url").onkeydown = (e) => { if (e.key === "Enter") { let v = e.target.value.trim(); try { const u = new URL(v, location.origin); if (u.origin === location.origin) v = u.pathname + u.search; } catch {} if (v.startsWith("/")) go(v); } };
+  $("#reload").onclick = () => $("#frame").contentWindow?.location.reload();
+  $("#zoomBtn").onclick = () => { st.fit = !st.fit; save(); fit(); };
+  addEventListener("resize", fit);
+  fit(); go(st.path);
+</script>
+</body>
+</html>
