@@ -479,7 +479,7 @@ function renderCyPortada() {
   const p = cans[0]; if (!p) return;
   const low = cans.reduce((a, x) => (Number(x.price) < Number(a.price) ? x : a));
   const n = CYBER.left;
-  const html = `<div class="bfp-txt"><p class="bfp-eyebrow">Cyber Monday · solo hoy</p>
+  const html = `<div class="bfp-txt"><p class="bfp-eyebrow">Solo hoy</p>
       <h1 class="bfp-h">Todas las latas con <em>−10 %</em></h1>
       <p class="bfp-lead">${n === 0 ? "¡Se acabaron las 30 latas con descuento! Gracias, bakers" : `Desde <b>${moneyEs(low.price)}</b> <s>${moneyEs(CYBER.was[low.id])}</s> · ${n < 30 ? `quedan <b>${n}</b> de 30` : "solo las primeras 30 latas"}`}</p></div>
     <button type="button" class="bfp-ph" id="cyPortadaGo" aria-label="Ver la oferta de Cyber Monday"><img src="${esc(media(p.image_url))}" alt="${esc(p.name)} en lata" fetchpriority="high"><span class="bfp-tag">Cyber Monday</span><span class="bfp-off">-10%</span></button>`;
