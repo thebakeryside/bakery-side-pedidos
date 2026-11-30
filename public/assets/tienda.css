@@ -604,3 +604,4 @@ body:has(#repeatBar:not([hidden])) .wa-fab { bottom: calc(86px + env(safe-area-i
 .wall-tile.wide { width: 336px; }
 @media (min-width: 900px) { .wall-tile { width: 200px; height: 266px; } .wall-tile.wide { width: 400px; } }
 @media (prefers-reduced-motion: reduce) { .wall-track { animation: none; } .wall-view { overflow-x: auto; } }
+.cyber-tag { background: #111; color: #fff; }

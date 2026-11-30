@@ -374,7 +374,7 @@ function itemCard(p) {
   const lead = p.lead_hours ? `<span class="tag">${p.lead_hours < 24 ? "¡Agenda para mañana!" : `Pedir con ${p.lead_hours} h de anticipación`}</span>` : "";
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
   const hint = opts ? `<span class="optnote">Eliges ${groupsOf(p.id).map((g) => (pickN(g) ? "tus sabores" : g.name.toLowerCase())).join(" y ")} al agregar</span>` : "";
-  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${photoCtrl(p, q, left, opts)}</div><div class="body">${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${money(p.price)}</span>${algRow(p)}</div></div></article>`;
+  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${photoCtrl(p, q, left, opts)}</div><div class="body">${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${cyberWas(p) ? `<span class="tag cyber-tag">Cyber Monday · −10 %${CYBER.left != null && CYBER.left <= 15 ? ` · quedan ${CYBER.left}` : ""}</span>` : ""}${stock}<div class="foot"><span class="price">${cyberWas(p) ? `<s class="muted">${money(cyberWas(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
 const byName = (a, b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
@@ -388,6 +388,25 @@ const menuOrder = (c) => /^combos/i.test(c.name) ? byPriceDesc : /^cans?$/i.test
 // La lata nueva sale en grande arriba del menú, con contador hasta la medianoche y las latas que quedan.
 // Viernes 27: 50 latas. Sábado 28: "segunda oportunidad" con 10 latas. Se apaga sola el domingo 00:00.
 // El precio y el tope salen de la base (producto 63).
+// Cyber Monday (lun 30 nov): −10 % en todas las latas, solo en la web. La base tiene el precio rebajado; aquí va el de antes para tacharlo.
+const CYBER = { start: Date.parse("2026-11-30T00:00:00-05:00"), end: Date.parse("2026-12-01T00:00:00-05:00"), cat: 1,
+  was: { 63: 4.25, 52: 4.5, 54: 4.5, 53: 4.5, 2: 4.25, 1: 4, 3: 4, 31: 4.25 } };
+CYBER.left = null; // latas con descuento que quedan (tope real en la base: promo_live)
+const cyberOn = () => Date.now() >= CYBER.start && Date.now() < CYBER.end;
+async function cyberRefresh() {
+  if (!cyberOn() || document.hidden || !state.products.length) return;
+  const { data } = await sb.from("promo_live").select("left_n").eq("key", "cyber").maybeSingle();
+  if (!data) return;
+  const before = CYBER.left; CYBER.left = data.left_n;
+  if (before == null || before === CYBER.left) { if (before == null) { renderBFBar(); renderMenu(); } return; }
+  if (CYBER.left < before) toast(CYBER.left === 0 ? "🔥 ¡Se acabaron las latas con −10 %!" : `🔥 ¡Alguien acaba de llevarse latas con −10 %! Quedan ${CYBER.left}`, 3500);
+  if (CYBER.left === 0 || before === 0) { const { data: ps } = await sb.from("products").select("id,price").in("id", Object.keys(CYBER.was).map(Number)); for (const x of ps || []) { const p = state.products.find((q) => q.id === x.id); if (p) p.price = x.price; } renderCart(); }
+  renderBFBar(); renderMenu();
+}
+setInterval(cyberRefresh, 15000);
+document.addEventListener("visibilitychange", cyberRefresh);
+setTimeout(cyberRefresh, 1500);
+const cyberWas = (p) => (cyberOn() && CYBER.was[p.id] && Number(p.price) < CYBER.was[p.id] ? CYBER.was[p.id] : null);
 const BF = { pid: 63, start: Date.parse("2026-11-27T00:00:00-05:00"), sat: Date.parse("2026-11-28T00:00:00-05:00"), end: Date.parse("2026-11-29T00:00:00-05:00"), was: 4.25 };
 const bfQ = new URLSearchParams(location.search).get("bf");
 if (bfQ === "1" || bfQ === "sab") { BF.start = 0; BF.end = Math.max(BF.end, Date.now() + 9 * 3600000); if (bfQ === "sab") BF.sat = 0; } // vista previa (?bf=sab: la del sábado)
@@ -473,7 +492,16 @@ function renderBF() {
 }
 function renderBFBar() {
   const bar = $("#bfBar"); if (!bar) return;
-  if (!bfOn()) { bar.hidden = true; return; }
+  if (!bfOn()) {
+    if (!cyberOn()) { bar.hidden = true; return; }
+    bar.hidden = false; bar.dataset.cyber = "1";
+    const ms = Math.max(0, CYBER.end - Date.now()), t = Math.floor(ms / 1000), h = String(Math.floor(t / 3600)).padStart(2, "0"), m = String(Math.floor((t % 3600) / 60)).padStart(2, "0"), sc = String(t % 60).padStart(2, "0");
+    $("#bfBarTxt").innerHTML = CYBER.left === 0
+      ? `<b>Cyber Monday</b> · ¡Se acabaron las 30 latas con −10 %! Gracias, bakers`
+      : `<b>Cyber Monday</b> · −10 % en latas · ${CYBER.left == null ? "Solo las primeras 30" : `Quedan <b class="tabnum">${CYBER.left}</b> de 30`} · Termina en <span class="tabnum">${h}:${m}:${sc}</span>`;
+    return;
+  }
+  delete bar.dataset.cyber;
   const p = bfProduct(), left = leftToday(p) ?? BF.total, c = bfClock();
   bar.hidden = false;
   const n = bfShown ?? left;
@@ -483,7 +511,7 @@ function renderBFBar() {
 setInterval(() => {
   if (!state.products.length) return;
   if (document.querySelector("#menu [data-bf]") && !bfOn()) { renderCats(); renderMenu(); renderBFBar(); renderBFPortada(); return; }
-  if (!bfOn()) return;
+  if (!bfOn()) { if (cyberOn() || !$("#bfBar")?.hidden) renderBFBar(); if (CYBER.end <= Date.now() && document.querySelector("#menu .cyber-tag")) renderMenu(); return; }
   const c = bfClock();
   for (const k of ["h", "m", "s"]) { const b = document.querySelector(`#menu [data-bf="${k}"]`); if (b && b.textContent !== c[k]) b.textContent = c[k]; }
   renderBFBar();
@@ -503,6 +531,7 @@ async function bfRefresh() {
 setInterval(bfRefresh, 15000);
 document.addEventListener("visibilitychange", bfRefresh);
 function bfScroll() {
+  if ($("#bfBar")?.dataset.cyber) { const h = document.getElementById(`cat-${CYBER.cat}`); if (!h) return; spyLock = Date.now() + 900; setActiveCat(String(CYBER.cat)); scrollTo({ top: h.getBoundingClientRect().top + scrollY - stickyTop(), behavior: "smooth" }); return; }
   const phone = matchMedia("(max-width: 899px)").matches;
   const sec = phone ? document.querySelector("#menu [data-bf]") : document.getElementById("cat-bf"); if (!sec) return;
   spyLock = Date.now() + 900; setActiveCat("bf");
@@ -537,7 +566,7 @@ function renderMenu() {
   const fv = favs();
   const favHtml = fv.length ? `<h3 class="cat-title" id="cat-fav">Favoritos</h3><div class="menu-grid fav-grid">${fv.map(itemCard).join("")}</div>` : "";
   $("#menu").innerHTML = (bf ? bfSection() : "") + favHtml + (groups.length
-    ? groups.map((g) => `<h3 class="cat-title" id="cat-${g.c.id}">${esc(g.c.name)}</h3>${g.items.length
+    ? groups.map((g) => `<h3 class="cat-title" id="cat-${g.c.id}">${esc(g.c.name)}${cyberOn() && g.c.id === CYBER.cat && CYBER.left !== 0 ? ` <span class="bf-pill">−10 % · primeras 30 latas</span>` : ""}</h3>${g.items.length
         ? `<div class="menu-grid">${g.items.map(itemCard).join("")}</div>`
         : `<div class="soon"><span class="display">Próximamente</span><span class="muted small">Estamos preparando esta sección.</span></div>`}`).join("")
     : `<p class="muted">Pronto publicaremos el menú.</p>`);
