@@ -554,3 +554,11 @@ html.noscroll, html.noscroll body { overflow: hidden; overscroll-behavior: none;
 .bfp-a .bfp-ph img { display: block; width: 100%; height: 100%; object-fit: cover; transform: scale(1.2); }
 .bfp-a .bfp-tag { position: absolute; left: 8px; right: 8px; bottom: 8px; text-align: center; white-space: nowrap; background: #0E0B09; color: #F0B36E; font-family: var(--display); font-size: 17px; letter-spacing: .08em; padding: 5px 0 3px; border-radius: 8px; }
 .bfp-a .bfp-off { position: absolute; top: 8px; right: 8px; width: 46px; height: 46px; border-radius: 50%; background: #C0392B; color: #fff; display: grid; place-items: center; font-family: var(--display); font-size: 19px; transform: rotate(-12deg); animation: bf-pop 2.4s ease-in-out infinite; box-shadow: 0 6px 16px rgb(192 57 43 / .4); }
+
+/* Celular: el botón de WhatsApp va a la izquierda para no tapar los "+" de los productos */
+@media (max-width: 640px) { .wa-fab { right: auto; left: 14px; } }
+/* Barra fija de pago en el checkout (celular) */
+.paybar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, var(--bg) 35%); }
+.paybar .btn { box-shadow: 0 8px 22px rgb(28 23 20 / .25); }
+@media (min-width: 900px) { .paybar { display: none !important; } }
+body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 90px; }

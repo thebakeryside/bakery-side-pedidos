@@ -1,5 +1,6 @@
 import { sb, api, $, $$, money, esc, hhmm, hm, etaRange, dayLabel, localToISO, todayLocal, toast, mountSocial, ALLERGENS, allergenNames, media, mediaPath } from "./common.js";
 import { openPayphone } from "./payphone.js";
+import { track } from "./funnel.js";
 import { createMap } from "./mapa.js";
 import { captureRef, storedRef, currentUser, loadAccount, stampCard, stampsFor, googleButton, mountGoogle } from "./account.js";
 import { loadRatings, reviewsPanel } from "./reviews.js";
@@ -48,6 +49,7 @@ const PROFILE_KEY = "tbs_cliente";
 
 // ---------- carga inicial ----------
 async function init() {
+  track("visita", { data: { ref: document.referrer ? new URL(document.referrer).hostname : "", utm: new URLSearchParams(location.search).get("utm_source") || "" } });
   try {
     const [cfg, cats, prods, opts] = await Promise.all([
       api("config"),
@@ -528,6 +530,7 @@ function changeQty(key, d) {
   const left = leftToday(product(id));
   if (d > 0 && left != null && qtyOf(id) + d > left) { toast(product(id)?.block_note || (left ? `Solo quedan ${left} hoy` : "Agotado por hoy")); return; }
   if (q <= 0) state.cart.delete(key); else state.cart.set(key, Math.min(q, 50));
+  if (d > 0) track("agregar", { data: { id } });
   try { localStorage.setItem(CART_KEY, JSON.stringify([...state.cart])); } catch {}
   updateCard(id); renderCart(); if (state.loc) requestQuote();
 }
@@ -684,7 +687,7 @@ function renderCart() {
     : S("cart_empty", `<div class="cart-empty"><b>Tu pedido está vacío</b><span class="muted small">Agrega algo rico del menú para empezar.</span></div>`);
   // Subtotal fuera de la lista: siempre a la vista junto al botón, aunque haya muchos productos
   $("#cartSum").innerHTML = lines.length
-    ? `<div class="line total"><span>Subtotal</span><span class="tabnum">${money(subtotal())}</span></div><p class="muted small" style="margin:0">El envío se calcula con tu ubicación.</p>${freeShipHint(subtotal())}` : "";
+    ? `<div class="line total"><span>Subtotal</span><span class="tabnum">${money(subtotal())}</span></div><p class="muted small" style="margin:0">Envío desde ${moneyEs(Number(state.cfg?.fee?.base ?? 2))}; el valor exacto sale con tu ubicación.</p>${freeShipHint(subtotal())}` : "";
   $("#goCheckout").disabled = !n;
   $("#goCheckout").textContent = n ? `Continuar · ${money(subtotal())}` : "Continuar";
   $("#mbCount").textContent = n; $("#mbTotal").textContent = money(subtotal());
@@ -760,6 +763,7 @@ $("#cartLines").addEventListener("click", (e) => {
 });
 const isMobile = () => matchMedia("(max-width: 899px)").matches;
 function openCart() {
+  track("carrito", { value: rawSubtotal() });
   if (!$("#checkout").hidden) backToMenu();
   if (isMobile()) { $("#cart").classList.add("open"); $("#cartScrim").hidden = false; }
   else { $("#cart").scrollIntoView({ behavior: "smooth", block: "start" }); $("#cart").animate([{ boxShadow: "0 0 0 4px rgb(198 138 78 / .5)" }, { boxShadow: "0 0 0 0 transparent" }], 900); }
@@ -784,6 +788,7 @@ function openCheckout() {
   $(".layout").hidden = true; $(".intro").hidden = true; $("#checkout").hidden = false; $("#mobileBar").hidden = true;
   document.body.classList.add("in-checkout");
   scrollTo(0, 0);
+  track("checkout", { value: rawSubtotal(), data: { items: [...state.cart.values()].reduce((a, b) => a + b, 0), cuenta: !!state.acct } });
   const c = state.cfg;
   // cuándo
   $("#whenNow").disabled = !c.open_now;
@@ -1108,10 +1113,13 @@ function requestQuote() {
       const q = await api("cotizar", { lat: state.loc.lat, lng: state.loc.lng, items: isSplit() ? cartItems(quickKeys()) : cartItems() });
       if (my !== quoteSeq) return;
       state.quote = q;
+      track("ubicacion");
+      track("envio", { value: shipFee(q, netNow(), true).fee, data: { km: q.distance_km, sub: rawSubtotal() } });
       renderQuote(); fillDates(); // las franjas dependen del trayecto real
     } catch (e) {
       if (my !== quoteSeq) return;
       state.quote = null; $("#quoteBox").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+      track("error", { data: { msg: `envío: ${String(e.message).slice(0, 120)}` } });
     }
     renderSummary();
   }, 350);
@@ -1173,9 +1181,10 @@ function renderSummary() {
     `<div class="line total"><span>Total</span><span class="tabnum">${fees != null ? money(sub - disc + fees) : money(sub - disc) + " + envío"}</span></div>` +
     shipNote +
     (whenTxt ? `<p class="muted small">${whenTxt}</p>` : "") +
-    (state.acct ? `<p class="small" style="color:var(--accent-ink);margin:0;font-weight:600">Este pedido te da ${stampsFor(sub - disc)} ${stampsFor(sub - disc) === 1 ? "sello" : "sellos"}.</p>` : "");
+    (state.acct ? `<p class="small" style="color:var(--accent-ink);margin:0;font-weight:600">${stampsFor(sub - disc) > 0 ? `Este pedido te da ${stampsFor(sub - disc)} ${stampsFor(sub - disc) === 1 ? "sello" : "sellos"}.` : `Con ${moneyEs(10 - (sub - disc))} más en productos, este pedido te da 1 sello.`}</p>` : "");
   const card = $("#payCard").checked;
   $("#payBtn").textContent = fees != null ? `${card ? "Pagar" : "Confirmar pedido de"} ${money(sub - disc + fees)}` : card ? "Pagar" : "Confirmar pedido";
+  const pb = $("#payBarBtn"); if (pb) pb.textContent = $("#payBtn").textContent;
 }
 
 // ---------- extras del formulario ----------
@@ -1184,14 +1193,15 @@ $("#isGift").onchange = (e) => {
   if (e.target.checked && !$("#giftFrom").value) $("#giftFrom").value = $("#cName").value.trim(); // por defecto, quien compra
 };
 $("#wantInvoice").onchange = (e) => ($("#invoiceBox").hidden = !e.target.checked);
-function syncPay() { $("#transferBox").hidden = !$("#payTransfer").checked; renderQuote(); if (state.cfg) fillDates(); renderSummary(); }
+function syncPay() { track("pago", { data: { metodo: $("#payCard").checked ? "tarjeta" : "transferencia" } }); $("#transferBox").hidden = !$("#payTransfer").checked; renderQuote(); if (state.cfg) fillDates(); renderSummary(); }
 $$('input[name="pay"]').forEach((r) => r.addEventListener("change", syncPay));
 
 // ---------- enviar ----------
 $("#orderForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const err = $("#formErr"); err.textContent = "";
-  const bad = (msg, el) => { err.textContent = msg; el?.focus(); };
+  track("enviar", { again: true, value: rawSubtotal() });
+  const bad = (msg, el) => { err.textContent = msg; el?.focus(); track("error", { data: { msg } }); };
   if (!state.cart.size) return bad("Tu carrito está vacío.");
   const later = $("#whenLater").checked, split = isSplit();
   if ((later || split) && !$("#schedTime").value) return bad("Elige un día y una hora de entrega.", $("#schedDate"));
@@ -1231,6 +1241,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
     const res = await api("crear", body);
     await saveNewOnes(body);
     try { localStorage.setItem("tbs_ultimo_pedido", res.tracking_token); localStorage.removeItem(CART_KEY); } catch {}
+    track("pedido", { value: res.total, data: { code: res.code, metodo: pay } });
     if (pay === "tarjeta") {
       btn.textContent = `Pagar ${money(res.total)}`; btn.disabled = false;
       openPayphone(res.payphone, `Pedido ${res.code} · Total ${money(res.total)}`, res.tracking_token);
@@ -1240,6 +1251,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
     }
   } catch (ex) {
     btn.disabled = false; renderSummary(); err.textContent = ex.message;
+    track("error", { data: { msg: `servidor: ${String(ex.message).slice(0, 120)}` } });
   }
 });
 
@@ -1253,4 +1265,18 @@ init();
   const mo = new MutationObserver(sync);
   lockers.forEach((el) => mo.observe(el, { attributes: true, attributeFilter: ["hidden"] }));
   sync();
+}
+
+// Barra fija de pago en el celular: el botón real queda al final de un formulario largo.
+// Se ve en el checkout mientras el botón real no está en pantalla; tocarla envía el mismo formulario.
+{
+  const bar = $("#payBar"), real = $("#payBtn");
+  if (bar && real && "IntersectionObserver" in window) {
+    let realVisible = false;
+    const sync = () => { bar.hidden = realVisible || $("#checkout").hidden || !window.matchMedia("(max-width: 899px)").matches; };
+    new IntersectionObserver((es) => { realVisible = es.some((e) => e.isIntersecting); sync(); }).observe(real);
+    new MutationObserver(sync).observe($("#checkout"), { attributes: true, attributeFilter: ["hidden"] });
+    $("#payBarBtn").onclick = () => $("#orderForm").requestSubmit(real);
+    sync();
+  }
 }
