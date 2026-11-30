@@ -1372,3 +1372,25 @@ init();
   }
 }
 
+// Horario siempre al día: si la pestaña quedó abierta (por ejemplo desde antes del cierre), la tienda vuelve a
+// preguntar el horario cada 5 minutos y al volver a la pestaña. Si cerramos, «Lo antes posible» se apaga y pasa a «Agendar».
+{
+  let last = Date.now();
+  async function refreshHours() {
+    last = Date.now();
+    try {
+      const c = await api("config");
+      const was = state.cfg?.open_now;
+      state.cfg = { ...state.cfg, open_now: c.open_now, next_open: c.next_open, days: c.days, open_time: c.open_time, close_time: c.close_time, break_from: c.break_from, break_to: c.break_to, store_open: c.store_open };
+      renderStatus(state.cfg);
+      if (was !== c.open_now && !$("#checkout").hidden) {
+        $("#whenNow").disabled = !c.open_now;
+        $("#nowHint").textContent = c.open_now ? "Te mostramos la hora estimada" : (c.next_open ? `Ahora no: abrimos ${whenLabel(c.next_open)} a las ${c.next_open.time}` : "Ahora no estamos atendiendo");
+        if (!c.open_now && $("#whenNow").checked) { $("#whenLater").checked = true; $("#whenLater").dispatchEvent(new Event("change", { bubbles: true })); }
+        renderSummary();
+      }
+    } catch {}
+  }
+  setInterval(() => { if (document.visibilityState === "visible") refreshHours(); }, 5 * 60000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Date.now() - last > 60000) refreshHours(); });
+}
