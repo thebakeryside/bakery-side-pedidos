@@ -6,7 +6,8 @@ import { sb, esc } from "./common.js";
 const box = document.getElementById("wall");
 if (box) {
   const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); load(); } }, { rootMargin: "900px 0px" });
-  io.observe(box);
+  // el muro empieza escondido (un elemento escondido nunca "se ve"): se vigila lo que viene después, las preguntas frecuentes
+  io.observe(document.getElementById("faq") || document.querySelector("footer") || document.body);
 }
 
 async function load() {
