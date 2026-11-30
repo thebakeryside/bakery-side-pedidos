@@ -491,8 +491,8 @@ async function payQrs() {
 // Crea un pedido (tienda o WhatsApp). staff = { paid, by } cuando lo registra cocina o master.
 async function makeOrder(b: any, cust: Record<string, any> | null, staff: { paid: boolean; by: string; deposit?: number } | null, groupId: string | null = null, payLater = false) {
     const s = await getSettings();
-    // complemento a precio especial: solo pedidos de la tienda en una sola entrega
-    const cart = await priceCart(b.items, staff || b.split ? 0 : Number((s as any).addon_min) || 0);
+    // complemento a precio especial: tienda y pedidos por WhatsApp, en una sola entrega
+    const cart = await priceCart(b.items, b.split ? 0 : Number((s as any).addon_min) || 0);
     let discount = 0, useBday = false, reward: any = null;
     if (cust && b.use_birthday) {
       if (!(await birthdayEligible(cust))) fail("El regalo de cumpleaños no está disponible en este pedido.");

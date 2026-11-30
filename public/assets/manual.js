@@ -602,11 +602,27 @@ const choice = (cid) => { for (const gs of Object.values(st.opts)) for (const g 
 const optLabel = (ids, find) => { const m = new Map(); ids.forEach((c) => m.set(c, (m.get(c) || 0) + 1)); return [...m].map(([c, q]) => { const ch = find(c); if (!ch) return null; const nm = String(ch.name).split(" · ")[0]; return q > 1 || ch._pick ? `${q} ${nm}` : nm; }).filter(Boolean); };
 const lName = (k) => { const n = optLabel(kOpts(k), choice); return st.prods.find((p) => p.id === kId(k)).name + (n.length ? ` (${n.join(", ")})` : ""); };
 const lPrice = (k) => Number(st.prods.find((p) => p.id === kId(k))?.price || 0) + kOpts(k).reduce((s, c) => s + Number(choice(c)?.price_delta || 0), 0);
-const subtotal = () => [...st.cart].reduce((s, [k, q]) => s + lPrice(k) * q, 0);
+const rawSub = () => [...st.cart].reduce((s, [k, q]) => s + lPrice(k) * q, 0);
+// Complemento a precio especial (misma regla que la API y la tienda): si el resto del pedido suma al menos addon_min,
+// UNA unidad de un producto con addon_price sale a ese precio (la de mayor ahorro)
+function addonDeal() {
+  const min = Number(st.cfg?.addon_min) || 0; if (!(min > 0)) return null;
+  const raw = rawSub(); let best = null;
+  for (const [k] of st.cart) {
+    const ap = Number(st.prods.find((x) => x.id === kId(k))?.addon_price);
+    if (!(ap > 0) || kOpts(k).length) continue;
+    const save = Math.round((lPrice(k) - ap) * 100) / 100;
+    if (!(save > 0) || raw - lPrice(k) < min - 1e-9) continue;
+    if (!best || save > best.save) best = { k, save };
+  }
+  return best;
+}
+const lTotal = (k, q) => { const d = addonDeal(); return Math.round((lPrice(k) * q - (d && d.k === k ? d.save : 0)) * 100) / 100; };
+const subtotal = () => Math.round((rawSub() - (addonDeal()?.save || 0)) * 100) / 100;
 const items = () => [...st.cart].map(([k, quantity]) => ({ product_id: kId(k), quantity, options: kOpts(k) }));
 
 function drawSum() {
-  const lines = [...st.cart].map(([k, q]) => `<div class="line"><span>${q} × ${esc(lName(k))}</span><span class="tabnum">${money(lPrice(k) * q)}</span></div>`);
+  const lines = [...st.cart].map(([k, q]) => `<div class="line"><span>${q} × ${esc(lName(k))}${lTotal(k, q) < lPrice(k) * q - 1e-9 ? ' <span class="muted small">(precio especial)</span>' : ""}</span><span class="tabnum">${lTotal(k, q) < lPrice(k) * q - 1e-9 ? `<s class="muted">${money(lPrice(k) * q)}</s> ` : ""}${money(lTotal(k, q))}</span></div>`);
   const fee = feeNow();
   const ov = feeOverride();
   if ($("#mFeeBox") && ov != null) $("#mFeeBox").open = true;
@@ -638,8 +654,8 @@ function drawSum() {
 const payAmount = () => (isDeposit() ? depNow() : subtotal() + (feeNow() || 0));
 function summaryText() {
   const fee = feeNow();
-  const lines = [...st.cart].map(([k, q]) => `${q} × ${lName(k)} · ${money(lPrice(k) * q)}`).join("\n");
-  const ship = isPickup() ? "Retira en nuestra cocina" : freeShip() || (feeOverride() === 0) ? "Envío: ¡gratis! 🎁" : `Envío: ${money(fee || 0)}`;
+  const lines = [...st.cart].map(([k, q]) => `${q} × ${lName(k)} · ${money(lTotal(k, q))}`).join("\n");
+  const ship = isPickup() ? "Retira en nuestra cocina" : (freeShip() || feeOverride() === 0) && !(fee > 0) ? "Envío: ¡gratis! 🎁" : `Envío: ${money(fee || 0)}`;
   const dep = isDeposit() ? `\nAnticipo para reservar: ${money(depNow())}\nSaldo el día del evento: ${money(Math.max(subtotal() + (fee || 0) - depNow(), 0))}` : "";
   return `Este es el detalle de su pedido en The Bakery Side 🧁\n\n${lines}\n\nSubtotal: ${money(subtotal())}\n${ship}\nTotal: ${money(subtotal() + (fee || 0))}${dep}`;
 }
