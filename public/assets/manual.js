@@ -429,27 +429,33 @@ export async function renderManual(view, draft = null) {
   };
   // armar un combo: muestra el endulzante solo si la bebida elegida lo lleva
   const buildLive = (box) => {
-    if (box.classList.contains("mpick")) { // reparte N unidades entre los sabores
-      const n = Number(box.dataset.n), ins = [...box.querySelectorAll("[data-pc]")];
-      const sum = ins.reduce((a, i) => a + Math.max(0, Math.floor(Number(i.value) || 0)), 0);
-      box.querySelector("[data-pleft]").textContent = sum === n ? "✓ Completo" : sum < n ? `Faltan ${n - sum}` : `Sobran ${sum - n}`;
-      box.querySelector("[data-build]").disabled = sum !== n;
-      return ins.flatMap((i) => Array(Math.max(0, Math.floor(Number(i.value) || 0))).fill(Number(i.dataset.pc)));
-    }
     const gs = st.opts[box.dataset.pid] || [];
-    const val = (g) => Number(box.querySelector(`[data-g="${g.id}"]`).value || 0);
-    const base = gs.filter((g) => !g.only_if).map(val).filter(Boolean);
+    const elOf = (g) => box.querySelector(`[data-pg="${g.id}"], [data-g="${g.id}"]`);
+    const pickIds = (g) => [...elOf(g).querySelectorAll("[data-pc]")].flatMap((i) => Array(Math.max(0, Math.floor(Number(i.value) || 0))).fill(Number(i.dataset.pc)));
+    const val = (g) => Number(elOf(g)?.value || 0);
+    const ids = (g) => (Number(g.pick_total) > 0 ? pickIds(g) : [val(g)].filter(Boolean));
+    const base = gs.filter((g) => !g.only_if).flatMap(ids);
     const on = gs.filter((g) => !g.only_if || g.only_if.some((c) => base.includes(c)));
-    gs.forEach((g) => { const sel = box.querySelector(`[data-g="${g.id}"]`); sel.hidden = !on.includes(g); if (sel.hidden) sel.value = ""; });
-    box.querySelector("[data-build]").disabled = on.some((g) => g.required && !val(g));
-    return on.map(val).filter(Boolean);
+    let ok = true;
+    for (const g of gs) {
+      const el = elOf(g); if (!el) continue;
+      const show = on.includes(g); el.hidden = !show;
+      if (!show) { if (el.matches("select")) el.value = ""; else el.querySelectorAll("[data-pc]").forEach((i) => (i.value = 0)); continue; }
+      const n = Number(g.pick_total) || 0;
+      if (n > 0) {
+        const s = pickIds(g).length;
+        el.querySelector("[data-pleft]").textContent = s === n ? "✓ Completo" : s < n ? `Faltan ${n - s}` : `Sobran ${s - n}`;
+        if (s !== n) ok = false;
+      } else if (g.required && !val(g)) ok = false;
+    }
+    box.querySelector("[data-build]").disabled = !ok;
+    return on.flatMap(ids);
   };
   $("#mProds").onchange = $("#mProds").oninput = (e) => { const box = e.target.closest(".mbuild"); if (box) buildLive(box); };
   $("#mProds").onclick = (e) => {
     const nb = e.target.closest("[data-build]");
     if (nb) {
       const bx = nb.closest(".mbuild"), ids = buildLive(bx); if (nb.disabled) return;
-      if (bx.classList.contains("mpick")) bx.querySelectorAll("[data-pc]").forEach((i) => (i.value = 0));
       const k = `${nb.dataset.build}:${ids.join(".")}`;
       st.cart.set(k, Math.min((st.cart.get(k) || 0) + 1, 50)); drawProds(); quote(); return;
     }
@@ -553,19 +559,18 @@ function drawProds() {
     return `<h3 class="mcat">${esc(c.name)}</h3>${items.map((p) => {
       const gs = st.opts[p.id] || [], g = gs[0];
       if (!g) return row(String(p.id), p.name, p.price);
-      // por cantidad (ej.: 12 chocobombs): se escribe cuántas de cada sabor y deben sumar el total
-      if (Number(g.pick_total) > 0) {
-        const n = Number(g.pick_total), added = [...st.cart.keys()].filter((k) => kId(k) === p.id);
-        return `<div class="mopt"><b>${esc(p.name)}</b>${outTag(p)} <span class="muted small">· reparte ${n} entre los sabores y toca Agregar</span></div>` +
-          added.map((k) => row(k, `↳ ${optLabel(kOpts(k), choice).join(" · ")}`, lPrice(k))).join("") +
-          `<div class="mbuild mpick" data-pid="${p.id}" data-n="${n}">${g.option_choices.map((c) => `<label class="small" style="display:inline-flex;align-items:center;gap:6px">${esc(String(c.name).split(" · ")[0])}<input class="in" type="number" inputmode="numeric" min="0" max="${n}" value="0" data-pc="${c.id}" style="width:64px"></label>`).join("")}<span class="muted small" data-pleft>Faltan ${n}</span><button type="button" class="btn small primary" data-build="${p.id}" disabled>Agregar</button></div>`;
-      }
-      // varias elecciones (combo: postre, bebida y endulzante si la bebida lo lleva): se arma con listas
-      if (gs.length > 1 || g.only_if) {
+      // combos y productos por cantidad: se arman con TODOS sus grupos (ej.: reparte 4 latas + reparte 2 bebidas; postre + bebida + endulzante)
+      if (gs.length > 1 || g.only_if || Number(g.pick_total) > 0) {
         const added = [...st.cart.keys()].filter((k) => kId(k) === p.id);
-        return `<div class="mopt"><b>${esc(p.name)}</b>${outTag(p)} <span class="muted small">· elige ${gs.filter((x) => !x.only_if).map((x) => x.name.toLowerCase()).join(" y ")} y toca Agregar</span></div>` +
-          added.map((k) => row(k, `↳ ${kOpts(k).map((c) => choice(c)?.name).filter(Boolean).join(" · ")}`, lPrice(k))).join("") +
-          `<div class="mbuild" data-pid="${p.id}">${gs.map((x) => `<select class="in" data-g="${x.id}"${x.only_if ? " hidden" : ""} aria-label="${esc(x.name)}"><option value="">${esc(x.name)}…</option>${x.option_choices.map((c) => `<option value="${c.id}">${esc(c.name)}${Number(c.price_delta) > 0 ? ` +${money(c.price_delta)}` : ""}</option>`).join("")}</select>`).join("")}<button type="button" class="btn small primary" data-build="${p.id}" disabled>Agregar</button></div>`;
+        const hint = gs.filter((x) => !x.only_if).map((x) => Number(x.pick_total) > 0 ? `reparte ${Number(x.pick_total)} ${x.name.toLowerCase()}` : `elige ${x.name.toLowerCase()}`).join(", ");
+        const part = (x) => {
+          const n = Number(x.pick_total) || 0;
+          if (n > 0) return `<div data-pg="${x.id}" data-n="${n}"${x.only_if ? " hidden" : ""} style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 100%"><span class="small"><b>${esc(x.name)}</b> (${n}):</span>${x.option_choices.map((c) => `<label class="small" style="display:inline-flex;align-items:center;gap:6px">${esc(String(c.name).split(" · ")[0])}<input class="in" type="number" inputmode="numeric" min="0" max="${n}" value="0" data-pc="${c.id}" style="width:64px"></label>`).join("")}<span class="muted small" data-pleft>Faltan ${n}</span></div>`;
+          return `<select class="in" data-g="${x.id}"${x.only_if ? " hidden" : ""} aria-label="${esc(x.name)}"><option value="">${esc(x.name)}…</option>${x.option_choices.map((c) => `<option value="${c.id}">${esc(c.name)}${Number(c.price_delta) > 0 ? ` +${money(c.price_delta)}` : ""}</option>`).join("")}</select>`;
+        };
+        return `<div class="mopt"><b>${esc(p.name)}</b>${outTag(p)} <span class="muted small">· ${esc(hint)} y toca Agregar</span></div>` +
+          added.map((k) => row(k, `↳ ${optLabel(kOpts(k), choice).join(" · ")}`, lPrice(k))).join("") +
+          `<div class="mbuild" data-pid="${p.id}">${gs.map(part).join("")}<button type="button" class="btn small primary" data-build="${p.id}" disabled>Agregar</button></div>`;
       }
       return `<div class="mopt"><b>${esc(p.name)}</b>${outTag(p)} <span class="muted small">· ${esc(g.name.toLowerCase())}</span></div>` +
         g.option_choices.map((ch) => row(`${p.id}:${ch.id}`, `↳ ${ch.name}`, Number(p.price) + Number(ch.price_delta || 0))).join("");
