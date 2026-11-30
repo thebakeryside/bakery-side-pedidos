@@ -1193,8 +1193,8 @@ $("#isGift").onchange = (e) => {
   if (e.target.checked && !$("#giftFrom").value) $("#giftFrom").value = $("#cName").value.trim(); // por defecto, quien compra
 };
 $("#wantInvoice").onchange = (e) => ($("#invoiceBox").hidden = !e.target.checked);
-function syncPay() { track("pago", { data: { metodo: $("#payCard").checked ? "tarjeta" : "transferencia" } }); $("#transferBox").hidden = !$("#payTransfer").checked; renderQuote(); if (state.cfg) fillDates(); renderSummary(); }
-$$('input[name="pay"]').forEach((r) => r.addEventListener("change", syncPay));
+function syncPay() { $("#transferBox").hidden = !$("#payTransfer").checked; renderQuote(); if (state.cfg) fillDates(); renderSummary(); }
+$$('input[name="pay"]').forEach((r) => r.addEventListener("change", () => { track("pago", { again: true, data: { metodo: $("#payCard").checked ? "tarjeta" : "transferencia" } }); syncPay(); }));
 
 // ---------- enviar ----------
 $("#orderForm").addEventListener("submit", async (e) => {
