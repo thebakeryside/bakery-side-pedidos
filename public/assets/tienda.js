@@ -51,7 +51,7 @@ const PROFILE_KEY = "tbs_cliente";
 async function init() {
   track("visita", { data: { ref: document.referrer ? new URL(document.referrer).hostname : "", utm: new URLSearchParams(location.search).get("utm_source") || "" } });
   try {
-    const [cfg, cats, prods, opts] = await Promise.all([
+    const [cfg, cats, prods, opts, rank] = await Promise.all([
       api("config"),
       sb.from("categories").select("id,name,sort").eq("active", true).order("sort"),
       sb.from("products").select("*").eq("active", true).order("sort"),
@@ -59,7 +59,10 @@ async function init() {
       sb.from("product_option_groups").select("product_id, only_if, option_groups(id,name,required,sort,pick_total,option_choices(id,name,price_delta,sort,active))")
         .then((r) => r.error ? sb.from("product_option_groups").select("product_id, only_if, option_groups(id,name,required,sort,option_choices(id,name,price_delta,sort,active))") : r)
         .then((r) => r.error ? sb.from("product_option_groups").select("product_id, option_groups(id,name,required,sort,option_choices(id,name,price_delta,sort,active))") : r),
+      // unidades vendidas en 30 días: Favoritos, orden de Cans y etiqueta "Más pedida"
+      sb.rpc("menu_rank").then((r) => r, () => ({ data: [] })),
     ]);
+    state.rank = new Map((rank?.data || []).map((x) => [x.id, x.u]));
     // opciones por producto (si la tabla aún no existe, no hay opciones)
     state.opts = {};
     for (const r of opts.error ? [] : opts.data || []) {
@@ -241,7 +244,10 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#wel
 // Las categorías quedan fijas arriba al bajar; tocar una lleva a su sección y la activa se marca sola
 function renderCats() {
   const bf = bfOn();
-  $("#cats").innerHTML = (bf ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="bf">🔥 Black Friday</button>` : "") + state.cats.map((c, i) => `<button type="button" aria-pressed="${!bf && i === 0}" data-cat="${c.id}">${esc(c.name)}</button>`).join("");
+  const fav = favs().length > 0;
+  $("#cats").innerHTML = (bf ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="bf">🔥 Black Friday</button>` : "")
+    + (fav ? `<button type="button" aria-pressed="${!bf}" data-cat="fav">★ Favoritos</button>` : "")
+    + state.cats.map((c, i) => `<button type="button" aria-pressed="${!bf && !fav && i === 0}" data-cat="${c.id}">${esc(c.name)}</button>`).join("");
 }
 const stickyTop = () => $(".topbar").offsetHeight + $("#cats").offsetHeight + 8;
 $("#cats").addEventListener("click", (e) => {
@@ -269,7 +275,7 @@ addEventListener("scroll", () => {
     const line = stickyTop() + 4;
     let cur = null;
     for (const h of $$("#menu .cat-title")) { if (h.getBoundingClientRect().top <= line) cur = h.id.slice(4); }
-    setActiveCat(cur ?? (bfOn() ? "bf" : state.cats[0]?.id));
+    setActiveCat(cur ?? (bfOn() ? "bf" : favs().length ? "fav" : state.cats[0]?.id));
   });
 }, { passive: true });
 
@@ -324,13 +330,20 @@ function rateRow(p) {
   if (!r?.total) return "";
   return `<button type="button" class="rate empty" data-a="reviews" data-id="${p.id}" aria-expanded="false">☆ <u>Ver reseñas</u></button>`;
 }
+// ---------- Favoritos y "Más pedida" (30 días de ventas web y WhatsApp; prueba desde el 29 nov) ----------
+const sold = (p) => state.rank?.get(p.id) || 0;
+const isCans = (p) => /^cans?$/i.test(state.cats?.find((c) => c.id === p.category_id)?.name || "");
+// Favoritos: las 4 latas más vendidas que hoy se pueden pedir (sin dulces por encargo)
+const favs = () => state.products.filter((p) => isCans(p) && sold(p) > 0 && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a)).slice(0, 4);
+// "Más pedida": las 2 latas que más se venden
+const topTwo = () => new Set(state.products.filter((p) => isCans(p) && sold(p) > 0).sort((a, b) => sold(b) - sold(a)).slice(0, 2).map((p) => p.id));
 function itemCard(p) {
   const q = qtyOf(p.id), left = leftToday(p), opts = groupsOf(p.id).length > 0;
   const img = p.image_url ? `<img src="${esc(media(p.image_url))}" alt="${esc(p.name)}" loading="lazy">` : `<span class="can" aria-hidden="true">${esc(p.name.split(" ").map((w) => w[0]).join("").slice(0, 2))}</span>`;
   const lead = p.lead_hours ? `<span class="tag">${p.lead_hours < 24 ? "¡Agenda para mañana!" : `Pedir con ${p.lead_hours} h de anticipación`}</span>` : "";
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
   const hint = opts ? `<span class="optnote">Eliges ${groupsOf(p.id).map((g) => (pickN(g) ? "tus sabores" : g.name.toLowerCase())).join(" y ")} al agregar</span>` : "";
-  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${photoCtrl(p, q, left, opts)}</div><div class="body"><h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${money(p.price)}</span>${algRow(p)}</div></div></article>`;
+  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${photoCtrl(p, q, left, opts)}</div><div class="body">${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${money(p.price)}</span>${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
 const byName = (a, b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
@@ -338,7 +351,8 @@ const baseOrder = (c) => (/dulces enteros/i.test(c.name) ? (a, b) => Number(b.pr
 // Los de temporada (navideños) van primero, en el orden de Master → Menú
 // Combos: siempre por precio, de mayor a menor (también los navideños)
 const byPriceDesc = (a, b) => Number(b.price) - Number(a.price) || byName(a, b);
-const menuOrder = (c) => /^combos/i.test(c.name) ? byPriceDesc : (a, b) => (b.seasonal ? 1 : 0) - (a.seasonal ? 1 : 0) || (a.seasonal && b.seasonal ? (a.sort ?? 0) - (b.sort ?? 0) : baseOrder(c)(a, b));
+const bySales = (a, b) => sold(b) - sold(a) || byName(a, b);
+const menuOrder = (c) => /^combos/i.test(c.name) ? byPriceDesc : /^cans?$/i.test(c.name) ? bySales : (a, b) => (b.seasonal ? 1 : 0) - (a.seasonal ? 1 : 0) || (a.seasonal && b.seasonal ? (a.sort ?? 0) - (b.sort ?? 0) : baseOrder(c)(a, b));
 // ---------- Black Friday (viernes 27 nov 2026, hora de Guayaquil) ----------
 // La lata nueva sale en grande arriba del menú, con contador hasta la medianoche y las latas que quedan.
 // Viernes 27: 50 latas. Sábado 28: "segunda oportunidad" con 10 latas. Se apaga sola el domingo 00:00.
@@ -471,7 +485,8 @@ addEventListener("resize", setBfTop);
 // Al agregar o quitar solo se actualizan los botones de ese producto (las fotos no se recargan)
 function updateCard(id) {
   if (id === BF.pid && document.querySelector("#menu [data-bf]")) return renderBF();
-  const el = document.querySelector(`#menu [data-pid="${id}"]`); if (!el) return;
+  const els = document.querySelectorAll(`#menu [data-pid="${id}"]`); if (!els.length) return;
+  for (const el of els) {
   const t = document.createElement("template"); t.innerHTML = itemCard(product(id)).trim();
   const fresh = t.content.firstElementChild;
   el.className = fresh.className;
@@ -480,6 +495,7 @@ function updateCard(id) {
   const rate = el.querySelector(".rate"), freshRate = fresh.querySelector(".rate");
   if (rate && freshRate && !el.querySelector(".rv")) rate.replaceWith(freshRate);
   else if (!rate && freshRate) el.querySelector(".body > p")?.after(freshRate);
+  }
 }
 function renderMenu() {
   const bf = bfOn();
@@ -487,7 +503,9 @@ function renderMenu() {
     .map((c) => ({ c, items: state.products.filter((p) => p.category_id === c.id && !(bf && p.id === BF.pid)).sort(menuOrder(c)) }))
     .filter((g) => g.items.length || !bf || g.c.id !== bfProduct()?.category_id);
   if (bf) { clearTimeout(bfAnim); bfShown = null; }
-  $("#menu").innerHTML = (bf ? bfSection() : "") + (groups.length
+  const fv = favs();
+  const favHtml = fv.length ? `<h3 class="cat-title" id="cat-fav">★ Favoritos</h3><div class="menu-grid fav-grid">${fv.map(itemCard).join("")}</div>` : "";
+  $("#menu").innerHTML = (bf ? bfSection() : "") + favHtml + (groups.length
     ? groups.map((g) => `<h3 class="cat-title" id="cat-${g.c.id}">${esc(g.c.name)}</h3>${g.items.length
         ? `<div class="menu-grid">${g.items.map(itemCard).join("")}</div>`
         : `<div class="soon"><span class="display">Próximamente</span><span class="muted small">Estamos preparando esta sección.</span></div>`}`).join("")
