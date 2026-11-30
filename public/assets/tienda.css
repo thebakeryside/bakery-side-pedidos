@@ -581,3 +581,11 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 90px; }
 .rv-sheet-h span { font-size: 14px; color: var(--tostado); font-weight: 700; }
 .rv-big { font-size: 15px; margin: 0; }
 .rv-big .rv-item p { font-size: 15px; }
+/* Barra de arriba en celular: el logo siempre visible; el aviso de horario se acorta */
+@media (max-width: 640px) {
+  .topbar .brand { flex: 0 0 auto; }
+  .topbar .top-actions { min-width: 0; gap: 6px; }
+  #openPill { min-width: 0; max-width: 150px; }
+  #openTxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (max-width: 380px) { #openPill { max-width: 112px; } }
