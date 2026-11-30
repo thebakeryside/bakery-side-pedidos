@@ -604,4 +604,13 @@ body:has(#repeatBar:not([hidden])) .wa-fab { bottom: calc(86px + env(safe-area-i
 .wall-tile.wide { width: 336px; }
 @media (min-width: 900px) { .wall-tile { width: 200px; height: 266px; } .wall-tile.wide { width: 400px; } }
 @media (prefers-reduced-motion: reduce) { .wall-track { animation: none; } .wall-view { overflow-x: auto; } }
-.cyber-tag { background: #111; color: #fff; }
+/* Cyber Monday: cinta en diagonal en la foto + tarjeta con contador */
+.cy-rib { position: absolute; z-index: 2; top: 14px; left: -34px; width: 124px; transform: rotate(-45deg); text-align: center; pointer-events: none;
+  background: #C0392B; color: #fff; font-size: 13px; font-weight: 800; letter-spacing: .04em; padding: 4px 0; box-shadow: 0 2px 6px rgb(0 0 0 / .25); }
+@media (max-width: 899px) { .cy-rib { top: 9px; left: -30px; width: 100px; font-size: 10.5px; padding: 3px 0; } }
+.cy-box { position: relative; margin: 6px 0 18px; padding: 18px 18px 16px; border-radius: 20px; color: #F6F7DE; display: grid; gap: 14px;
+  background: radial-gradient(120% 90% at 100% 0%, #3A2A1E 0%, #16110D 55%, #0E0B09 100%); box-shadow: 0 14px 40px rgb(28 23 20 / .25); }
+.cy-head .bf-eyebrow { margin: 0 0 4px; }
+.cy-title { margin: 0; font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1; letter-spacing: .02em; }
+.cy-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+@media (min-width: 900px) { .cy-box { grid-template-columns: 1fr 1.2fr; align-items: center; padding: 22px 26px; } .cy-foot { grid-column: 1 / -1; } .cy-go { width: auto; padding-inline: 22px; } .cy-title { font-size: 38px; } }

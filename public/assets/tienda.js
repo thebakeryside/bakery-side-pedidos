@@ -374,7 +374,7 @@ function itemCard(p) {
   const lead = p.lead_hours ? `<span class="tag">${p.lead_hours < 24 ? "¡Agenda para mañana!" : `Pedir con ${p.lead_hours} h de anticipación`}</span>` : "";
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
   const hint = opts ? `<span class="optnote">Eliges ${groupsOf(p.id).map((g) => (pickN(g) ? "tus sabores" : g.name.toLowerCase())).join(" y ")} al agregar</span>` : "";
-  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${photoCtrl(p, q, left, opts)}</div><div class="body">${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${cyberWas(p) ? `<span class="tag cyber-tag">Cyber Monday · −10 %${CYBER.left != null && CYBER.left <= 15 ? ` · quedan ${CYBER.left}` : ""}</span>` : ""}${stock}<div class="foot"><span class="price">${cyberWas(p) ? `<s class="muted">${money(cyberWas(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
+  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${cyberWas(p) ? `<span class="cy-rib">−10%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${cyberWas(p) ? `<s class="muted">${money(cyberWas(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
 const byName = (a, b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
@@ -490,18 +490,28 @@ function renderBF() {
   bfTick(leftToday(bfProduct()) ?? BF.total);
   renderBFBar();
 }
+// Cyber Monday: tarjeta con contador real (como Black Friday), arriba del menú
+function cyClock() { const t = Math.floor(Math.max(0, CYBER.end - Date.now()) / 1000); return { h: String(Math.floor(t / 3600)).padStart(2, "0"), m: String(Math.floor((t % 3600) / 60)).padStart(2, "0"), s: String(t % 60).padStart(2, "0") }; }
+function cySection() {
+  if (!cyberOn() || CYBER.left == null) return "";
+  const n = CYBER.left, cap = 30, sold = cap - n, pct = Math.round((sold / cap) * 100), c = cyClock();
+  const big = n === 0 ? `<b class="bf-big">Agotadas</b>` : `<b class="bf-big">Quedan <span class="tabnum">${n}</span></b>`;
+  const sub = n === 0 ? "Se vendieron las 30 latas con −10 %. ¡Gracias, bakers!" : n <= 10 ? "¡Últimas latas! Cuando se acaban, se acabó" : sold ? `Ya se llevaron ${sold} · cuando se acaban, se acabó` : "Solo las primeras 30 latas · cuando se acaban, se acabó";
+  return `<section class="cy-box" data-cy>
+    <div class="cy-head"><p class="bf-eyebrow"><span class="bf-dot"></span>Cyber Monday · solo hoy</p><h3 class="cy-title">−10 % en todas las latas</h3></div>
+    <div class="bf-stock${n <= 10 ? " low" : ""}"><div class="bf-stock-top"><span class="bf-limit">⚠️ Stock limitado</span>${big}</div><div class="bf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${sold}" aria-label="Latas con descuento vendidas"><span style="width:${Math.max(pct, 4)}%"></span></div><p>${sub}</p></div>
+    <div class="cy-foot"><div class="bf-clock" aria-label="Tiempo que queda de Cyber Monday"><span class="bf-lbl">Termina en</span><div class="bf-units"><div><b data-cy="h">${c.h}</b><small>horas</small></div><i>:</i><div><b data-cy="m">${c.m}</b><small>min</small></div><i>:</i><div><b data-cy="s">${c.s}</b><small>seg</small></div></div></div>
+    ${n ? `<button type="button" class="bf-cta cy-go" data-a="cygo">Ver las latas ↓</button>` : ""}</div>
+  </section>`;
+}
+function cyTick() {
+  if (!document.querySelector("#menu [data-cy]")) return;
+  const c = cyClock();
+  for (const k of ["h", "m", "s"]) { const b = document.querySelector(`#menu [data-cy="${k}"]`); if (b && b.textContent !== c[k]) b.textContent = c[k]; }
+}
 function renderBFBar() {
   const bar = $("#bfBar"); if (!bar) return;
-  if (!bfOn()) {
-    if (!cyberOn()) { bar.hidden = true; return; }
-    bar.hidden = false; bar.dataset.cyber = "1";
-    const ms = Math.max(0, CYBER.end - Date.now()), t = Math.floor(ms / 1000), h = String(Math.floor(t / 3600)).padStart(2, "0"), m = String(Math.floor((t % 3600) / 60)).padStart(2, "0"), sc = String(t % 60).padStart(2, "0");
-    $("#bfBarTxt").innerHTML = CYBER.left === 0
-      ? `<b>Cyber Monday</b> · ¡Se acabaron las 30 latas con −10 %! Gracias, bakers`
-      : `<b>Cyber Monday</b> · −10 % en latas · ${CYBER.left == null ? "Solo las primeras 30" : `Quedan <b class="tabnum">${CYBER.left}</b> de 30`} · Termina en <span class="tabnum">${h}:${m}:${sc}</span>`;
-    return;
-  }
-  delete bar.dataset.cyber;
+  if (!bfOn()) { bar.hidden = true; cyTick(); return; }
   const p = bfProduct(), left = leftToday(p) ?? BF.total, c = bfClock();
   bar.hidden = false;
   const n = bfShown ?? left;
@@ -511,7 +521,7 @@ function renderBFBar() {
 setInterval(() => {
   if (!state.products.length) return;
   if (document.querySelector("#menu [data-bf]") && !bfOn()) { renderCats(); renderMenu(); renderBFBar(); renderBFPortada(); return; }
-  if (!bfOn()) { if (cyberOn() || !$("#bfBar")?.hidden) renderBFBar(); if (CYBER.end <= Date.now() && document.querySelector("#menu .cyber-tag")) renderMenu(); return; }
+  if (!bfOn()) { if (cyberOn() || !$("#bfBar")?.hidden) renderBFBar(); if (CYBER.end <= Date.now() && document.querySelector("#menu .cy-rib, #menu [data-cy]")) renderMenu(); return; }
   const c = bfClock();
   for (const k of ["h", "m", "s"]) { const b = document.querySelector(`#menu [data-bf="${k}"]`); if (b && b.textContent !== c[k]) b.textContent = c[k]; }
   renderBFBar();
@@ -530,8 +540,13 @@ async function bfRefresh() {
 }
 setInterval(bfRefresh, 15000);
 document.addEventListener("visibilitychange", bfRefresh);
+document.addEventListener("click", (e) => {
+  if (!e.target.closest('[data-a="cygo"]')) return;
+  const h = document.getElementById(`cat-${CYBER.cat}`); if (!h) return;
+  spyLock = Date.now() + 900; setActiveCat(String(CYBER.cat));
+  scrollTo({ top: h.getBoundingClientRect().top + scrollY - stickyTop(), behavior: "smooth" });
+});
 function bfScroll() {
-  if ($("#bfBar")?.dataset.cyber) { const h = document.getElementById(`cat-${CYBER.cat}`); if (!h) return; spyLock = Date.now() + 900; setActiveCat(String(CYBER.cat)); scrollTo({ top: h.getBoundingClientRect().top + scrollY - stickyTop(), behavior: "smooth" }); return; }
   const phone = matchMedia("(max-width: 899px)").matches;
   const sec = phone ? document.querySelector("#menu [data-bf]") : document.getElementById("cat-bf"); if (!sec) return;
   spyLock = Date.now() + 900; setActiveCat("bf");
@@ -565,8 +580,8 @@ function renderMenu() {
   if (bf) { clearTimeout(bfAnim); bfShown = null; }
   const fv = favs();
   const favHtml = fv.length ? `<h3 class="cat-title" id="cat-fav">Favoritos</h3><div class="menu-grid fav-grid">${fv.map(itemCard).join("")}</div>` : "";
-  $("#menu").innerHTML = (bf ? bfSection() : "") + favHtml + (groups.length
-    ? groups.map((g) => `<h3 class="cat-title" id="cat-${g.c.id}">${esc(g.c.name)}${cyberOn() && g.c.id === CYBER.cat && CYBER.left !== 0 ? ` <span class="bf-pill">−10 % · primeras 30 latas</span>` : ""}</h3>${g.items.length
+  $("#menu").innerHTML = (bf ? bfSection() : cySection()) + favHtml + (groups.length
+    ? groups.map((g) => `<h3 class="cat-title" id="cat-${g.c.id}">${esc(g.c.name)}</h3>${g.items.length
         ? `<div class="menu-grid">${g.items.map(itemCard).join("")}</div>`
         : `<div class="soon"><span class="display">Próximamente</span><span class="muted small">Estamos preparando esta sección.</span></div>`}`).join("")
     : `<p class="muted">Pronto publicaremos el menú.</p>`);
