@@ -19,11 +19,10 @@ function draw(view) {
     <div class="panel">
       <h2 style="margin-top:0">Así llegan a casa</h2>
       <p class="muted small" style="margin-top:-4px">Fotos y videos que mandan los clientes. Se ven al final de la tienda, mezclados con las reseñas, en una franja que pasa sola.
-      Solo primer nombre y sector. Publica solo lo de miembros del Club Bakers (Términos → Fotos, videos y reseñas) o de quien te haya dado permiso.</p>
+      Solo el primer nombre, nunca la dirección. Publica solo lo de miembros del Club Bakers (Términos → Fotos, videos y reseñas) o de quien te haya dado permiso.</p>
       <form id="mwForm" class="grid2" style="gap:10px;align-items:end">
         <div style="grid-column:1/-1"><label class="f" for="mwFile">Foto o video</label><input class="in" id="mwFile" type="file" accept="image/*,video/*" required></div>
         <div><label class="f" for="mwName">Primer nombre</label><input class="in" id="mwName" maxlength="20" placeholder="Gabriela"></div>
-        <div><label class="f" for="mwPlace">Sector</label><input class="in" id="mwPlace" maxlength="24" placeholder="Urdesa"></div>
         <div><label class="f" for="mwCode">Pedido (opcional)</label><input class="in" id="mwCode" maxlength="12" placeholder="BS-1219"></div>
         <div><button class="btn primary" id="mwSave" type="submit">Subir al muro</button></div>
         <p class="muted small" id="mwInfo" style="grid-column:1/-1;margin:0"></p>
@@ -58,24 +57,19 @@ function card(x) {
     ? `<video class="mw-m" src="${esc(x.media_url)}" poster="${esc(x.poster_url || "")}" muted loop playsinline preload="none" onmouseenter="this.play()" onmouseleave="this.pause()"></video>`
     : `<img class="mw-m" src="${esc(x.media_url)}" alt="" loading="lazy">`;
   return `<div class="mw-card${x.active ? "" : " off"}">${m}<div class="mw-b">
-    <b>${esc([x.name, x.place].filter(Boolean).join(" · ") || "Sin nombre")}</b>${x.order_code ? `<span class="muted">${esc(x.order_code)}</span>` : ""}
+    <b>${esc(x.name || "Sin nombre")}</b>${x.order_code ? `<span class="muted">${esc(x.order_code)}</span>` : ""}
     <div class="row"><button class="btn small ghost" type="button" data-mw="toggle" data-id="${x.id}">${x.active ? "Ocultar" : "Mostrar"}</button>
     <button class="btn small ghost" type="button" data-mw="up" data-id="${x.id}" aria-label="Mover antes">↑</button>
     <button class="btn small ghost" type="button" data-mw="del" data-id="${x.id}">Quitar</button></div></div></div>`;
 }
 
-// Con el código del pedido se llenan solos el primer nombre y el sector (lo de antes de la primera coma de la dirección)
+// Con el código del pedido se llenan solos el primer nombre
 async function fillFromOrder() {
   const code = $("#mwCode").value.trim().toUpperCase().replace(/^BS-?/, "BS-"); if (!/^BS-\d+$/.test(code)) return;
   $("#mwCode").value = code;
   const { data } = await sb.from("orders").select("customer_name,address").eq("code", code).maybeSingle();
   if (!data) return;
   if (!$("#mwName").value) $("#mwName").value = String(data.customer_name || "").trim().split(/\s+/)[0] || "";
-  if (!$("#mwPlace").value) {
-    const a = String(data.address || "");
-    const known = ["Samborondón", "Urdesa", "Ceibos", "Kennedy", "Alborada", "Sauces", "Garzota", "Miraflores", "Centro", "Vía a la Costa", "Puerto Santa Ana", "Salinas", "Daule", "La Aurora", "Entre Ríos", "Los Olivos", "Bellavista", "Mapasingue", "Guayacanes", "Sur"];
-    $("#mwPlace").value = known.find((k) => a.toLowerCase().includes(k.toLowerCase())) || "";
-  }
 }
 
 const img = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
@@ -125,7 +119,7 @@ async function upload(view) {
     const minSort = Math.min(0, ...W.items.map((x) => x.sort)) - 1;
     const { error } = await sb.from("bakers_wall").insert({
       kind: isVideo ? "video" : "foto", media_url, poster_url,
-      name: $("#mwName").value.trim() || null, place: $("#mwPlace").value.trim() || null,
+      name: $("#mwName").value.trim() || null,
       order_code: $("#mwCode").value.trim() || null, sort: minSort,
     });
     if (error) throw error;
