@@ -555,10 +555,11 @@ html.noscroll, html.noscroll body { overflow: hidden; overscroll-behavior: none;
 .bfp-a .bfp-tag { position: absolute; left: 8px; right: 8px; bottom: 8px; text-align: center; white-space: nowrap; background: #0E0B09; color: #F0B36E; font-family: var(--display); font-size: 17px; letter-spacing: .08em; padding: 5px 0 3px; border-radius: 8px; }
 .bfp-a .bfp-off { position: absolute; top: 8px; right: 8px; width: 46px; height: 46px; border-radius: 50%; background: #C0392B; color: #fff; display: grid; place-items: center; font-family: var(--display); font-size: 19px; transform: rotate(-12deg); animation: bf-pop 2.4s ease-in-out infinite; box-shadow: 0 6px 16px rgb(192 57 43 / .4); }
 
-/* Celular: WhatsApp va arriba junto al carrito; el botón flotante tapaba los "+" y las estrellas */
-.wa-top { color: #1f9d55; }
-@media (min-width: 641px) { .wa-top { display: none !important; } }
-@media (max-width: 640px) { .wa-fab { display: none !important; } }
+/* Celular: WhatsApp flotante abajo a la derecha; se esconde mientras la persona desliza el menú
+   (así no tapa los "+") y vuelve al dejar de deslizar */
+.wa-top { display: none !important; }
+.wa-fab { transition: opacity .2s, transform .2s; }
+.wa-fab.away { opacity: 0; transform: translateY(12px); pointer-events: none; }
 /* Barra fija de pago en el checkout (celular) */
 .paybar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, var(--bg) 35%); }
 .paybar .btn { box-shadow: 0 8px 22px rgb(28 23 20 / .25); }
@@ -581,11 +582,3 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 90px; }
 .rv-sheet-h span { font-size: 14px; color: var(--tostado); font-weight: 700; }
 .rv-big { font-size: 15px; margin: 0; }
 .rv-big .rv-item p { font-size: 15px; }
-/* Barra de arriba en celular: el logo siempre visible; el aviso de horario se acorta */
-@media (max-width: 640px) {
-  .topbar .brand { flex: 0 0 auto; }
-  .topbar .top-actions { min-width: 0; gap: 6px; }
-  #openPill { min-width: 0; max-width: 150px; }
-  #openTxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-}
-@media (max-width: 380px) { #openPill { max-width: 112px; } }
