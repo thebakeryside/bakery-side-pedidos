@@ -410,7 +410,7 @@ async function cyberRefresh() {
   if (!data) return;
   const before = CYBER.left; CYBER.left = data.left_n;
   if (before == null || before === CYBER.left) { if (before == null) { renderCats(); renderMenu(); renderCyPortada(); } return; }
-  if (CYBER.left < before) toast(CYBER.left === 0 ? "🔥 ¡Se acabaron las latas con −10 %!" : `🔥 ¡Alguien acaba de llevarse latas con −10 %! Quedan ${CYBER.left}`, 3500);
+  if (CYBER.left < before) toast(CYBER.left === 0 ? "🔥 ¡Se acabaron las latitas con −10 %!" : `🔥 ¡Alguien acaba de llevarse latitas con −10 %! Quedan ${CYBER.left}`, 3500);
   if (CYBER.left === 0 || before === 0) { const { data: ps } = await sb.from("products").select("id,price").in("id", Object.keys(CYBER.was).map(Number)); for (const x of ps || []) { const p = state.products.find((q) => q.id === x.id); if (p) p.price = x.price; } renderCart(); }
   renderBFBar(); renderMenu(); renderCyPortada();
 }
@@ -490,9 +490,9 @@ function renderCyPortada() {
   const low = cans.reduce((a, x) => (Number(x.price) < Number(a.price) ? x : a));
   const n = CYBER.left;
   const html = `<div class="bfp-txt"><p class="bfp-eyebrow">Solo hoy</p>
-      <h1 class="bfp-h">Todas las latas con <em>−10 %</em></h1>
-      <p class="bfp-lead">${n === 0 ? "¡Se acabaron las 30 latas con descuento! Gracias, bakers" : `Desde <b>${moneyEs(low.price)}</b> <s>${moneyEs(CYBER.was[low.id])}</s> · ${n < 30 ? `quedan <b>${n}</b> de 30` : "solo las primeras 30 latas"}`}</p></div>
-    <button type="button" class="bfp-ph" id="cyPortadaGo" aria-label="Ver la oferta de Cyber Monday"><img src="${esc(media(p.image_url))}" alt="${esc(p.name)} en lata" fetchpriority="high"><span class="bfp-tag">Cyber Monday</span><span class="bfp-off">-10%</span></button>`;
+      <h1 class="bfp-h">Todas las latitas con <em>−10 %</em></h1>
+      <p class="bfp-lead">${n === 0 ? "¡Se acabaron las 30 latitas con descuento! Gracias, bakers" : `Desde <b>${moneyEs(low.price)}</b> <s>${moneyEs(CYBER.was[low.id])}</s> · ${n < 30 ? `quedan <b>${n}</b> de 30` : "solo las primeras 30 latitas"}`}</p></div>
+    <button type="button" class="bfp-ph" id="cyPortadaGo" aria-label="Ver la oferta de Cyber Monday"><img src="${esc(media(p.image_url))}" alt="${esc(p.name)} en latita" fetchpriority="high"><span class="bfp-tag">Cyber Monday</span><span class="bfp-off">-10%</span></button>`;
   if (!el) { el = document.createElement("section"); el.id = "cyPortada"; el.className = "bf-portada bfp-a"; old?.before(el); }
   if (el.innerHTML !== html) { el.innerHTML = html; $("#cyPortadaGo").onclick = () => document.querySelector('#cats [data-cat="cy"]')?.click(); }
   if (old) old.hidden = true;
@@ -527,18 +527,18 @@ function cySection() {
   const low = cans.length ? cans.reduce((a, p) => (Number(p.price) < Number(a.price) ? p : a)) : null;
   const imgs = cans.map((p, i) => `<img src="${esc(media(p.image_url))}" alt="${esc(p.name)}"${i ? ' loading="lazy"' : ' fetchpriority="high"'}>`).join("");
   const big = n === 0 ? `<b class="bf-big">Agotadas</b>` : `<b class="bf-big">Quedan <span class="tabnum">${n}</span></b>`;
-  const sub = n === 0 ? "Se vendieron las 30 latas con −10 %. ¡Gracias, bakers!" : n <= 10 ? "¡Últimas latas! Cuando se acaban, se acabó" : sold ? `Ya se llevaron ${sold} · cuando se acaban, se acabó` : "Solo las primeras 30 latas · cuando se acaban, se acabó";
+  const sub = n === 0 ? "Se vendieron las 30 latitas con −10 %. ¡Gracias, bakers!" : n <= 10 ? "¡Últimas latitas! Cuando se acaban, se acabó" : sold ? `Ya se llevaron ${sold} · cuando se acaban, se acabó` : "Solo las primeras 30 latitas · cuando se acaban, se acabó";
   return `<h3 class="cat-title bf-title" id="cat-cy">Cyber Monday <span class="bf-pill">Solo hoy</span></h3>
   <article class="bf-hero${n === 0 ? " soldout" : ""}" data-cy>
     <div class="bf-ph"><span class="bf-new">Más virales</span><span class="bf-off">-10%</span><div class="cy-grid n${cans.length}">${imgs}</div></div>
     <div class="bf-body">
-      <div class="bf-head"><p class="bf-eyebrow"><span class="bf-dot"></span>Solo hoy · primeras 30 latas</p>
-      <h4 class="bf-name">Todas las latas</h4>
-      ${low ? `<div class="bf-price"><span class="cy-from">Desde</span><b>${moneyEs(low.price)}</b><s>${moneyEs(CYBER.was[low.id])}</s><span>−10 % en cada lata</span></div>` : ""}</div>
-      <p class="bf-desc">Nutella, Amaretto, Caramel, Volteado y las navideñas: todas con −10 %, solo hoy y solo las primeras 30 latas.</p>
+      <div class="bf-head"><p class="bf-eyebrow"><span class="bf-dot"></span>Solo hoy · primeras 30 latitas</p>
+      <h4 class="bf-name">Todas las latitas</h4>
+      ${low ? `<div class="bf-price"><span class="cy-from">Desde</span><b>${moneyEs(low.price)}</b><s>${moneyEs(CYBER.was[low.id])}</s><span>−10 % en cada latita</span></div>` : ""}</div>
+      <p class="bf-desc">Nutella, Amaretto, Caramel, Volteado y las navideñas: todas con −10 %, solo hoy y solo las primeras 30 latitas.</p>
       <div class="bf-clock" aria-label="Tiempo que queda de Cyber Monday"><span class="bf-lbl">Termina en</span><div class="bf-units"><div><b data-cy="h">${c.h}</b><small>horas</small></div><i>:</i><div><b data-cy="m">${c.m}</b><small>min</small></div><i>:</i><div><b data-cy="s">${c.s}</b><small>seg</small></div></div></div>
-      <div class="bf-live"><div class="bf-stock${n <= 10 ? " low" : ""}"><div class="bf-stock-top"><span class="bf-limit">⚠️ Stock limitado</span>${big}</div><div class="bf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${sold}" aria-label="Latas con descuento vendidas"><span style="width:${Math.max(pct, 4)}%"></span></div><p>${sub}</p></div>
-      <div class="bf-ctrl">${n ? `<button type="button" class="bf-cta" data-a="cygo">Elegir mis latas<span>↓</span></button>` : `<button type="button" class="bf-cta" disabled>Agotadas por hoy</button>`}</div></div>
+      <div class="bf-live"><div class="bf-stock${n <= 10 ? " low" : ""}"><div class="bf-stock-top"><span class="bf-limit">⚠️ Stock limitado</span>${big}</div><div class="bf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${sold}" aria-label="Latitas con descuento vendidas"><span style="width:${Math.max(pct, 4)}%"></span></div><p>${sub}</p></div>
+      <div class="bf-ctrl">${n ? `<button type="button" class="bf-cta" data-a="cygo">Elegir mis latitas<span>↓</span></button>` : `<button type="button" class="bf-cta" disabled>Agotadas por hoy</button>`}</div></div>
     </div>
   </article>`;
 }
