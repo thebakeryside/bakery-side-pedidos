@@ -1,3 +1,5 @@
+import { markTest } from "./funnel.js";
+markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, api, $, $$, money, esc, hhmm, when, dayLabel, orderRange, toast, waLink, waAttrs, waMode, setWaMode, waAuto, setWaAuto, openWa, fold, STATUS, todayLocal , tableSearch, localToISO } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
 import { renderManual, manualIncoming } from "./manual.js?v=15";

@@ -1,6 +1,6 @@
 import { sb, api, $, $$, money, esc, hhmm, hm, etaRange, dayLabel, localToISO, todayLocal, toast, mountSocial, ALLERGENS, allergenNames, media, mediaPath } from "./common.js";
 import { openPayphone } from "./payphone.js";
-import { track } from "./funnel.js";
+import { track, markTest } from "./funnel.js";
 import { createMap } from "./mapa.js";
 import { captureRef, storedRef, currentUser, loadAccount, stampCard, stampsFor, googleButton, mountGoogle } from "./account.js";
 import { loadRatings, reviewsPanel } from "./reviews.js";
@@ -94,6 +94,8 @@ async function init() {
     $("#shipStrip").hidden = false;
   }
   try { state.signedIn = Boolean(await currentUser()); } catch {}
+  // cuenta del equipo (admin o master): este navegador queda como de prueba para el embudo
+  if (state.signedIn) try { const u = await currentUser(); const { data: pr } = await sb.from("profiles").select("role,is_master").eq("user_id", u.id).maybeSingle(); if (pr && (pr.is_master || pr.role !== "cliente")) markTest(); } catch {}
   $("#demandBar").hidden = !c.next_day_only; // aviso de alta demanda
   renderWelcomeBar();
   mountSocial(c.whatsapp);
@@ -193,8 +195,9 @@ function welcomeToast() {
 function openWelcome() {
   const box = $("#welcomeModal"), fs = state.cfg?.free_ship || {};
   $("#wmMin").textContent = wMin();
+  const wOn = Number(fs.welcome_min) > 0; $("#wmShip").hidden = !wOn;
   const wkm = fs.welcome_max_km ?? fs.max_km;
-  $("#wmNote").textContent = (wkm > 0 ? `El envío gratis cubre hasta ${String(wkm).replace(".", ",")} km; más lejos pagas solo la diferencia. ` : "") + "Puedes salir del club cuando quieras desde Mi cuenta.";
+  $("#wmNote").textContent = (wOn && wkm > 0 ? `El envío gratis cubre hasta ${String(wkm).replace(".", ",")} km; más lejos pagas solo la diferencia. ` : "") + "Puedes salir del club cuando quieras desde Mi cuenta.";
   box.hidden = false;
   if (state.signedIn) { // ya tiene cuenta: solo falta unirse
     $("#wmGo").innerHTML = `<button class="btn primary" type="button" id="wmJoin">Unirme al Club Bakers</button>`;

@@ -23,7 +23,12 @@ function ids() {
 const ID = ids();
 const device = () => (matchMedia("(max-width: 860px)").matches || /Mobi|Android|iPhone/i.test(navigator.userAgent) ? "movil" : "escritorio");
 
+// Cuentas del equipo (y los celulares donde abrieron Cocina o Master) quedan como "de prueba": no se registra nada.
+export const isTest = () => { try { return localStorage.getItem("tbs_prueba") === "1" || new URLSearchParams(location.search).has("prueba"); } catch { return false; } };
+export function markTest(on = true) { try { on ? localStorage.setItem("tbs_prueba", "1") : localStorage.removeItem("tbs_prueba"); } catch {} }
+
 function send(step, value, data) {
+  if (isTest()) return;
   try {
     fetch(`${SUPABASE_URL}/rest/v1/funnel_events`, {
       method: "POST", keepalive: true,
