@@ -555,8 +555,10 @@ html.noscroll, html.noscroll body { overflow: hidden; overscroll-behavior: none;
 .bfp-a .bfp-tag { position: absolute; left: 8px; right: 8px; bottom: 8px; text-align: center; white-space: nowrap; background: #0E0B09; color: #F0B36E; font-family: var(--display); font-size: 17px; letter-spacing: .08em; padding: 5px 0 3px; border-radius: 8px; }
 .bfp-a .bfp-off { position: absolute; top: 8px; right: 8px; width: 46px; height: 46px; border-radius: 50%; background: #C0392B; color: #fff; display: grid; place-items: center; font-family: var(--display); font-size: 19px; transform: rotate(-12deg); animation: bf-pop 2.4s ease-in-out infinite; box-shadow: 0 6px 16px rgb(192 57 43 / .4); }
 
-/* Celular: el botón de WhatsApp va a la izquierda para no tapar los "+" de los productos */
-@media (max-width: 640px) { .wa-fab { right: auto; left: 14px; } }
+/* Celular: WhatsApp va arriba junto al carrito; el botón flotante tapaba los "+" y las estrellas */
+.wa-top { color: #1f9d55; }
+@media (min-width: 641px) { .wa-top { display: none !important; } }
+@media (max-width: 640px) { .wa-fab { display: none !important; } }
 /* Barra fija de pago en el checkout (celular) */
 .paybar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, var(--bg) 35%); }
 .paybar .btn { box-shadow: 0 8px 22px rgb(28 23 20 / .25); }
@@ -567,7 +569,7 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 90px; }
 .hot-tag { display: inline-block; align-self: flex-start; font-size: 11.5px; font-weight: 700; letter-spacing: .02em; color: #fff; background: var(--accent-ink, #8a4b1f); padding: 3px 9px; border-radius: 999px; margin-bottom: 4px; }
 
 /* Reseñas: frase destacada en la tarjeta, franja de confianza y hoja en el celular */
-.rv-snip { margin: -2px 0 6px; font-size: 13px; line-height: 1.35; font-style: italic; color: var(--text); }
+.rv-snip { margin: -2px 0 6px; font-size: 13px; line-height: 1.35; font-style: italic; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rv-snip span { font-style: normal; color: var(--text-2); }
 .proof-strip { margin: 6px 0 0; text-align: center; font-size: 13.5px; color: var(--text-2); }
 .proof-strip b { color: var(--tostado); }

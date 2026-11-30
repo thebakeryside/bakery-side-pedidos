@@ -86,7 +86,7 @@ async function init() {
   const c = state.cfg;
   renderStatus(c);
   const wa = waLink(c.whatsapp, S("wa_msg", "Hola The Bakery Side, tengo una consulta 🙂"));
-  if (wa) { $("#waFab").href = wa; $("#waFab").hidden = false; }
+  if (wa) { $("#waFab").href = wa; $("#waFab").hidden = false; $("#waTop").href = wa; $("#waTop").hidden = false; }
   // pasos de la portada: costo mínimo de envío y desde cuándo se entrega
   if (c.fee?.base != null) $("#stFee").textContent = `desde $${Number(c.fee.base).toFixed(2).replace(".", ",")}`;
   // franja de envío gratis (sale de Master → Ajustes; si el monto es 0, no se muestra)
