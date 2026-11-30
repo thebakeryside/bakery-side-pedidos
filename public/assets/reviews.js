@@ -40,11 +40,25 @@ export function reviewForm(box, productId, productName, onDone, promo = false) {
 }
 
 // Panel que se despliega debajo del producto: reseñas publicadas + botón para opinar
-export async function reviewsPanel(box, product) {
+const when = (t) => {
+  const d = Math.floor((Date.now() - new Date(t)) / 86400000);
+  if (d < 1) return "hoy"; if (d === 1) return "ayer"; if (d < 7) return `hace ${d} días`;
+  return new Date(t).toLocaleDateString("es-EC", { day: "numeric", month: "short" }).replace(".", "");
+};
+export async function reviewsPanel(box, product, rich = false) {
   box.innerHTML = `<p class="muted small" style="margin:0">Cargando reseñas…</p>`;
   const { data } = await sb.rpc("product_reviews", { p_product: product.id });
   const list = data || [];
-  box.innerHTML = `${list.length ? list.map((r) => `<div class="rv-item">
+  if (rich) {
+    // hoja del celular: lista limpia, estilo app de delivery (inicial, nombre, fecha, estrellas, comentario)
+    box.innerHTML = `${list.length ? list.map((r) => { const who = String(r.author || "Cliente").trim(); return `<div class="rvx">
+        <span class="rvx-av" aria-hidden="true">${esc(who[0].toUpperCase())}</span>
+        <div class="rvx-b"><div class="rvx-h"><b>${esc(who)}</b>${r.verified ? `<span class="rvx-ok">✓ Compra comprobada</span>` : ""}</div>
+        <div class="rvx-m">${stars(r.rating)}<span>${when(r.created_at)}</span></div>
+        ${r.comment ? `<p>${esc(r.comment)}</p>` : ""}</div></div>`; }).join("") : `<p class="muted" style="margin:0">Aún no hay reseñas. ¡Sé el primero en opinar!</p>`}
+      <button type="button" class="btn ghost small rvx-write" data-write>Escribir una reseña</button>
+      <div class="rv-formbox"></div>`;
+  } else box.innerHTML = `${list.length ? list.map((r) => `<div class="rv-item">
       <div class="rv-top">${stars(r.rating)}<b>${esc(r.author || "Cliente")}</b>${r.verified ? `<span class="rv-ok">✓ Compra comprobada</span>` : `<span class="rv-no">Sin compra comprobada</span>`}</div>
       ${r.comment ? `<p>${esc(r.comment)}</p>` : ""}</div>`).join("") : `<p class="muted small" style="margin:0">Aún no hay reseñas de este producto.</p>`}
     <div class="rv-write"><button type="button" class="linkbtn" data-write>Escribir una reseña</button></div>

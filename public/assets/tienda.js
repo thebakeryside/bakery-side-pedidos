@@ -3,7 +3,7 @@ import { openPayphone } from "./payphone.js";
 import { track, markTest } from "./funnel.js";
 import { createMap } from "./mapa.js";
 import { captureRef, storedRef, currentUser, loadAccount, stampCard, stampsFor, googleButton, mountGoogle } from "./account.js";
-import { loadRatings, reviewsPanel } from "./reviews.js";
+import { loadRatings, reviewsPanel, stars } from "./reviews.js?v=2";
 
 captureRef();
 
@@ -358,16 +358,26 @@ function renderProof() {
 // Reseñas en el celular: hoja que sube desde abajo, a todo el ancho
 function openReviewsSheet(p) {
   const r = state.ratings?.get(p.id);
+  const was = cyberWas(p);
   const sh = document.createElement("div"); sh.className = "rv-sheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-label", `Reseñas de ${p.name}`);
-  sh.innerHTML = `<div class="rv-sheet-in"><div class="rv-sheet-h"><div><b>${esc(p.name)}</b>${r?.n ? `<span>★ ${Number(r.avg_rating).toFixed(1).replace(".", ",")} · ${r.n} ${r.n === 1 ? "reseña" : "reseñas"}</span>` : ""}</div><button type="button" class="btn ghost small" data-close>Cerrar</button></div><div class="rv rv-big"></div>
-    <button type="button" class="btn primary block" data-add>Agregar ${esc(p.name)} · ${money(p.price)}</button></div>`;
+  sh.innerHTML = `<div class="rv-sheet-in rvs">
+      <span class="rvs-grab" aria-hidden="true"></span>
+      <button type="button" class="rvs-x" data-close aria-label="Cerrar">✕</button>
+      ${p.image_url ? `<div class="rvs-ph"><img src="${esc(media(p.image_url))}" alt="${esc(p.name)}"></div>` : ""}
+      <div class="rvs-info"><h3>${esc(p.name)}</h3>
+        <p class="rvs-price">${was ? `<s>${money(was)}</s> ` : ""}<b>${money(p.price)}</b></p>
+        ${p.description ? `<p class="rvs-desc">${descHtml(p.description)}</p>` : ""}</div>
+      <div class="rvs-sum">${r?.n ? `<b>${Number(r.avg_rating).toFixed(1).replace(".", ",")}</b><div>${stars(Number(r.avg_rating))}<span>${r.n} ${r.n === 1 ? "reseña comprobada" : "reseñas comprobadas"}</span></div>` : `<div><span>Reseñas</span></div>`}</div>
+      <div class="rv rvs-list"></div>
+      <div class="rvs-foot"><button type="button" class="btn primary block" data-add>Agregar · ${money(p.price)}</button></div>
+    </div>`;
   const close = () => { sh.remove(); document.documentElement.classList.remove("noscroll"); };
   sh.onclick = (e) => {
     if (e.target === sh || e.target.closest("[data-close]")) return close();
     if (e.target.closest("[data-add]")) { close(); if (groupsOf(p.id).length) openPicker(p); else { changeQty(String(p.id), 1); toast(`Agregamos ${p.name}`); } }
   };
   document.body.appendChild(sh); document.documentElement.classList.add("noscroll");
-  reviewsPanel(sh.querySelector(".rv"), p);
+  reviewsPanel(sh.querySelector(".rv"), p, true);
 }
 function itemCard(p) {
   const q = qtyOf(p.id), left = leftToday(p), opts = groupsOf(p.id).length > 0;
