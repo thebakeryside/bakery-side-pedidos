@@ -212,7 +212,7 @@
     // pregunta frecuente de temporada, arriba de todas
     var faq = $(".faq-list");
     if (faq && st.act !== "reyes" && !$(".xmas-faq", faq) && st.day <= cfg.ny_deadline) {
-      faq.insertAdjacentHTML("afterbegin", '<details class="xmas-faq" open><summary>¿Hasta cuándo puedo pedir para Navidad y Fin de año?</summary><p>Para Nochebuena y Navidad, hasta el ' +
+      faq.insertAdjacentHTML("afterbegin", '<details class="xmas-faq"><summary>¿Hasta cuándo puedo pedir para Navidad y Fin de año?</summary><p>Para Nochebuena y Navidad, hasta el ' +
         longDate(cfg.xmas_deadline) + '. Para Fin de año, hasta el ' + longDate(cfg.ny_deadline) + '. Puedes agendar hoy tu pedido para el día que quieras, hasta con 30 días de anticipación, y lo preparamos recién hecho para esa fecha.</p></details>');
     }
     // pie de página
