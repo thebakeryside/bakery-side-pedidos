@@ -523,7 +523,7 @@ function cyClock() { const t = Math.floor(Math.max(0, CYBER.end - Date.now()) / 
 function cySection() {
   if (!cyberOn() || CYBER.left == null) return "";
   const n = CYBER.left, cap = 30, sold = cap - n, pct = Math.round((sold / cap) * 100), c = cyClock();
-  const cans = state.products.filter((p) => p.category_id === CYBER.cat && CYBER.was[p.id] && p.image_url).sort(bySales).slice(0, 4);
+  const cans = state.products.filter((p) => p.category_id === CYBER.cat && CYBER.was[p.id] && p.image_url).sort(bySales).slice(0, 3);
   const low = cans.length ? cans.reduce((a, p) => (Number(p.price) < Number(a.price) ? p : a)) : null;
   const imgs = cans.map((p, i) => `<img src="${esc(media(p.image_url))}" alt="${esc(p.name)}"${i ? ' loading="lazy"' : ' fetchpriority="high"'}>`).join("");
   const big = n === 0 ? `<b class="bf-big">Agotadas</b>` : `<b class="bf-big">Quedan <span class="tabnum">${n}</span></b>`;
