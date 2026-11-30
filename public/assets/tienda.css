@@ -579,3 +579,8 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 90px; }
 .rv-sheet-h span { font-size: 14px; color: var(--tostado); font-weight: 700; }
 .rv-big { font-size: 15px; margin: 0; }
 .rv-big .rv-item p { font-size: 15px; }
+
+/* Repetir tu último pedido: la misma barra del carrito (mismos colores, también los de temporada) */
+.repeatfab .cf-n { font-size: 16px; }
+body:has(#repeatBar:not([hidden])) .wa-fab { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 899px) { body:has(#repeatBar:not([hidden])) main { padding-bottom: 86px; } }

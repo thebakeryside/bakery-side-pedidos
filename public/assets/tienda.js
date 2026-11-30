@@ -110,6 +110,7 @@ async function init() {
     renderMenu(); // la franja de reseñas de arriba se quitó el 29 nov (ruido visual)
   });
   await refreshAccount();
+  loadRepeat();
   if (new URLSearchParams(location.search).get("regalo") === "1") {
     try { sessionStorage.setItem("tbs_regalo", "1"); } catch {}
     history.replaceState(null, "", "/");
@@ -745,6 +746,7 @@ function renderCart() {
   $("#mbCount").textContent = n; $("#mbTotal").textContent = money(subtotal());
   $("#cartCount").textContent = n; $("#cartCount").hidden = !n;
   $("#mobileBar").hidden = !n || !$("#checkout").hidden;
+  renderRepeat();
   renderUpsell();
   renderSummary();
 }
@@ -814,6 +816,37 @@ $("#cartLines").addEventListener("click", (e) => {
   changeQty(k, b.dataset.c === "+" ? 1 : b.dataset.c === "-" ? -1 : -(state.cart.get(k) || 0));
 });
 const isMobile = () => matchMedia("(max-width: 899px)").matches;
+// ---------- Repetir tu último pedido (barra de abajo en el celular, con el carrito vacío) ----------
+async function loadRepeat() {
+  let token = null; try { token = localStorage.getItem("tbs_ultimo_pedido"); } catch {}
+  if (!token && !state.signedIn) return;
+  try {
+    const { data } = await sb.rpc("reorder_items", { p_token: token || null });
+    const lines = [];
+    for (const it of data?.items || []) {
+      const p = product(it.product_id);
+      if (!p || leftToday(p) === 0 || p.block_note) continue;
+      const k = String(p.id) + (it.choices?.length ? ":" + it.choices.join(".") : "");
+      if (!validKey(k)) continue;
+      const prev = lines.find((l) => l[0] === k); if (prev) prev[1] += it.quantity; else lines.push([k, Math.min(50, it.quantity)]);
+    }
+    state.repeat = lines.length ? lines : null;
+  } catch { state.repeat = null; }
+  renderRepeat();
+}
+function renderRepeat() {
+  const bar = $("#repeatBar"); if (!bar) return;
+  const show = !!state.repeat && !state.cart.size && $("#checkout").hidden;
+  bar.hidden = !show;
+  if (show) $("#rbTotal").textContent = money(state.repeat.reduce((s, [k, q]) => s + linePrice(k) * q, 0));
+}
+$("#repeatBar")?.addEventListener("click", () => {
+  if (!state.repeat) return;
+  for (const [k, q] of state.repeat) changeQty(k, q);
+  toast("Agregamos tu último pedido 🤎");
+  openCart();
+});
+
 function openCart() {
   track("carrito", { value: rawSubtotal() });
   if (!$("#checkout").hidden) backToMenu();
