@@ -685,7 +685,13 @@ function openPicker(p) {
   const picked = (g) => (pickN(g) ? 0 : Number(box.querySelector(`input[name="g${g.id}"]:checked`)?.value || 0));
   const qsum = (g) => Object.values(qc[g.id] || {}).reduce((a, b) => a + b, 0);
   // grupos que aplican según lo elegido (el endulzante aparece solo si la bebida lo lleva)
-  const live = () => { const ch = gs.filter((g) => !g.only_if).map(picked).filter(Boolean); return gs.filter((g) => applies(g, ch)); };
+  // lo elegido incluye las unidades de los grupos "elige N" (ej.: las 2 bebidas del pack), igual que en la API
+  const live = () => {
+    const ch = gs.filter((g) => !g.only_if).flatMap((g) => pickN(g)
+      ? Object.entries(qc[g.id] || {}).filter(([, q]) => q > 0).map(([c]) => Number(c))
+      : [picked(g)]).filter(Boolean);
+    return gs.filter((g) => applies(g, ch));
+  };
   const sync = () => {
     const on = live();
     let falta = 0;
