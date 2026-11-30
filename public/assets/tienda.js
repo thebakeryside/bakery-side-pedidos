@@ -399,10 +399,10 @@ async function cyberRefresh() {
   const { data } = await sb.from("promo_live").select("left_n").eq("key", "cyber").maybeSingle();
   if (!data) return;
   const before = CYBER.left; CYBER.left = data.left_n;
-  if (before == null || before === CYBER.left) { if (before == null) { renderCats(); renderMenu(); } return; }
+  if (before == null || before === CYBER.left) { if (before == null) { renderCats(); renderMenu(); renderCyPortada(); } return; }
   if (CYBER.left < before) toast(CYBER.left === 0 ? "🔥 ¡Se acabaron las latas con −10 %!" : `🔥 ¡Alguien acaba de llevarse latas con −10 %! Quedan ${CYBER.left}`, 3500);
   if (CYBER.left === 0 || before === 0) { const { data: ps } = await sb.from("products").select("id,price").in("id", Object.keys(CYBER.was).map(Number)); for (const x of ps || []) { const p = state.products.find((q) => q.id === x.id); if (p) p.price = x.price; } renderCart(); }
-  renderBFBar(); renderMenu();
+  renderBFBar(); renderMenu(); renderCyPortada();
 }
 setInterval(cyberRefresh, 15000);
 document.addEventListener("visibilitychange", cyberRefresh);
@@ -470,9 +470,26 @@ function bfSection() {
 }
 // Portada de hoy: Black Friday en lugar de la de Navidad (la de Navidad vuelve sola el sábado).
 // Formato clásico; tocar la foto lleva a la categoría Black Friday.
+// Cyber Monday: misma portada que Black Friday, en lugar de la de Navidad (vuelve sola a medianoche)
+function renderCyPortada() {
+  const old = $(".hero-b"); let el = $("#cyPortada");
+  const on = !bfOn() && cyberOn() && CYBER.left != null;
+  if (!on) { if (el) { el.remove(); if (old && !$("#bfPortada")) old.hidden = false; } return; }
+  const cans = state.products.filter((p) => p.category_id === CYBER.cat && CYBER.was[p.id] && p.image_url).sort(bySales);
+  const p = cans[0]; if (!p) return;
+  const low = cans.reduce((a, x) => (Number(x.price) < Number(a.price) ? x : a));
+  const n = CYBER.left;
+  const html = `<div class="bfp-txt"><p class="bfp-eyebrow">Cyber Monday · solo hoy</p>
+      <h1 class="bfp-h">Todas las latas con <em>−10 %</em></h1>
+      <p class="bfp-lead">${n === 0 ? "¡Se acabaron las 30 latas con descuento! Gracias, bakers" : `Desde <b>${moneyEs(low.price)}</b> <s>${moneyEs(CYBER.was[low.id])}</s> · ${n < 30 ? `quedan <b>${n}</b> de 30` : "solo las primeras 30 latas"}`}</p></div>
+    <button type="button" class="bfp-ph" id="cyPortadaGo" aria-label="Ver la oferta de Cyber Monday"><img src="${esc(media(p.image_url))}" alt="${esc(p.name)} en lata" fetchpriority="high"><span class="bfp-tag">Cyber Monday</span><span class="bfp-off">-10%</span></button>`;
+  if (!el) { el = document.createElement("section"); el.id = "cyPortada"; el.className = "bf-portada bfp-a"; old?.before(el); }
+  if (el.innerHTML !== html) { el.innerHTML = html; $("#cyPortadaGo").onclick = () => document.querySelector('#cats [data-cat="cy"]')?.click(); }
+  if (old) old.hidden = true;
+}
 function renderBFPortada() {
   const old = $(".hero-b"); let el = $("#bfPortada");
-  if (!bfOn()) { if (el) el.remove(); if (old) old.hidden = false; return; }
+  if (!bfOn()) { if (el) el.remove(); if (old && !$("#cyPortada")) old.hidden = false; renderCyPortada(); return; }
   if (el) return;
   const p = bfProduct(), off = Math.round((1 - Number(p.price) / BF.was) * 100);
   el = document.createElement("section"); el.id = "bfPortada"; el.className = "bf-portada bfp-a";
