@@ -105,7 +105,10 @@ async function init() {
   try { JSON.parse(localStorage.getItem(CART_KEY) || "[]").forEach(([k, q]) => { k = String(k); if (state.products.some((p) => p.id === keyId(k)) && validKey(k)) state.cart.set(k, q); }); } catch {}
   renderCats(); renderMenu(); renderCart(); renderBFBar(); renderBFPortada(); setBfTop();
   // estrellas de cada producto (llegan después para no frenar el menú)
-  loadRatings().then((r) => { state.ratings = r; state.products.forEach((p) => updateCard(p.id)); });
+  Promise.all([loadRatings(), sb.rpc("review_snippets").then((r) => r.data || [], () => [])]).then(([r, sn]) => {
+    state.ratings = r; state.snips = new Map(sn.map((x) => [x.product_id, x]));
+    renderProof(); renderMenu();
+  });
   await refreshAccount();
   if (new URLSearchParams(location.search).get("regalo") === "1") {
     try { sessionStorage.setItem("tbs_regalo", "1"); } catch {}
@@ -337,13 +340,40 @@ const isCans = (p) => /^cans?$/i.test(state.cats?.find((c) => c.id === p.categor
 const favs = () => state.products.filter((p) => isCans(p) && sold(p) > 0 && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a)).slice(0, 4);
 // "Más pedida": las 2 latas que más se venden
 const topTwo = () => new Set(state.products.filter((p) => isCans(p) && sold(p) > 0).sort((a, b) => sold(b) - sold(a)).slice(0, 2).map((p) => p.id));
+// Reseña destacada en la tarjeta: se lee sin tocar nada
+function snipRow(p) {
+  const x = state.snips?.get(p.id); if (!x) return "";
+  return `<p class="rv-snip">“${esc(x.comment.trim())}” <span>— ${esc(String(x.author || "Cliente").split(" ")[0])}</span></p>`;
+}
+// Franja de confianza arriba: promedio y total de reseñas de compras comprobadas
+function renderProof() {
+  const el = $("#proofStrip"); if (!el || !state.ratings) return;
+  let n = 0, sum = 0; for (const r of state.ratings.values()) { n += r.n || 0; sum += (Number(r.avg_rating) || 0) * (r.n || 0); }
+  if (n < 5) return;
+  el.innerHTML = `<b>★ ${(sum / n).toFixed(1).replace(".", ",")}</b> de ${n} reseñas de clientes que compraron`;
+  el.hidden = false;
+}
+// Reseñas en el celular: hoja que sube desde abajo, a todo el ancho
+function openReviewsSheet(p) {
+  const r = state.ratings?.get(p.id);
+  const sh = document.createElement("div"); sh.className = "rv-sheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-label", `Reseñas de ${p.name}`);
+  sh.innerHTML = `<div class="rv-sheet-in"><div class="rv-sheet-h"><div><b>${esc(p.name)}</b>${r?.n ? `<span>★ ${Number(r.avg_rating).toFixed(1).replace(".", ",")} · ${r.n} ${r.n === 1 ? "reseña" : "reseñas"}</span>` : ""}</div><button type="button" class="btn ghost small" data-close>Cerrar</button></div><div class="rv rv-big"></div>
+    <button type="button" class="btn primary block" data-add>Agregar ${esc(p.name)} · ${money(p.price)}</button></div>`;
+  const close = () => { sh.remove(); document.documentElement.classList.remove("noscroll"); };
+  sh.onclick = (e) => {
+    if (e.target === sh || e.target.closest("[data-close]")) return close();
+    if (e.target.closest("[data-add]")) { close(); if (groupsOf(p.id).length) openPicker(p); else { changeQty(String(p.id), 1); toast(`Agregamos ${p.name}`); } }
+  };
+  document.body.appendChild(sh); document.documentElement.classList.add("noscroll");
+  reviewsPanel(sh.querySelector(".rv"), p);
+}
 function itemCard(p) {
   const q = qtyOf(p.id), left = leftToday(p), opts = groupsOf(p.id).length > 0;
   const img = p.image_url ? `<img src="${esc(media(p.image_url))}" alt="${esc(p.name)}" loading="lazy">` : `<span class="can" aria-hidden="true">${esc(p.name.split(" ").map((w) => w[0]).join("").slice(0, 2))}</span>`;
   const lead = p.lead_hours ? `<span class="tag">${p.lead_hours < 24 ? "¡Agenda para mañana!" : `Pedir con ${p.lead_hours} h de anticipación`}</span>` : "";
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
   const hint = opts ? `<span class="optnote">Eliges ${groupsOf(p.id).map((g) => (pickN(g) ? "tus sabores" : g.name.toLowerCase())).join(" y ")} al agregar</span>` : "";
-  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${photoCtrl(p, q, left, opts)}</div><div class="body">${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${money(p.price)}</span>${algRow(p)}</div></div></article>`;
+  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${photoCtrl(p, q, left, opts)}</div><div class="body">${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${snipRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${money(p.price)}</span>${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
 const byName = (a, b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
@@ -523,6 +553,7 @@ $("#menu").addEventListener("click", (e) => {
   const b = e.target.closest("[data-a]"); if (!b) return;
   const id = Number(b.dataset.id), a = b.dataset.a;
   if (a === "alg") { const p = state.products.find((x) => x.id === id); toast(`Contiene: ${allergenNames(p?.allergens).join(", ")}`, 3500); return; }
+  if (a === "reviews" && isMobile()) return openReviewsSheet(product(id));
   if (a === "reviews") {
     const card = b.closest(".item"); let panel = card.querySelector(".rv");
     if (panel) { panel.remove(); b.setAttribute("aria-expanded", "false"); return; }
