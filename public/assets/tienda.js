@@ -1333,11 +1333,3 @@ init();
   }
 }
 
-// WhatsApp flotante en el celular: se esconde mientras se desliza y vuelve 1 s después
-{
-  const fab = $("#waFab"); let t;
-  if (fab) addEventListener("scroll", () => {
-    if (!matchMedia("(max-width: 640px)").matches) return;
-    fab.classList.add("away"); clearTimeout(t); t = setTimeout(() => fab.classList.remove("away"), 1000);
-  }, { passive: true });
-}
