@@ -109,7 +109,7 @@
   // Fecha límite para pedir (Nochebuena y Fin de año)
   function deadline(s, c) {
     if (s.act === "adviento") {
-      if (s.day <= c.xmas_deadline) return "🎅 Pedidos para Nochebuena hasta el <b>" + longDate(c.xmas_deadline) + "</b>";
+      if (s.day <= c.xmas_deadline) return "🎅 Para Nochebuena, pide hasta el <b>" + longDate(c.xmas_deadline).replace(/^\S+\s/, "") + "</b>";
       if (s.day <= c.ny_deadline) return "🎅 Nochebuena ya está completa. Para Fin de año, pide hasta el <b>" + longDate(c.ny_deadline) + "</b>";
     }
     if (s.act === "fiestas" && s.day <= c.ny_deadline) return "🥂 Pedidos para Fin de año hasta el <b>" + longDate(c.ny_deadline) + "</b>";
@@ -223,7 +223,8 @@
     var strip = $("#shipStrip"), dl = deadline(st, cfg);
     if (dl && !$(".xmas-deadline")) {
       var p = document.createElement("p"); p.className = "xmas-deadline"; p.innerHTML = dl;
-      if (strip) strip.parentNode.insertBefore(p, strip.nextSibling); else if ($(".steps")) $(".steps").after(p);
+      // va dentro de los pasos, como pie (una sola tarjeta en vez de tres franjas)
+      if ($(".steps")) $(".steps").appendChild(p); else if (strip) strip.parentNode.insertBefore(p, strip.nextSibling);
     }
     setT("#cartTitle", "Tu bota navideña");
     setT("#mobileBar .cf-t", "Ver mi bota");
