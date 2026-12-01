@@ -1,0 +1,4 @@
+-- Mil latitas: elige el primer nombre aunque el cliente haya escrito el apellido primero ("GUERRERO KARLA" → "Karla").
+-- Aplicada en Supabase el 1 dic 2026. Ver la función completa con: select pg_get_functiondef('private.primer_nombre'::regproc);
+-- Regla: se usa la 2.ª palabra solo si la 1.ª NO es un nombre conocido (lista de nombres comunes o usado como primera palabra por otro cliente)
+-- y la 2.ª SÍ lo es. public.mil_latitas() → 'ultima_nombre' = private.primer_nombre(customer_name).
