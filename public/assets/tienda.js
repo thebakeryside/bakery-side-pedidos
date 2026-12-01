@@ -576,7 +576,8 @@ function milHtml() {
         <li><b>Sin cámaras, con respeto.</b> No grabamos a nadie. Esto no es para un video: es para la persona que la recibe.</li>
         <li><b>Te contamos cómo nos fue.</b> El 25 te escribimos con los números reales, porque esta Navidad la hicimos juntos.</li>
       </ul></details>
-    <p class="mil-firma">Con cariño, Ale y Boris</p></div></div>`;
+    </div>
+    <p class="mil-firma">Con cariño, Ale y Boris</p></div>`;
 }
 function renderMil() {
   let el = $("#milCard");

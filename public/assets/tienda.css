@@ -691,7 +691,7 @@ body:has(#repeatBar:not([hidden])) .wa-fab { bottom: calc(86px + env(safe-area-i
 .mil-how ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; line-height: 1.45; }
 .mil-how li::marker { color: var(--oro); }
 .mil-how li b { color: #FFF6E2; }
-.mil-firma { margin: 2px 0 0; text-align: center; font-family: var(--serif); font-style: italic; font-size: 20px; color: var(--oro); }
+.mil-firma { margin: -4px 0 0; text-align: center; font-family: var(--serif); font-style: italic; font-size: 18px; color: var(--oro); }
 .mil-cartline { margin: 8px 0 0; padding: 9px 12px; border-radius: 12px; background: linear-gradient(135deg, #5E241D, #3F1A15); font-size: 13.5px; line-height: 1.4; color: #F6F0DE; }
 .mil-cartline span, .mil-cartline b { color: #F2C46D; }
 .mil-note { margin: 12px 0; padding: 14px; border-radius: 16px; color: #F6F0DE; background: radial-gradient(120% 90% at 50% 0%, #6E2B22 0%, #3F1A15 70%); }
