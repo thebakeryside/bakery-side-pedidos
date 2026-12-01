@@ -13,6 +13,21 @@ async function load() {
   const { data, error } = await sb.rpc("track_order", { p_token: token });
   if (error || !data?.length) { $("#root").innerHTML = `<p>No encontramos este pedido. <a href="/">Volver a la tienda</a></p>`; return; }
   render(data[0]);
+  milPedido();
+}
+
+// Mil latitas para compartir (1–23 dic): el número de latita que le tocó a este pedido
+async function milPedido() {
+  const { data } = await sb.rpc("mil_latitas_pedido", { p_token: token }).then((r) => r, () => ({}));
+  if (!data?.hasta || $("#milPedido")) return;
+  const num = data.n > 1 ? `#${data.desde.toLocaleString("es-EC")} a la #${data.hasta.toLocaleString("es-EC")}` : `#${data.hasta.toLocaleString("es-EC")}`;
+  const el = document.createElement("div");
+  el.id = "milPedido"; el.className = "panel mil-pedido";
+  el.style.cssText = "background:radial-gradient(120% 90% at 50% 0%,#6E2B22 0%,#3F1A15 70%);color:#F6F0DE;border:0;text-align:center";
+  el.innerHTML = `<p style="margin:0;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#F2C46D">✦ Mil latitas para compartir ✦</p>
+    <p style="margin:6px 0 0;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:30px;line-height:1.1;color:#FFF6E2">${data.n > 1 ? "Tus latitas son la" : "Tu latita es la"} <span style="font-family:var(--display);font-style:normal;color:#F2C46D">${num}</span></p>
+    <p style="margin:8px 0 0;font-size:14px;line-height:1.45;color:rgb(246 240 222 / .82)">Gracias por pensar en alguien más esta Navidad. Cada 10 latitas, el 24 compartimos una con alguien que la pasa en la calle. <a href="/" style="color:#F2C46D">Mira cómo vamos</a></p>`;
+  $("#root").firstElementChild?.after(el);
 }
 
 function render(o) {

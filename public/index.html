@@ -53,10 +53,10 @@
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Bebas+Neue&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/assets/app.css">
-<link rel="stylesheet" href="/assets/tienda.css?v=30">
+<link rel="stylesheet" href="/assets/tienda.css?v=31">
 <link rel="stylesheet" href="/assets/account.css">
 <!-- Temporada navideña (se activa sola por fecha; ver assets/temporada.js) -->
 <link rel="stylesheet" href="/assets/temporada.css?v=3">
@@ -204,6 +204,12 @@
           <label class="f" for="giftMsg">Mensaje para la tarjeta <span class="hint">(opcional)</span></label>
           <textarea class="in" id="giftMsg" maxlength="300" placeholder="¡Feliz cumpleaños! Con cariño, Ana"></textarea>
         </div>
+        <div class="mil-note" id="milNoteBox" hidden>
+          <p class="mil-note-k">✦ Mil latitas para compartir</p>
+          <label class="mil-note-t" for="milNote">¿Le dejas unas palabras? <span>(opcional)</span></label>
+          <p class="mil-note-p">El 24 compartimos latitas con personas que pasan la Navidad en la calle. Si quieres, escribe un mensajito y lo ponemos a mano en una de ellas. Va sin tu apellido ni tus datos.</p>
+          <textarea class="in" id="milNote" maxlength="160" rows="2" placeholder="Feliz Navidad. Hoy alguien en esta ciudad pensó en ti."></textarea>
+        </div>
         <!-- Facturación desactivada hasta tener el sistema de factura electrónica: quitar "hidden" para volver a pedir datos -->
         <label class="check" hidden><input type="checkbox" id="wantInvoice"> Quiero factura con mis datos</label>
         <div id="invoiceBox" hidden>
@@ -310,7 +316,7 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script type="module" src="/assets/muro-tienda.js?v=5"></script>
-<script type="module" src="/assets/tienda.js?v=38"></script>
+<script type="module" src="/assets/muro-tienda.js?v=6"></script>
+<script type="module" src="/assets/tienda.js?v=39"></script>
 </body>
 </html>

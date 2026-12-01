@@ -104,6 +104,7 @@ async function init() {
   mountSocial(c.whatsapp);
   try { JSON.parse(localStorage.getItem(CART_KEY) || "[]").forEach(([k, q]) => { k = String(k); if (state.products.some((p) => p.id === keyId(k)) && validKey(k)) state.cart.set(k, q); }); } catch {}
   renderCats(); renderMenu(); renderCart(); renderBFBar(); renderBFPortada(); setBfTop();
+  milRefresh();
   // estrellas de cada producto (llegan después para no frenar el menú)
   Promise.all([loadRatings(), sb.rpc("review_snippets").then((r) => r.data || [], () => [])]).then(([r, sn]) => {
     state.ratings = r; state.snips = new Map(sn.map((x) => [x.product_id, x]));
@@ -511,6 +512,97 @@ function renderBFPortada() {
   $("#bfPortadaGo").onclick = bfScroll;
   if (old) old.hidden = true;
 }
+// ---------- Mil latitas para compartir (1–23 dic 2026) ----------
+// Por cada 10 latitas que se piden (todos los canales), el 24 compartimos 1 con alguien que pasa la Navidad en la calle.
+// El conteo es real: mil_latitas() en la base.
+const MIL = { start: Date.parse("2026-12-01T00:00:00-05:00"), last: Date.parse("2026-12-24T00:00:00-05:00"), end: Date.parse("2026-12-26T00:00:00-05:00"), d: null };
+const milQ = new URLSearchParams(location.search).get("mil"); // vista previa: ?mil=1 · ?mil=24 · ?mil=25
+if (milQ) MIL.start = 0;
+const milNow = () => (milQ === "24" ? MIL.last + 3600e3 : milQ === "25" ? MIL.last + 26 * 3600e3 : Date.now());
+const milOn = () => milNow() >= MIL.start && milNow() < MIL.end;
+const milSumando = () => milOn() && milNow() < MIL.last; // hasta el 23 a medianoche
+const milDia = () => (milNow() < MIL.last ? "sumando" : milNow() < MIL.last + 24 * 3600e3 ? "hoy" : "gracias");
+const nf = (n) => Number(n).toLocaleString("es-EC");
+// latitas que lleva el carrito: latas sueltas + las que van dentro de combos
+function milCart() {
+  const cans = new Set(state.products.filter((p) => p.category_id === 1).map((p) => p.name.toLowerCase()));
+  let n = 0;
+  for (const [k, q] of state.cart) {
+    const p = product(keyId(k)); if (!p) continue;
+    if (p.category_id === 1 || p.id === 59) { n += q; continue; }
+    n += q * keyOpts(k).filter((c) => cans.has(cName(choiceOf(c)).toLowerCase())).length;
+  }
+  return n;
+}
+function haceCuanto(t) {
+  const m = Math.round((Date.now() - Date.parse(t)) / 60000);
+  if (m < 1) return "hace un momento"; if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60); return h < 24 ? `hace ${h} ${h === 1 ? "hora" : "horas"}` : null;
+}
+function milHtml() {
+  const d = MIL.d, n = d.sumadas, full = Math.floor(n / 10), part = n % 10, faltan = 10 - part, dia = milDia();
+  // 100 lucecitas: cada una se enciende con 10 latitas pedidas
+  const cells = Array.from({ length: 100 }, (_, i) => i < full ? `<i class="on${i === full - 1 && MIL.grew ? " last" : ""}${i === 59 ? " meta" : ""}" style="--d:${(i * 37) % 23 / 10}s"></i>` : i === full && part ? `<i class="half${i === 59 ? " meta" : ""}" style="--p:${part / 10}"></i>` : `<i${i === 59 ? ' class="meta"' : ""}></i>`).join("");
+  const live = d.ultima && haceCuanto(d.ultima);
+  const head = dia === "sumando"
+    ? `<h2 class="mil-h">Que nadie pase la Navidad<br>sin algo dulce</h2>
+       <p class="mil-lead">Por cada <b>10 latitas</b> que pidas, el 24 compartimos <b>una</b> con alguien que pasa la Navidad en la calle.<br><span>Tú eliges tu antojo; la ciudad recibe un abrazo.</span></p>`
+    : dia === "hoy"
+      ? `<h2 class="mil-h">Hoy salimos<br>a compartirlas</h2><p class="mil-lead">Gracias a ti, hoy <b>${nf(d.compartimos)} latitas</b> salen de nuestra cocina para alguien que pasa la Navidad en la calle.<br><span>Esta es tu Navidad también.</span></p>`
+      : `<h2 class="mil-h">Llegaron.<br>Gracias por tanto</h2><p class="mil-lead">Entre todos sumamos <b>${nf(n)} latitas</b>, y el 24 compartimos <b>${nf(d.compartimos)}</b>.<br><span>Pronto te contamos cómo fue, con los números reales.</span></p>`;
+  return `<div class="mil-in">
+    <p class="mil-eyebrow"><span>✦</span> Mil latitas para compartir <span>✦</span></p>${head}
+    <div class="mil-count"><b class="mil-n tabnum">${nf(n)}</b><span>de 1.000 latitas<br>sumadas entre todos</span></div>
+    <p class="mil-meta">${n >= 600 ? "¡Llegamos a la meta de 600! Ahora vamos por el sueño: 1.000" : "Nuestra meta: <b>600</b> · el sueño: 1.000"}</p>
+    <div class="mil-grid${n >= 600 ? " goal" : ""}" role="img" aria-label="${nf(n)} de 1.000 latitas: cada lucecita encendida son 10 latitas pedidas y una latita que compartimos el 24; la estrella marca la meta de 600">${cells}</div>
+    <p class="mil-key"><i class="on"></i> Cada lucecita = 10 latitas pedidas = 1 que compartimos</p>
+    ${dia === "sumando" ? `<p class="mil-next">${n ? `Faltan <b>${faltan}</b> ${faltan === 1 ? "latita" : "latitas"} para encender la próxima lucecita` : "Tu latita puede encender la primera lucecita"}</p>` : ""}
+    <div class="mil-stats${d.notitas ? "" : " one"}">
+      <div><b class="tabnum">${nf(d.compartimos)}</b><span>${d.compartimos === 1 ? "latita compartiremos" : "latitas compartiremos"} el 24</span></div>
+      ${d.notitas ? `<div><b class="tabnum">${nf(d.notitas)}</b><span>${d.notitas === 1 ? "mensajito escrito" : "mensajitos escritos"} por ustedes</span></div>` : ""}
+    </div>
+    ${dia === "sumando" && live ? `<p class="mil-live"><span class="mil-dot"></span>${live[0].toUpperCase() + live.slice(1)} alguien sumó ${d.ultima_n === 1 ? "una latita" : `${d.ultima_n} latitas`}</p>` : ""}
+    ${dia === "sumando" ? `<button type="button" class="mil-cta" id="milGo">Sumar mis latitas</button>` : ""}
+    <details class="mil-how"><summary>Nuestra promesa</summary>
+      <ul>
+        <li><b>El número es real.</b> Contamos las latitas de la web, WhatsApp y PedidosYa del 1 al 23 de diciembre.</li>
+        <li><b>Las llevamos nosotros.</b> El 24, de día, salimos nosotros a compartirlas.</li>
+        <li><b>Con tus palabras.</b> Si al pedir nos dejas un mensajito, lo ponemos a mano en una de ellas.</li>
+        <li><b>Sin cámaras.</b> No grabamos a nadie. Esto no es para el video: es para la persona.</li>
+        <li><b>Te rendimos cuentas.</b> El 25 te contamos cuántas salieron, con los números reales.</li>
+      </ul></details>
+    <p class="mil-firma">Con cariño, Ale y Boris</p></div>`;
+}
+function renderMil() {
+  let el = $("#milCard");
+  if (!milOn() || !MIL.d) { if (el) el.hidden = true; return; }
+  if (!el) { el = document.createElement("section"); el.id = "milCard"; el.className = "mil"; el.setAttribute("aria-label", "Mil latitas para compartir"); ($("#cyPortada") || $("#bfPortada") || $(".hero-b"))?.after(el); }
+  const open = el.querySelector("details")?.open;
+  el.innerHTML = milHtml(); el.hidden = false;
+  if (open) el.querySelector("details").open = true;
+  const go = $("#milGo"); if (go) go.onclick = () => { const b = document.querySelector('#cats [data-cat="1"]'); if (b) b.click(); else $("#menu").scrollIntoView({ behavior: "smooth" }); };
+}
+async function milRefresh() {
+  if (!milOn() || document.hidden) return;
+  const { data } = await sb.rpc("mil_latitas"); if (!data) return;
+  const before = MIL.d?.sumadas; MIL.d = data; MIL.grew = false;
+  if (milQ && !data.sumadas) { MIL.d = { ...data, sumadas: 347, compartimos: 34, notitas: 12, ultima: new Date(Date.now() - 4 * 60e3).toISOString(), ultima_n: 2 }; } // vista previa con números de ejemplo
+  if (before != null && MIL.d.sumadas > before) MIL.grew = Math.floor(MIL.d.sumadas / 10) > Math.floor(before / 10);
+  if (before != null && MIL.d.sumadas > before) toast(`🤍 Alguien acaba de sumar ${MIL.d.sumadas - before === 1 ? "una latita" : `${MIL.d.sumadas - before} latitas`}. Ya van ${nf(MIL.d.sumadas)}`, 3500);
+  renderMil(); renderCart();
+}
+setInterval(milRefresh, 30000);
+document.addEventListener("visibilitychange", milRefresh);
+// línea del carrito y notita del checkout
+function milCartLine() {
+  if (!milSumando() || !MIL.d) return "";
+  const k = milCart(); if (!k) return `<p class="mil-cartline"><span>✦</span> Cada 10 latitas que se piden, el 24 compartimos una con alguien que pasa la Navidad en la calle.</p>`;
+  return `<p class="mil-cartline"><span>✦</span> Tu pedido suma <b>${k === 1 ? "1 latita" : `${k} latitas`}</b> a Mil latitas para compartir. Gracias por pensar en alguien más.</p>`;
+}
+function renderMilNote() {
+  const box = $("#milNoteBox"); if (!box) return;
+  box.hidden = !(milSumando() && milCart() > 0);
+}
 function renderBF() {
   const el = document.querySelector("#menu [data-bf] .bf-live"); if (!el) return;
   el.innerHTML = bfLive();
@@ -828,7 +920,8 @@ function renderCart() {
     : S("cart_empty", `<div class="cart-empty"><b>Tu pedido está vacío</b><span class="muted small">Agrega algo rico del menú para empezar.</span></div>`);
   // Subtotal fuera de la lista: siempre a la vista junto al botón, aunque haya muchos productos
   $("#cartSum").innerHTML = lines.length
-    ? `<div class="line total"><span>Subtotal</span><span class="tabnum">${money(subtotal())}</span></div><p class="muted small" style="margin:0">Envío desde ${moneyEs(Number(state.cfg?.fee?.base ?? 2))}; el valor exacto sale con tu ubicación.</p>${freeShipHint(subtotal())}` : "";
+    ? `<div class="line total"><span>Subtotal</span><span class="tabnum">${money(subtotal())}</span></div><p class="muted small" style="margin:0">Envío desde ${moneyEs(Number(state.cfg?.fee?.base ?? 2))}; el valor exacto sale con tu ubicación.</p>${freeShipHint(subtotal())}${milCartLine()}` : "";
+  renderMilNote();
   $("#goCheckout").disabled = !n;
   $("#goCheckout").textContent = n ? `Continuar · ${money(subtotal())}` : "Continuar";
   $("#mbCount").textContent = n; $("#mbTotal").textContent = money(subtotal());
@@ -1414,6 +1507,8 @@ $("#orderForm").addEventListener("submit", async (e) => {
     const res = await api("crear", body);
     await saveNewOnes(body);
     try { localStorage.setItem("tbs_ultimo_pedido", res.tracking_token); localStorage.removeItem(CART_KEY); } catch {}
+    const milNote = !$("#milNoteBox")?.hidden && $("#milNote")?.value.trim();
+    if (milNote) sb.rpc("mil_nota", { p_token: res.tracking_token, p_note: milNote }).then(() => {}, () => {});
     track("pedido", { value: res.total, data: { code: res.code, metodo: pay } });
     if (pay === "tarjeta") {
       btn.textContent = `Pagar ${money(res.total)}`; btn.disabled = false;
