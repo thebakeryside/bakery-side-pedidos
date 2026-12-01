@@ -88,9 +88,9 @@ html.xmas ol.steps li.now .dot { border-color: var(--frambuesa); box-shadow: 0 0
 html.xmas .hero-b .eyebrow.has-cal { display: flex; align-items: center; gap: 10px; }
 html.xmas .hero-b .eyebrow.has-cal::before { content: none; }
 .xmas-flip { display: inline-flex; gap: 3px; flex: none; }
-.xmas-flip .fl { position: relative; width: 28px; height: 40px; perspective: 220px; border-radius: 6px; box-shadow: 0 3px 8px rgb(28 23 20 / .22); }
-.xmas-flip .fl-t, .xmas-flip .fl-b { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: var(--tinta); color: #FFF6E2; backface-visibility: hidden; }
-.xmas-flip .fl-t { top: 0; border-radius: 6px 6px 0 0; transform-origin: 50% 100%; background: linear-gradient(#2E2520, var(--tinta)); }
+.xmas-flip .fl { position: relative; width: 28px; height: 40px; perspective: 220px; border-radius: 6px; box-shadow: 0 3px 8px rgb(63 26 21 / .28); }
+.xmas-flip .fl-t, .xmas-flip .fl-b { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: #5E241D; color: #F2C46D; backface-visibility: hidden; }
+.xmas-flip .fl-t { top: 0; border-radius: 6px 6px 0 0; transform-origin: 50% 100%; background: linear-gradient(#7E3329, #5E241D); }
 .xmas-flip .fl-b { bottom: 0; border-radius: 0 0 6px 6px; transform-origin: 50% 0; border-top: 1px solid rgb(0 0 0 / .55); }
 .xmas-flip b { position: absolute; left: 0; right: 0; height: 40px; display: grid; place-items: center; font: 400 30px/1 var(--display); letter-spacing: 0; padding-top: 2px; }
 .xmas-flip .fl-t b { top: 0; }
