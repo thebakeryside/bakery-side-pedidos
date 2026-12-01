@@ -567,13 +567,13 @@ function milHtml() {
     </div>
     ${dia === "sumando" && live ? `<p class="mil-live"><span class="mil-dot"></span>${live[0].toUpperCase() + live.slice(1)} alguien sumó ${d.ultima_n === 1 ? "una latita" : `${d.ultima_n} latitas`}</p>` : ""}
     ${dia === "sumando" ? `<button type="button" class="mil-cta" id="milGo">Sumar mis latitas</button>` : ""}
-    <details class="mil-how"><summary>Nuestra promesa</summary>
+    <details class="mil-how"><summary>Nuestra promesa, de corazón</summary>
       <ul>
-        <li><b>El número es real.</b> Contamos las latitas de la web, WhatsApp y PedidosYa del 1 al 23 de diciembre.</li>
-        <li><b>Las llevamos nosotros.</b> El 24, de día, salimos nosotros a compartirlas.</li>
-        <li><b>Con tus palabras.</b> Si al pedir nos dejas un mensajito, lo ponemos a mano en una de ellas.</li>
-        <li><b>Sin cámaras.</b> No grabamos a nadie. Esto no es para el video: es para la persona.</li>
-        <li><b>Te rendimos cuentas.</b> El 25 te contamos cuántas salieron, con los números reales.</li>
+        <li><b>Cada latita cuenta, de verdad.</b> El número que ves es real: sumamos cada latita que ordenas por la web, WhatsApp o PedidosYa, del 1 al 23 de diciembre.</li>
+        <li><b>Las llevamos con nuestras propias manos.</b> El 24, a la luz del día, salimos nosotros mismos a compartirlas, una por una.</li>
+        <li><b>Tus palabras viajan con ellas.</b> Si nos dejas un mensajito, lo escribimos a mano y lo pegamos en una latita, para que alguien sepa que pensaste en él.</li>
+        <li><b>Sin cámaras, con respeto.</b> No grabamos a nadie. Esto no es para un video: es para la persona que la recibe.</li>
+        <li><b>Te contamos cómo nos fue.</b> El 25 te escribimos con los números reales, porque esta Navidad la hicimos juntos.</li>
       </ul></details>
     <p class="mil-firma">Con cariño, Ale y Boris</p></div></div>`;
 }
