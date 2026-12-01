@@ -545,6 +545,37 @@ function haceCuanto(t) {
 }
 const MIL_CAN = `<svg viewBox="0 0 12 16" aria-hidden="true"><rect x="1" y="2.2" width="10" height="13" rx="2.2" fill="currentColor"/><ellipse cx="6" cy="2.6" rx="5" ry="1.6" fill="#FFF1C8"/><rect x="1" y="7" width="10" height="4" fill="#3F1A15" opacity=".35"/></svg>`;
 const MIL_META = 800, MIL_META_I = MIL_META / 10 - 1; // meta 800 (lucecita 80 = estrellita) · sueño 1.000
+// Quiénes sumaron en la última hora con compras: van rotando con frases cálidas (solo primer nombre)
+const MIL_FRASES = [
+  (q, k) => `${q} encendió ${k} ✨`,
+  (q, k, nom, uno) => nom ? `Gracias, ${q}, por ${uno ? "tu latita" : `tus ${k}`} 🤍` : `${q} sumó ${k} 🤍`,
+  (q, k) => `${q} sumó ${k} con cariño`,
+  (q, k) => `${q} se unió con ${k} 🎄`,
+];
+function milCuando(t) {
+  const m = (Date.now() - Date.parse(t)) / 60000, d = new Date(t), hoy = new Date();
+  if (m < 20) return "hace un ratito";
+  if (d.toDateString() === hoy.toDateString()) { const h = d.getHours(); return h < 12 ? "esta mañana" : h < 19 ? "esta tarde" : "esta noche"; }
+  if (d.toDateString() === new Date(hoy - 864e5).toDateString()) return "ayer";
+  return "";
+}
+function milWho() {
+  const d = MIL.d, n = d.sumadas, list = d.recientes?.length ? d.recientes : d.ultima ? [{ nombre: d.ultima_nombre, n: d.ultima_n, at: d.ultima }] : [];
+  if (!list.length) return n ? `Ya van ${nf(n)} latitas sumadas entre todos` : "Tu latita puede encender la primera lucecita";
+  const i = (MIL.rot || 0) % list.length, r = list[i];
+  const q = r.nombre ? `<b>${esc(r.nombre)}</b>` : "Alguien", k = r.n === 1 ? "una latita" : `${r.n} latitas`; // "tus 3 latitas"
+  const cuando = milCuando(r.at);
+  return `${MIL_FRASES[(MIL.rot || 0) % MIL_FRASES.length](q, k, !!r.nombre, r.n === 1)}${cuando ? ` <small>· ${cuando}</small>` : ""}`;
+}
+setInterval(() => {
+  const el = $("#milCard .mil-who"), list = MIL.d?.recientes || [];
+  if (!el || document.hidden) return;
+  MIL.rot = (MIL.rot || 0) + 1;
+  if (list.length < 2 && MIL.rot % 2) return; // con una sola persona, la frase cambia más despacio
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { el.innerHTML = milWho(); return; }
+  el.classList.add("out");
+  setTimeout(() => { el.innerHTML = milWho(); el.classList.remove("out"); }, 350);
+}, 4500);
 function milHtml() {
   const d = MIL.d, n = d.sumadas, full = Math.floor(n / 10), part = n % 10, faltan = 10 - part, dia = milDia();
   // 100 lucecitas: cada una se enciende con 10 latitas pedidas
@@ -567,7 +598,7 @@ function milHtml() {
     </div>` : ""}
     <div class="mil-bar" role="progressbar" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="${n}" aria-label="Latitas sumadas"><span style="width:${Math.max(pct, n ? 1.5 : 0)}%"></span><i style="left:${MIL_META / 10}%" aria-hidden="true">★</i></div>
     <p class="mil-meta">${n >= MIL_META ? `¡Llegamos a la meta de ${nf(MIL_META)}! Vamos por el sueño: 1.000` : `<b>${nf(n)}</b> de 1.000 · meta <b>${nf(MIL_META)}</b>${dia === "sumando" && n ? ` · faltan ${faltan} para compartir otra` : ""}`}</p>
-    ${dia === "sumando" ? `<p class="mil-live"><span class="mil-dot"></span>${live ? `${live[0].toUpperCase() + live.slice(1)} ${d.ultima_nombre ? esc(d.ultima_nombre) : "alguien"} sumó ${d.ultima_n === 1 ? "una latita" : `${d.ultima_n} latitas`}` : n ? `Ya van ${nf(n)} latitas sumadas entre todos` : "Tu latita puede encender la primera lucecita"}</p>` : ""}
+    ${dia === "sumando" ? `<p class="mil-live"><span class="mil-dot"></span><span class="mil-who" aria-live="polite">${milWho()}</span></p>` : ""}
     <button type="button" class="mil-toggle${MIL.open ? " open" : ""}" aria-expanded="${MIL.open ? "true" : "false"}" aria-controls="milMore"><span>${MIL.open ? "Ver menos" : "Ver las lucecitas y nuestra promesa"}</span><i aria-hidden="true"></i></button>
     <div class="mil-more" id="milMore"${MIL.open ? "" : " hidden"}>
     <p class="mil-lead mil-abrazo">Tú eliges tu antojo; la ciudad recibe un abrazo.</p>
@@ -616,9 +647,9 @@ async function milRefresh() {
   if (!milOn() || document.hidden) return;
   const { data } = await sb.rpc("mil_latitas"); if (!data) return;
   const before = MIL.d?.sumadas; MIL.d = data; MIL.grew = false;
-  if (milQ && !data.sumadas) { MIL.d = { ...data, sumadas: 347, compartimos: 34, notitas: 12, ultima: new Date(Date.now() - 4 * 60e3).toISOString(), ultima_n: 2, ultima_nombre: "Andrea" }; } // vista previa con números de ejemplo
+  if (milQ && !data.sumadas) { MIL.d = { ...data, sumadas: 347, compartimos: 34, notitas: 12, ultima: new Date(Date.now() - 4 * 60e3).toISOString(), ultima_n: 2, ultima_nombre: "Andrea", recientes: [{ nombre: "Andrea", n: 2, at: new Date(Date.now() - 4 * 60e3).toISOString() }, { nombre: "Carlos", n: 1, at: new Date(Date.now() - 25 * 60e3).toISOString() }, { nombre: "Valeria", n: 3, at: new Date(Date.now() - 48 * 60e3).toISOString() }] }; } // vista previa con números de ejemplo
   if (before != null && MIL.d.sumadas > before) MIL.grew = Math.floor(MIL.d.sumadas / 10) > Math.floor(before / 10);
-  if (before != null && MIL.d.sumadas > before) toast(`🤍 Alguien acaba de sumar ${MIL.d.sumadas - before === 1 ? "una latita" : `${MIL.d.sumadas - before} latitas`}. Ya van ${nf(MIL.d.sumadas)}`, 3500);
+  if (before != null && MIL.d.sumadas > before) toast(`🤍 ${MIL.d.ultima_nombre || "Alguien"} acaba de sumar ${MIL.d.sumadas - before === 1 ? "una latita" : `${MIL.d.sumadas - before} latitas`}. Ya van ${nf(MIL.d.sumadas)}`, 3500);
   renderMil(); renderCart();
 }
 setInterval(milRefresh, 30000);
@@ -681,7 +712,7 @@ function renderBFBar() {
 setInterval(() => {
   if (!state.products.length) return;
   if (document.querySelector("#menu [data-bf]") && !bfOn()) { renderCats(); renderMenu(); renderBFBar(); renderBFPortada(); return; }
-  if (!bfOn()) { if (cyberOn() || !$("#bfBar")?.hidden) renderBFBar(); if (CYBER.end <= Date.now() && document.querySelector("#menu .cy-rib, #menu [data-cy]")) renderMenu(); return; }
+  if (!bfOn()) { if (cyberOn() || !$("#bfBar")?.hidden) renderBFBar(); if (CYBER.end <= Date.now() && !CYBER.limpio) { CYBER.limpio = true; if (document.querySelector("#menu [data-cy], #menu .cy-rib")) renderMenu(); } return; } // una sola vez al terminar el Cyber (los descuentos normales también usan .cy-rib)
   const c = bfClock();
   for (const k of ["h", "m", "s"]) { const b = document.querySelector(`#menu [data-bf="${k}"]`); if (b && b.textContent !== c[k]) b.textContent = c[k]; }
   renderBFBar();

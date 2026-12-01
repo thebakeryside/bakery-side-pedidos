@@ -1,0 +1,3 @@
+-- Mil latitas: mil_latitas() devuelve 'recientes' = quienes sumaron en la hora que termina con la última compra
+-- (máx. 8, solo primer nombre vía private.primer_nombre). Si nadie compra en horas, se queda esa última hora.
+-- Aplicada en Supabase el 1 dic 2026. Ver: select pg_get_functiondef('public.mil_latitas'::regproc);
