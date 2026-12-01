@@ -558,10 +558,11 @@ function milHtml() {
     ${dia === "sumando" ? `<div class="mil-eq" role="img" aria-label="Por cada 10 latitas que ordenes, el 24 compartimos una con alguien que pasa la Navidad sin un techo">
       <div class="eq-side"><span class="eq-cans">${MIL_CAN.repeat(10)}</span><b>10 que ordenas</b></div>
       <span class="eq-op" aria-hidden="true">=</span>
-      <div class="eq-side"><span class="eq-gift">${MIL_CAN}<i>🤍</i></span><b>1 que compartimos</b><small>el 24, con alguien sin un techo</small></div>
+      <div class="eq-side"><span class="eq-gift">${MIL_CAN}<i>🤍</i></span><b>1 abrazo dulce</b><small>para alguien que pasará la Nochebuena sin un hogar</small></div>
     </div>` : ""}
     <div class="mil-bar" role="progressbar" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="${n}" aria-label="Latitas sumadas"><span style="width:${Math.max(pct, n ? 1.5 : 0)}%"></span><i style="left:60%" aria-hidden="true">★</i></div>
     <p class="mil-meta">${n >= 600 ? "¡Llegamos a la meta de 600! Vamos por el sueño: 1.000" : `<b>${nf(n)}</b> de 1.000 · meta <b>600</b>${dia === "sumando" && n ? ` · faltan ${faltan} para compartir otra` : ""}`}</p>
+    ${dia === "sumando" ? `<p class="mil-live"><span class="mil-dot"></span>${live ? `${live[0].toUpperCase() + live.slice(1)} alguien sumó ${d.ultima_n === 1 ? "una latita" : `${d.ultima_n} latitas`}` : n ? `Ya van ${nf(n)} latitas sumadas entre todos` : "Tu latita puede encender la primera lucecita"}</p>` : ""}
     <button type="button" class="mil-toggle${MIL.open ? " open" : ""}" aria-expanded="${MIL.open ? "true" : "false"}" aria-controls="milMore"><span>${MIL.open ? "Ver menos" : "Ver las lucecitas y nuestra promesa"}</span><i aria-hidden="true"></i></button>
     <div class="mil-more" id="milMore"${MIL.open ? "" : " hidden"}>
     <p class="mil-lead mil-abrazo">Tú eliges tu antojo; la ciudad recibe un abrazo.</p>
@@ -571,16 +572,15 @@ function milHtml() {
       <div><b class="tabnum">${nf(d.compartimos)}</b><span>${d.compartimos === 1 ? "latita compartiremos" : "latitas compartiremos"} el 24</span></div>
       ${d.notitas ? `<div><b class="tabnum">${nf(d.notitas)}</b><span>${d.notitas === 1 ? "mensajito escrito" : "mensajitos escritos"} por ustedes</span></div>` : ""}
     </div>
-    ${dia === "sumando" && live ? `<p class="mil-live"><span class="mil-dot"></span>${live[0].toUpperCase() + live.slice(1)} alguien sumó ${d.ultima_n === 1 ? "una latita" : `${d.ultima_n} latitas`}</p>` : ""}
     ${dia === "sumando" ? `<button type="button" class="mil-cta" id="milGo">Sumar mis latitas</button>` : ""}
-    <div class="mil-how"><p class="mil-how-t">Nuestra promesa, de corazón</p>
+    <details class="mil-how"><summary><span>Nuestra promesa, de corazón</span><i aria-hidden="true"></i></summary>
       <ul>
         <li><b>Cada latita cuenta, de verdad.</b> El número que ves es real: sumamos cada latita que ordenas por la web, WhatsApp o PedidosYa, del 1 al 23 de diciembre.</li>
         <li><b>Las llevamos con nuestras propias manos.</b> El 24, a la luz del día, salimos nosotros mismos a compartirlas, una por una.</li>
         <li><b>Tus palabras viajan con ellas.</b> Si nos dejas un mensajito, lo escribimos a mano y lo pegamos en una latita, para que alguien sepa que pensaste en él.</li>
         <li><b>Sin cámaras, con respeto.</b> No grabamos a nadie. Esto no es para un video: es para la persona que la recibe.</li>
         <li><b>Te contamos cómo nos fue.</b> El 25 te escribimos con los números reales, porque esta Navidad la hicimos juntos.</li>
-      </ul></div>
+      </ul></details>
     </div>
     <p class="mil-firma">Con cariño, Ale y Boris 🤍</p></div>`;
 }

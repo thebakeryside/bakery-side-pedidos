@@ -683,11 +683,12 @@ body:has(#repeatBar:not([hidden])) .wa-fab { bottom: calc(86px + env(safe-area-i
 .mil-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--oro); box-shadow: 0 0 6px var(--oro); flex: none; animation: mil-beat 1.6s ease-in-out infinite; }
 .mil-cta { height: 50px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #FFF3D6, #F2DDB0); color: #3F1A15; font-size: 16px; font-weight: 700; letter-spacing: .01em; cursor: pointer; box-shadow: 0 6px 18px rgb(0 0 0 / .25); }
 .mil-cta:hover { filter: brightness(1.04); }
-.mil-how { font-size: 14px; color: rgb(246 240 222 / .85); }
-.mil-how summary { cursor: pointer; text-align: center; font-family: var(--serif); font-style: italic; font-size: 18px; color: var(--oro); list-style: none; }
+.mil-how { font-size: 14px; color: rgb(246 240 222 / .85); display: grid; }
+.mil-how summary { justify-self: center; list-style: none; display: inline-flex; align-items: center; gap: 10px; border: 1px solid rgb(242 196 109 / .55); background: rgb(242 196 109 / .1); border-radius: 999px; padding: 8px 10px 8px 16px; font: 600 13.5px/1.2 var(--body); color: #FFE7A8; cursor: pointer; }
 .mil-how summary::-webkit-details-marker { display: none; }
-.mil-how summary::after { content: " ▾"; font-family: var(--body); font-style: normal; font-size: 12px; }
-.mil-how[open] summary::after { content: " ▴"; }
+.mil-how summary i { width: 22px; height: 22px; border-radius: 50%; background: #F2C46D; flex: none; position: relative; }
+.mil-how summary i::before { content: ""; position: absolute; left: 50%; top: 45%; width: 6px; height: 6px; border: solid #3F1A15; border-width: 0 2px 2px 0; transform: translate(-50%, -50%) rotate(45deg); transition: transform .2s; }
+.mil-how[open] summary i::before { transform: translate(-50%, -20%) rotate(-135deg); }
 .mil-how ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; line-height: 1.45; }
 .mil-how li::marker { color: var(--oro); }
 .mil-how li b { color: #FFF6E2; }
