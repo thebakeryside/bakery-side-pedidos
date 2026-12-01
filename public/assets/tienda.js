@@ -567,7 +567,7 @@ function milHtml() {
     </div>` : ""}
     <div class="mil-bar" role="progressbar" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="${n}" aria-label="Latitas sumadas"><span style="width:${Math.max(pct, n ? 1.5 : 0)}%"></span><i style="left:${MIL_META / 10}%" aria-hidden="true">★</i></div>
     <p class="mil-meta">${n >= MIL_META ? `¡Llegamos a la meta de ${nf(MIL_META)}! Vamos por el sueño: 1.000` : `<b>${nf(n)}</b> de 1.000 · meta <b>${nf(MIL_META)}</b>${dia === "sumando" && n ? ` · faltan ${faltan} para compartir otra` : ""}`}</p>
-    ${dia === "sumando" ? `<p class="mil-live"><span class="mil-dot"></span>${live ? `${live[0].toUpperCase() + live.slice(1)} alguien sumó ${d.ultima_n === 1 ? "una latita" : `${d.ultima_n} latitas`}` : n ? `Ya van ${nf(n)} latitas sumadas entre todos` : "Tu latita puede encender la primera lucecita"}</p>` : ""}
+    ${dia === "sumando" ? `<p class="mil-live"><span class="mil-dot"></span>${live ? `${live[0].toUpperCase() + live.slice(1)} ${d.ultima_nombre ? esc(d.ultima_nombre) : "alguien"} sumó ${d.ultima_n === 1 ? "una latita" : `${d.ultima_n} latitas`}` : n ? `Ya van ${nf(n)} latitas sumadas entre todos` : "Tu latita puede encender la primera lucecita"}</p>` : ""}
     <button type="button" class="mil-toggle${MIL.open ? " open" : ""}" aria-expanded="${MIL.open ? "true" : "false"}" aria-controls="milMore"><span>${MIL.open ? "Ver menos" : "Ver las lucecitas y nuestra promesa"}</span><i aria-hidden="true"></i></button>
     <div class="mil-more" id="milMore"${MIL.open ? "" : " hidden"}>
     <p class="mil-lead mil-abrazo">Tú eliges tu antojo; la ciudad recibe un abrazo.</p>
@@ -616,7 +616,7 @@ async function milRefresh() {
   if (!milOn() || document.hidden) return;
   const { data } = await sb.rpc("mil_latitas"); if (!data) return;
   const before = MIL.d?.sumadas; MIL.d = data; MIL.grew = false;
-  if (milQ && !data.sumadas) { MIL.d = { ...data, sumadas: 347, compartimos: 34, notitas: 12, ultima: new Date(Date.now() - 4 * 60e3).toISOString(), ultima_n: 2 }; } // vista previa con números de ejemplo
+  if (milQ && !data.sumadas) { MIL.d = { ...data, sumadas: 347, compartimos: 34, notitas: 12, ultima: new Date(Date.now() - 4 * 60e3).toISOString(), ultima_n: 2, ultima_nombre: "Andrea" }; } // vista previa con números de ejemplo
   if (before != null && MIL.d.sumadas > before) MIL.grew = Math.floor(MIL.d.sumadas / 10) > Math.floor(before / 10);
   if (before != null && MIL.d.sumadas > before) toast(`🤍 Alguien acaba de sumar ${MIL.d.sumadas - before === 1 ? "una latita" : `${MIL.d.sumadas - before} latitas`}. Ya van ${nf(MIL.d.sumadas)}`, 3500);
   renderMil(); renderCart();
