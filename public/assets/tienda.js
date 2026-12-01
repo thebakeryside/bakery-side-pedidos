@@ -513,7 +513,7 @@ function renderBFPortada() {
   if (old) old.hidden = true;
 }
 // ---------- Mil latitas para compartir (1–23 dic 2026) ----------
-// Por cada 10 latitas que se piden (todos los canales), el 24 compartimos 1 con alguien que pasa la Navidad en la calle.
+// Por cada 10 latitas que se piden (todos los canales), el 24 compartimos 1 con alguien que pasa la Navidad sin un techo.
 // El conteo es real: mil_latitas() en la base.
 const MIL = { start: Date.parse("2026-12-01T00:00:00-05:00"), last: Date.parse("2026-12-24T00:00:00-05:00"), end: Date.parse("2026-12-26T00:00:00-05:00"), d: null };
 const milQ = new URLSearchParams(location.search).get("mil"); // vista previa: ?mil=1 · ?mil=24 · ?mil=25
@@ -546,9 +546,9 @@ function milHtml() {
   const live = d.ultima && haceCuanto(d.ultima);
   const head = dia === "sumando"
     ? `<h2 class="mil-h">Que nadie pase la Navidad sin algo dulce</h2>
-       <p class="mil-lead">Por cada <b>10 latitas</b> que pidas, el 24 compartimos <b>una</b> con alguien que pasa la Navidad en la calle.</p>`
+       <p class="mil-lead">Por cada <b>10 latitas</b> que ordenes, el 24 compartimos <b>una</b> con alguien que pasa la Navidad sin un techo.</p>`
     : dia === "hoy"
-      ? `<h2 class="mil-h">Hoy salimos a compartirlas</h2><p class="mil-lead">Gracias a ti, hoy <b>${nf(d.compartimos)} latitas</b> salen de nuestra cocina para alguien que pasa la Navidad en la calle.</p>`
+      ? `<h2 class="mil-h">Hoy salimos a compartirlas</h2><p class="mil-lead">Gracias a ti, hoy <b>${nf(d.compartimos)} latitas</b> salen de nuestra cocina para alguien que pasa la Navidad sin un techo.</p>`
       : `<h2 class="mil-h">Llegaron. Gracias por tanto</h2><p class="mil-lead">Entre todos sumamos <b>${nf(n)} latitas</b>, y el 24 compartimos <b>${nf(d.compartimos)}</b>.</p>`;
   const pct = Math.min(100, n / 10);
   return `<div class="mil-in">
@@ -601,7 +601,7 @@ document.addEventListener("visibilitychange", milRefresh);
 // línea del carrito y notita del checkout
 function milCartLine() {
   if (!milSumando() || !MIL.d) return "";
-  const k = milCart(); if (!k) return `<p class="mil-cartline"><span>✦</span> Cada 10 latitas que se piden, el 24 compartimos una con alguien que pasa la Navidad en la calle.</p>`;
+  const k = milCart(); if (!k) return `<p class="mil-cartline"><span>✦</span> Por cada 10 latitas que ordenes, el 24 compartimos una con alguien que pasa la Navidad sin un techo.</p>`;
   return `<p class="mil-cartline"><span>✦</span> Tu pedido suma <b>${k === 1 ? "1 latita" : `${k} latitas`}</b> a Mil latitas para compartir. Gracias por pensar en alguien más.</p>`;
 }
 function renderMilNote() {
