@@ -58,6 +58,8 @@ html.xmas section.steps ol::before { border-top-color: #CBA27B; }
 /* fecha límite para pedir */
 .xmas-deadline { max-width: 760px; margin: 8px 0 0; padding: 9px 12px; border-radius: 12px; text-align: center; font-size: 13.5px; line-height: 1.4; color: var(--pino); background: #EEF3EC; border: 1px dashed #B9CDB9; }
 .xmas-deadline b { font-weight: 700; }
+/* dentro de la tarjeta de los pasos: pie discreto */
+html.xmas .shop .steps .xmas-deadline { margin: 9px 6px 0; padding: 7px 0 0; border: 0; border-top: 1px dashed #CBA27B; border-radius: 0; background: none; font-size: 12px; letter-spacing: -.005em; }
 
 /* categorías y títulos del menú */
 html.xmas .cat-title::after { content: " ★"; color: var(--tostado); font-size: .6em; vertical-align: .35em; }
@@ -83,3 +85,19 @@ html.xmas ol.steps li.now .dot { border-color: var(--frambuesa); box-shadow: 0 0
   .xmas-garland::before, .xmas-garland::after, html.xmas .welcome-bar::before, .xmas-empty .xe-ic { animation: none !important; }
   .xmas-garland::before, .xmas-garland::after { opacity: .6; }
 }
+
+/* ---------- contador de tablitas en la portada: cada número por separado, baja de 30 a 24 (o desde 6 días antes) ---------- */
+html.xmas .hero-b .eyebrow.has-cal { display: flex; align-items: center; gap: 10px; }
+html.xmas .hero-b .eyebrow.has-cal::before { content: none; }
+.xmas-flip { display: inline-flex; gap: 3px; flex: none; }
+.xmas-flip .fl { position: relative; width: 28px; height: 40px; perspective: 220px; border-radius: 6px; box-shadow: 0 3px 8px rgb(63 26 21 / .28); }
+.xmas-flip .fl-t, .xmas-flip .fl-b { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: #5E241D; color: #F2C46D; backface-visibility: hidden; }
+.xmas-flip .fl-t { top: 0; border-radius: 6px 6px 0 0; transform-origin: 50% 100%; background: linear-gradient(#7E3329, #5E241D); }
+.xmas-flip .fl-b { bottom: 0; border-radius: 0 0 6px 6px; transform-origin: 50% 0; border-top: 1px solid rgb(0 0 0 / .55); }
+.xmas-flip b { position: absolute; left: 0; right: 0; height: 40px; display: grid; place-items: center; font: 400 30px/1 var(--display); letter-spacing: 0; padding-top: 2px; }
+.xmas-flip .fl-t b { top: 0; }
+.xmas-flip .fl-b b { bottom: 0; }
+.xmas-flip .fl-up { z-index: 2; animation: fl-up .21s ease-in forwards; }
+.xmas-flip .fl-down { z-index: 2; transform: rotateX(90deg); animation: fl-down .21s ease-out .21s forwards; }
+@keyframes fl-up { to { transform: rotateX(-90deg); } }
+@keyframes fl-down { to { transform: rotateX(0); } }

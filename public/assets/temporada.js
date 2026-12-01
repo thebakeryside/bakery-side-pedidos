@@ -109,7 +109,7 @@
   // Fecha límite para pedir (Nochebuena y Fin de año)
   function deadline(s, c) {
     if (s.act === "adviento") {
-      if (s.day <= c.xmas_deadline) return "🎅 Pedidos para Nochebuena hasta el <b>" + longDate(c.xmas_deadline) + "</b>";
+      if (s.day <= c.xmas_deadline) return "🎅 Para Nochebuena, pide hasta el <b>" + longDate(c.xmas_deadline).replace(/^\S+\s/, "") + "</b>";
       if (s.day <= c.ny_deadline) return "🎅 Nochebuena ya está completa. Para Fin de año, pide hasta el <b>" + longDate(c.ny_deadline) + "</b>";
     }
     if (s.act === "fiestas" && s.day <= c.ny_deadline) return "🥂 Pedidos para Fin de año hasta el <b>" + longDate(c.ny_deadline) + "</b>";
@@ -175,6 +175,31 @@
     if (h) {
       var copy = hero(st);
       setT(".hero-b .eyebrow", copy.eyebrow);
+      // Contador de tablitas (como un reloj de paletas): cada número por separado, baja de 6 días antes hasta hoy (ej.: 30 → 24)
+      var nd = st.act === "adviento" ? days(st.day, st.xmas) : 0, eb = $(".hero-b .eyebrow");
+      if (eb && nd > 1 && nd <= 60 && !$(".xmas-flip", eb)) {
+        var still = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var from = still ? nd : Math.min(nd + 6, 99);
+        var two = function (v) { return (v < 10 ? "0" : "") + v; };
+        var card = function (d) { return '<span class="fl"><span class="fl-t"><b>' + d + '</b></span><span class="fl-b"><b>' + d + "</b></span></span>"; };
+        eb.classList.add("has-cal");
+        eb.innerHTML = '<span class="xmas-flip" aria-hidden="true">' + card(two(from)[0]) + card(two(from)[1]) + '</span><span class="sr">' + nd + " </span><span>días para Navidad</span>";
+        var cards = eb.querySelectorAll(".fl");
+        var flip = function (el, oldD, newD) {
+          if (oldD === newD) return;
+          el.innerHTML = '<span class="fl-t"><b>' + newD + '</b></span><span class="fl-b"><b>' + oldD + '</b></span>'
+            + '<span class="fl-t fl-up"><b>' + oldD + '</b></span><span class="fl-b fl-down"><b>' + newD + "</b></span>";
+          setTimeout(function () { el.innerHTML = '<span class="fl-t"><b>' + newD + '</b></span><span class="fl-b"><b>' + newD + "</b></span>"; }, 420);
+        };
+        var cur = from;
+        var step = function () {
+          if (cur <= nd) return;
+          var a = two(cur), b2 = two(cur - 1);
+          flip(cards[0], a[0], b2[0]); flip(cards[1], a[1], b2[1]);
+          cur--; setTimeout(step, cur - nd > 1 ? 330 : 520); // la última, más despacio
+        };
+        setTimeout(step, 700);
+      }
       setT(".hero-b h1", copy.h1);
       setT(".hero-b .lead", copy.lead);
       if (location.pathname === "/" || location.pathname === "/index.html") document.title = "Postres y regalos navideños a domicilio en Guayaquil y Samborondón | The Bakery Side";
@@ -198,7 +223,8 @@
     var strip = $("#shipStrip"), dl = deadline(st, cfg);
     if (dl && !$(".xmas-deadline")) {
       var p = document.createElement("p"); p.className = "xmas-deadline"; p.innerHTML = dl;
-      if (strip) strip.parentNode.insertBefore(p, strip.nextSibling); else if ($(".steps")) $(".steps").after(p);
+      // va dentro de los pasos, como pie (una sola tarjeta en vez de tres franjas)
+      if ($(".steps")) $(".steps").appendChild(p); else if (strip) strip.parentNode.insertBefore(p, strip.nextSibling);
     }
     setT("#cartTitle", "Tu bota navideña");
     setT("#mobileBar .cf-t", "Ver mi bota");

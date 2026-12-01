@@ -94,7 +94,8 @@ async function init() {
   if (fsc.min > 0) {
     const m0 = (n) => Number.isInteger(Number(n)) ? `$${Number(n)}` : moneyEs(n);
     $("#shipStripTxt").textContent = `en pedidos desde ${m0(fsc.min)}`;
-    $("#shipStrip").hidden = false;
+    // el envío gratis va dentro del paso 2 (ahorra una franja en la portada del celular)
+    $("#stFee").innerHTML = `<b class="st-free">gratis</b> desde ${m0(fsc.min)}`;
   }
   try { state.signedIn = Boolean(await currentUser()); } catch {}
   // cuenta del equipo (admin o master): este navegador queda como de prueba para el embudo
