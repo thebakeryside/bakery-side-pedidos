@@ -639,7 +639,7 @@ body:has(#repeatBar:not([hidden])) .wa-fab { bottom: calc(86px + env(safe-area-i
 .rvx-write { align-self: flex-start; justify-self: start; margin: 8px 0 4px; }
 .rvs-foot { position: sticky; bottom: 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(rgb(255 255 255 / 0), #fff 30%); }
 
-/* ---------- Mil latitas para Guayaquil (dic 2026) ---------- */
+/* ---------- Mil latitas para compartir (dic 2026) ---------- */
 /* Navidad cálida y elegante: fondo vino-cacao, luces doradas, letra serif para el corazón */
 .mil { --oro: #F2C46D; --oro-2: #E3A94F; --vino: #5E241D; --serif: "Cormorant Garamond", Georgia, serif;
   position: relative; overflow: hidden; max-width: 760px; margin: 18px 0 4px; border-radius: 24px; color: #F6F0DE;

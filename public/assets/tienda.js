@@ -512,7 +512,7 @@ function renderBFPortada() {
   $("#bfPortadaGo").onclick = bfScroll;
   if (old) old.hidden = true;
 }
-// ---------- Mil latitas para Guayaquil (1–23 dic 2026) ----------
+// ---------- Mil latitas para compartir (1–23 dic 2026) ----------
 // Por cada 10 latitas que se piden (todos los canales), el 24 compartimos 1 con alguien que pasa la Navidad en la calle.
 // El conteo es real: mil_latitas() en la base.
 const MIL = { start: Date.parse("2026-12-01T00:00:00-05:00"), last: Date.parse("2026-12-24T00:00:00-05:00"), end: Date.parse("2026-12-26T00:00:00-05:00"), d: null };
@@ -551,7 +551,7 @@ function milHtml() {
       ? `<h2 class="mil-h">Hoy salimos<br>a compartirlas</h2><p class="mil-lead">Gracias a ti, hoy <b>${nf(d.compartimos)} latitas</b> salen de nuestra cocina para alguien que pasa la Navidad en la calle.<br><span>Esta es tu Navidad también.</span></p>`
       : `<h2 class="mil-h">Llegaron.<br>Gracias por tanto</h2><p class="mil-lead">Entre todos sumamos <b>${nf(n)} latitas</b>, y el 24 compartimos <b>${nf(d.compartimos)}</b>.<br><span>Pronto te contamos cómo fue, con los números reales.</span></p>`;
   return `<div class="mil-in">
-    <p class="mil-eyebrow"><span>✦</span> Mil latitas para Guayaquil <span>✦</span></p>${head}
+    <p class="mil-eyebrow"><span>✦</span> Mil latitas para compartir <span>✦</span></p>${head}
     <div class="mil-count"><b class="mil-n tabnum">${nf(n)}</b><span>de 1.000 latitas<br>sumadas entre todos</span></div>
     <div class="mil-grid" role="img" aria-label="${nf(n)} de 1.000 latitas: cada lucecita encendida son 10 latitas pedidas y una latita que compartimos el 24">${cells}</div>
     <p class="mil-key"><i class="on"></i> Cada lucecita = 10 latitas pedidas = 1 que compartimos</p>
@@ -575,7 +575,7 @@ function milHtml() {
 function renderMil() {
   let el = $("#milCard");
   if (!milOn() || !MIL.d) { if (el) el.hidden = true; return; }
-  if (!el) { el = document.createElement("section"); el.id = "milCard"; el.className = "mil"; el.setAttribute("aria-label", "Mil latitas para Guayaquil"); ($("#cyPortada") || $("#bfPortada") || $(".hero-b"))?.after(el); }
+  if (!el) { el = document.createElement("section"); el.id = "milCard"; el.className = "mil"; el.setAttribute("aria-label", "Mil latitas para compartir"); ($("#cyPortada") || $("#bfPortada") || $(".hero-b"))?.after(el); }
   const open = el.querySelector("details")?.open;
   el.innerHTML = milHtml(); el.hidden = false;
   if (open) el.querySelector("details").open = true;
@@ -596,7 +596,7 @@ document.addEventListener("visibilitychange", milRefresh);
 function milCartLine() {
   if (!milSumando() || !MIL.d) return "";
   const k = milCart(); if (!k) return `<p class="mil-cartline"><span>✦</span> Cada 10 latitas que se piden, el 24 compartimos una con alguien que pasa la Navidad en la calle.</p>`;
-  return `<p class="mil-cartline"><span>✦</span> Tu pedido suma <b>${k === 1 ? "1 latita" : `${k} latitas`}</b> a Mil latitas para Guayaquil. Gracias por pensar en alguien más.</p>`;
+  return `<p class="mil-cartline"><span>✦</span> Tu pedido suma <b>${k === 1 ? "1 latita" : `${k} latitas`}</b> a Mil latitas para compartir. Gracias por pensar en alguien más.</p>`;
 }
 function renderMilNote() {
   const box = $("#milNoteBox"); if (!box) return;
