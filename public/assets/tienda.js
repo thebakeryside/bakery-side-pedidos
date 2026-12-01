@@ -577,7 +577,7 @@ function milHtml() {
         <li><b>Te contamos cómo nos fue.</b> El 25 te escribimos con los números reales, porque esta Navidad la hicimos juntos.</li>
       </ul></details>
     </div>
-    <p class="mil-firma">Con cariño, Ale y Boris</p></div>`;
+    <p class="mil-firma">Con cariño, Ale y Boris 🤍</p></div>`;
 }
 function renderMil() {
   let el = $("#milCard");
