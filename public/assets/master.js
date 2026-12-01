@@ -28,7 +28,7 @@ $$(".tabs [data-tab]").forEach((b) => b.addEventListener("click", () => { S.tab 
 
 function render() {
   $$(".tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
-  ({ ventas, nuevo: () => renderManual($("#view")), cotizaciones: () => renderQuotes($("#view")), costos, gastos: () => renderGastos($("#view"), { loadSales, presetRange, prevRange, rangeLabel, todayGye, nDays, cap }), motorizados, accesos, menu, clientes, resenas, muro: () => renderMuro($("#view")), horarios, ajustes })[S.tab]();
+  ({ ventas, nuevo: () => renderManual($("#view")), cotizaciones: () => renderQuotes($("#view")), costos, gastos: () => renderGastos($("#view"), { loadSales, presetRange, prevRange, rangeLabel, todayGye, nDays, cap }), motorizados, accesos, menu, clientes, resenas, mil, muro: () => renderMuro($("#view")), horarios, ajustes })[S.tab]();
 }
 
 // Confirmación dentro de la página (el navegador no muestra ventanas de confirmar aquí)
@@ -1307,6 +1307,34 @@ function videoPoster(file) {
     };
     setTimeout(() => done(null), 15000);
   });
+}
+
+// ---------- Mil latitas para compartir: contador y mensajitos ----------
+// Solo web y WhatsApp (sin PedidosYa). Los mensajitos se leen aquí antes de escribirlos a mano en las latitas del 24.
+async function mil() {
+  const [{ data: tot }, { data, error }] = await Promise.all([
+    sb.rpc("mil_latitas"),
+    sb.from("orders").select("code,customer_name,mil_note,created_at,channel,status,payment_status").not("mil_note", "is", null).neq("status", "cancelado").order("created_at"),
+  ]);
+  if (error) return ($("#view").innerHTML = `<p class="err">${esc(error.message)}</p>`);
+  const notes = (data || []).filter((o) => o.status !== "pendiente_pago" || ["pagado", "en_revision"].includes(o.payment_status));
+  const cnt = $("#cntMil"); if (cnt) { cnt.hidden = !notes.length; cnt.textContent = notes.length; }
+  const n = tot?.sumadas || 0, meta = 800;
+  const when = (t) => new Date(t).toLocaleString("es-EC", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Guayaquil" });
+  $("#view").innerHTML = `<div class="panel"><h2 class="display" style="font-size:30px">Mil latitas para compartir</h2>
+    <p class="muted small">Cuentan las latitas pedidas por la web y WhatsApp del 1 al 23 de diciembre (pagadas o en revisión). PedidosYa no suma. Meta ${meta}, sueño 1.000.</p>
+    <div class="cards" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">
+      <div class="ocard"><span class="muted small">Latitas sumadas</span><b class="tabnum" style="font-size:28px">${n}</b><span class="muted small">${Math.round(n / meta * 100)} % de la meta</span></div>
+      <div class="ocard"><span class="muted small">Compartiremos el 24</span><b class="tabnum" style="font-size:28px">${tot?.compartimos || 0}</b><span class="muted small">faltan ${Math.max(0, meta - n)} para la meta</span></div>
+      <div class="ocard"><span class="muted small">Mensajitos</span><b class="tabnum" style="font-size:28px">${notes.length}</b><span class="muted small">para escribir a mano</span></div>
+    </div></div>
+    <div class="panel"><h2 class="group-title" style="margin-top:0">Mensajitos (${notes.length})</h2>
+    <p class="muted small">Léelos antes de escribirlos en las latitas. En la latita va solo el mensaje, sin el apellido ni los datos del cliente.</p>
+    ${notes.length ? `<div class="acts"><button class="btn small" type="button" id="milCopy">Copiar todos los mensajitos</button></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mensajito</th><th>Pedido</th><th>Cliente</th><th>Fecha</th></tr></thead><tbody>
+    ${notes.map((o) => `<tr><td style="font-size:16px">“${esc(o.mil_note)}”</td><td><b>${esc(o.code)}</b><br><span class="muted small">${o.channel === "whatsapp" ? "WhatsApp" : "Web"}</span></td><td>${esc(o.customer_name || "")}</td><td class="small">${when(o.created_at)}</td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="muted" style="margin:0">Todavía no hay mensajitos.</p>`}</div>`;
+  $("#milCopy")?.addEventListener("click", () => navigator.clipboard?.writeText(notes.map((o) => o.mil_note).join("\n\n")).then(() => toast("Mensajitos copiados"), () => toast("No se pudo copiar.")));
 }
 
 // ---------- reseñas: se revisan antes de publicarse ----------
