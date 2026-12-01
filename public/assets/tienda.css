@@ -710,11 +710,28 @@ body:has(#repeatBar:not([hidden])) .wa-fab { bottom: calc(86px + env(safe-area-i
 .mil-bar { position: relative; height: 8px; border-radius: 99px; background: rgb(246 240 222 / .14); margin: 4px 2px 2px; }
 .mil-bar span { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, #E3A94F, #FFE7A8); box-shadow: 0 0 10px rgb(242 196 109 / .7); transition: width .8s ease; }
 .mil-bar i { position: absolute; top: 50%; transform: translate(-50%, -52%); font-style: normal; font-size: 15px; line-height: 1; color: #FFE7A8; text-shadow: 0 0 6px rgb(242 196 109 / .9); }
-.mil-toggle { justify-self: center; border: 0; background: none; padding: 4px 8px; font-family: var(--serif); font-style: italic; font-size: 17px; color: #F2C46D; cursor: pointer; }
+.mil-toggle { justify-self: center; display: inline-flex; align-items: center; gap: 10px; border: 1px solid rgb(242 196 109 / .55); background: rgb(242 196 109 / .1); border-radius: 999px; padding: 8px 10px 8px 16px; font: 600 13.5px/1.2 var(--body); color: #FFE7A8; cursor: pointer; }
+.mil-toggle:hover { background: rgb(242 196 109 / .18); }
+.mil-toggle i { width: 22px; height: 22px; border-radius: 50%; background: #F2C46D; flex: none; position: relative; }
+.mil-toggle i::before { content: ""; position: absolute; left: 50%; top: 45%; width: 6px; height: 6px; border: solid #3F1A15; border-width: 0 2px 2px 0; transform: translate(-50%, -50%) rotate(45deg); transition: transform .2s; }
+.mil-toggle.open i::before { transform: translate(-50%, -20%) rotate(-135deg); }
+.mil-toggle:not(.open) i { animation: mil-nudge 2.4s ease-in-out infinite; }
+@keyframes mil-nudge { 0%, 70%, 100% { transform: translateY(0); } 80% { transform: translateY(3px); } 90% { transform: translateY(0); } }
+.mil-eq { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 12px 10px; border-radius: 14px; background: rgb(0 0 0 / .18); text-align: center; }
+.eq-side { display: grid; justify-items: center; gap: 4px; min-width: 0; }
+.eq-side b { font-size: 13.5px; line-height: 1.15; color: #FFF6E2; }
+.eq-side small { font-size: 11.5px; line-height: 1.25; color: rgb(246 240 222 / .72); }
+.eq-cans { display: grid; grid-template-columns: repeat(5, 11px); gap: 3px 4px; color: #F2C46D; }
+.eq-cans svg { width: 11px; height: 15px; display: block; }
+.eq-gift { position: relative; color: #FFF6E2; }
+.eq-gift svg { width: 24px; height: 32px; display: block; filter: drop-shadow(0 0 8px rgb(242 196 109 / .55)); }
+.eq-gift i { position: absolute; right: -9px; top: -7px; font-style: normal; font-size: 15px; }
+.eq-op { font-family: var(--display); font-size: 34px; line-height: 1; color: #F2C46D; }
+.mil-how-t { margin: 0 0 4px; text-align: center; font-family: var(--serif); font-style: italic; font-size: 19px; color: #F2C46D; }
 .mil-more { display: grid; gap: 12px; padding-top: 6px; border-top: 1px solid rgb(242 196 109 / .2); }
 .mil-more[hidden] { display: none; }
 .mil-abrazo { text-align: center; font-family: var(--serif); font-style: italic; font-size: 18px; color: #F2C46D; }
 @keyframes mil-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .78; } }
 @keyframes mil-beat { 50% { opacity: .5; } }
 @keyframes mil-pop { 0% { transform: scale(2); } 100% { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .mil-grid i.on, .mil-grid i.half, .mil-dot, .mil-grid i.last { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mil-grid i.on, .mil-grid i.half, .mil-dot, .mil-grid i.last, .mil-toggle i { animation: none !important; } }

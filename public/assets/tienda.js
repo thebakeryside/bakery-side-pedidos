@@ -540,14 +540,14 @@ function haceCuanto(t) {
   if (m < 1) return "hace un momento"; if (m < 60) return `hace ${m} min`;
   const h = Math.round(m / 60); return h < 24 ? `hace ${h} ${h === 1 ? "hora" : "horas"}` : null;
 }
+const MIL_CAN = `<svg viewBox="0 0 12 16" aria-hidden="true"><rect x="1" y="2.2" width="10" height="13" rx="2.2" fill="currentColor"/><ellipse cx="6" cy="2.6" rx="5" ry="1.6" fill="#FFF1C8"/><rect x="1" y="7" width="10" height="4" fill="#3F1A15" opacity=".35"/></svg>`;
 function milHtml() {
   const d = MIL.d, n = d.sumadas, full = Math.floor(n / 10), part = n % 10, faltan = 10 - part, dia = milDia();
   // 100 lucecitas: cada una se enciende con 10 latitas pedidas
   const cells = Array.from({ length: 100 }, (_, i) => i < full ? `<i class="on${i === full - 1 && MIL.grew ? " last" : ""}${i === 59 ? " meta" : ""}" style="--d:${(i * 37) % 23 / 10}s"></i>` : i === full && part ? `<i class="half${i === 59 ? " meta" : ""}" style="--p:${part / 10}"></i>` : `<i${i === 59 ? ' class="meta"' : ""}></i>`).join("");
   const live = d.ultima && haceCuanto(d.ultima);
   const head = dia === "sumando"
-    ? `<h2 class="mil-h">Que nadie pase la Navidad sin algo dulce</h2>
-       <p class="mil-lead">Por cada <b>10 latitas</b> que ordenes, el 24 compartimos <b>una</b> con alguien que pasa la Navidad sin un techo.</p>`
+    ? `<h2 class="mil-h">Que nadie pase la Navidad sin algo dulce</h2>`
     : dia === "hoy"
       ? `<h2 class="mil-h">Hoy salimos a compartirlas</h2><p class="mil-lead">Gracias a ti, hoy <b>${nf(d.compartimos)} latitas</b> salen de nuestra cocina para alguien que pasa la Navidad sin un techo.</p>`
       : `<h2 class="mil-h">Llegaron. Gracias por tanto</h2><p class="mil-lead">Entre todos sumamos <b>${nf(n)} latitas</b>, y el 24 compartimos <b>${nf(d.compartimos)}</b>.</p>`;
@@ -555,9 +555,14 @@ function milHtml() {
   return `<div class="mil-in">
     <p class="mil-eyebrow"><span>✦</span> Mil latitas para compartir <span>✦</span></p>
     <div class="mil-top"><b class="mil-n tabnum">${nf(n)}</b><div>${head}</div></div>
+    ${dia === "sumando" ? `<div class="mil-eq" role="img" aria-label="Por cada 10 latitas que ordenes, el 24 compartimos una con alguien que pasa la Navidad sin un techo">
+      <div class="eq-side"><span class="eq-cans">${MIL_CAN.repeat(10)}</span><b>10 que ordenas</b></div>
+      <span class="eq-op" aria-hidden="true">=</span>
+      <div class="eq-side"><span class="eq-gift">${MIL_CAN}<i>🤍</i></span><b>1 que compartimos</b><small>el 24, con alguien sin un techo</small></div>
+    </div>` : ""}
     <div class="mil-bar" role="progressbar" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="${n}" aria-label="Latitas sumadas"><span style="width:${Math.max(pct, n ? 1.5 : 0)}%"></span><i style="left:60%" aria-hidden="true">★</i></div>
-    <p class="mil-meta">${n >= 600 ? "¡Llegamos a la meta de 600! Vamos por el sueño: 1.000" : `<b>${nf(n)}</b> de 1.000 · meta <b>600</b>${dia === "sumando" && n ? ` · faltan ${faltan} para la próxima lucecita` : ""}`}</p>
-    <button type="button" class="mil-toggle" aria-expanded="${MIL.open ? "true" : "false"}" aria-controls="milMore">${MIL.open ? "Ver menos ▴" : "Ver las lucecitas y nuestra promesa ▾"}</button>
+    <p class="mil-meta">${n >= 600 ? "¡Llegamos a la meta de 600! Vamos por el sueño: 1.000" : `<b>${nf(n)}</b> de 1.000 · meta <b>600</b>${dia === "sumando" && n ? ` · faltan ${faltan} para compartir otra` : ""}`}</p>
+    <button type="button" class="mil-toggle${MIL.open ? " open" : ""}" aria-expanded="${MIL.open ? "true" : "false"}" aria-controls="milMore"><span>${MIL.open ? "Ver menos" : "Ver las lucecitas y nuestra promesa"}</span><i aria-hidden="true"></i></button>
     <div class="mil-more" id="milMore"${MIL.open ? "" : " hidden"}>
     <p class="mil-lead mil-abrazo">Tú eliges tu antojo; la ciudad recibe un abrazo.</p>
     <div class="mil-grid${n >= 600 ? " goal" : ""}" role="img" aria-label="${nf(n)} de 1.000 latitas: cada lucecita encendida son 10 latitas pedidas y una latita que compartimos el 24; la estrella marca la meta de 600">${cells}</div>
@@ -568,14 +573,14 @@ function milHtml() {
     </div>
     ${dia === "sumando" && live ? `<p class="mil-live"><span class="mil-dot"></span>${live[0].toUpperCase() + live.slice(1)} alguien sumó ${d.ultima_n === 1 ? "una latita" : `${d.ultima_n} latitas`}</p>` : ""}
     ${dia === "sumando" ? `<button type="button" class="mil-cta" id="milGo">Sumar mis latitas</button>` : ""}
-    <details class="mil-how"><summary>Nuestra promesa, de corazón</summary>
+    <div class="mil-how"><p class="mil-how-t">Nuestra promesa, de corazón</p>
       <ul>
         <li><b>Cada latita cuenta, de verdad.</b> El número que ves es real: sumamos cada latita que ordenas por la web, WhatsApp o PedidosYa, del 1 al 23 de diciembre.</li>
         <li><b>Las llevamos con nuestras propias manos.</b> El 24, a la luz del día, salimos nosotros mismos a compartirlas, una por una.</li>
         <li><b>Tus palabras viajan con ellas.</b> Si nos dejas un mensajito, lo escribimos a mano y lo pegamos en una latita, para que alguien sepa que pensaste en él.</li>
         <li><b>Sin cámaras, con respeto.</b> No grabamos a nadie. Esto no es para un video: es para la persona que la recibe.</li>
         <li><b>Te contamos cómo nos fue.</b> El 25 te escribimos con los números reales, porque esta Navidad la hicimos juntos.</li>
-      </ul></details>
+      </ul></div>
     </div>
     <p class="mil-firma">Con cariño, Ale y Boris 🤍</p></div>`;
 }
