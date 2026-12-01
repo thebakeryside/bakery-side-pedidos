@@ -544,7 +544,7 @@ const MIL_CAN = `<svg viewBox="0 0 12 16" aria-hidden="true"><rect x="1" y="2.2"
 function milHtml() {
   const d = MIL.d, n = d.sumadas, full = Math.floor(n / 10), part = n % 10, faltan = 10 - part, dia = milDia();
   // 100 lucecitas: cada una se enciende con 10 latitas pedidas
-  const cells = Array.from({ length: 100 }, (_, i) => i < full ? `<i class="on${i === full - 1 && MIL.grew ? " last" : ""}${i === 59 ? " meta" : ""}" style="--d:${(i * 37) % 23 / 10}s"></i>` : i === full && part ? `<i class="half${i === 59 ? " meta" : ""}" style="--p:${part / 10}"></i>` : `<i${i === 59 ? ' class="meta"' : ""}></i>`).join("");
+  const cells = Array.from({ length: 100 }, (_, i) => i < full ? `<i class="on${i === full - 1 && MIL.grew ? " last" : ""}${i === 59 ? " meta" : ""}" style="--d:${(i * 37) % 23 / 10}s;--r:${(Math.random() * Math.min(1.6, 0.25 + full * 0.03)).toFixed(2)}s"></i>` : i === full && part ? `<i class="half${i === 59 ? " meta" : ""}" style="--p:${part / 10}"></i>` : `<i${i === 59 ? ' class="meta"' : ""}></i>`).join("");
   const live = d.ultima && haceCuanto(d.ultima);
   const head = dia === "sumando"
     ? `<h2 class="mil-h">Que nadie pase la Navidad sin algo dulce</h2>`
@@ -567,7 +567,7 @@ function milHtml() {
     <button type="button" class="mil-toggle${MIL.open ? " open" : ""}" aria-expanded="${MIL.open ? "true" : "false"}" aria-controls="milMore"><span>${MIL.open ? "Ver menos" : "Ver las lucecitas y nuestra promesa"}</span><i aria-hidden="true"></i></button>
     <div class="mil-more" id="milMore"${MIL.open ? "" : " hidden"}>
     <p class="mil-lead mil-abrazo">Tú eliges tu antojo; la ciudad recibe un abrazo.</p>
-    <div class="mil-grid${n >= 600 ? " goal" : ""}" role="img" aria-label="${nf(n)} de 1.000 latitas: cada lucecita encendida son 10 latitas pedidas y una latita que compartimos el 24; la estrella marca la meta de 600">${cells}</div>
+    <div class="mil-grid${n >= 600 ? " goal" : ""}${MIL.light ? " lighting" : ""}" role="img" aria-label="${nf(n)} de 1.000 latitas: cada lucecita encendida son 10 latitas pedidas y una latita que compartimos el 24; la estrella marca la meta de 600">${cells}</div>
     <p class="mil-key"><i class="on"></i> Cada lucecita = 10 latitas pedidas = 1 que compartimos</p>
     <div class="mil-stats${d.notitas ? "" : " one"}">
       <div><b class="tabnum">${nf(d.compartimos)}</b><span>${d.compartimos === 1 ? "latita compartiremos" : "latitas compartiremos"} el 24</span></div>
@@ -592,7 +592,20 @@ function renderMil() {
   const open = el.querySelector("details")?.open;
   el.innerHTML = milHtml(); el.hidden = false;
   if (open) el.querySelector("details").open = true;
-  el.querySelector(".mil-toggle").onclick = () => { MIL.open = !MIL.open; renderMil(); if (!MIL.open) el.scrollIntoView({ block: "nearest" }); };
+  MIL.light = false; // las lucecitas se encienden al azar solo al abrir, no en cada actualización
+  el.querySelector(".mil-toggle").onclick = () => { MIL.open = !MIL.open; MIL.light = MIL.open; renderMil(); if (!MIL.open) el.scrollIntoView({ block: "nearest" }); };
+  // la primera vez: la barra sube desde cero y el número cuenta hasta el total
+  if (!MIL.intro && MIL.d.sumadas > 0) {
+    MIL.intro = true;
+    const bar = el.querySelector(".mil-bar span"), num = el.querySelector(".mil-n"), goal = bar?.style.width, total = MIL.d.sumadas;
+    if (bar && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      bar.style.transition = "none"; bar.style.width = "0%"; void bar.offsetWidth;
+      bar.style.transition = "width 1.8s cubic-bezier(.2, .7, .2, 1)"; bar.style.width = goal;
+      const t0 = performance.now();
+      const tick = (t) => { const k = Math.min(1, (t - t0) / 1800), e = 1 - Math.pow(1 - k, 3); if (num) num.textContent = nf(Math.round(total * e)); if (k < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    }
+  }
   const go = $("#milGo"); if (go) go.onclick = () => { const b = document.querySelector('#cats [data-cat="1"]'); if (b) b.click(); else $("#menu").scrollIntoView({ behavior: "smooth" }); };
 }
 async function milRefresh() {
