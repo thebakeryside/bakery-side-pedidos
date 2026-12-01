@@ -712,7 +712,7 @@ function renderBFBar() {
 setInterval(() => {
   if (!state.products.length) return;
   if (document.querySelector("#menu [data-bf]") && !bfOn()) { renderCats(); renderMenu(); renderBFBar(); renderBFPortada(); return; }
-  if (!bfOn()) { if (cyberOn() || !$("#bfBar")?.hidden) renderBFBar(); if (CYBER.end <= Date.now() && document.querySelector("#menu .cy-rib, #menu [data-cy]")) renderMenu(); return; }
+  if (!bfOn()) { if (cyberOn() || !$("#bfBar")?.hidden) renderBFBar(); if (CYBER.end <= Date.now() && !CYBER.limpio) { CYBER.limpio = true; if (document.querySelector("#menu [data-cy], #menu .cy-rib")) renderMenu(); } return; } // una sola vez al terminar el Cyber (los descuentos normales también usan .cy-rib)
   const c = bfClock();
   for (const k of ["h", "m", "s"]) { const b = document.querySelector(`#menu [data-bf="${k}"]`); if (b && b.textContent !== c[k]) b.textContent = c[k]; }
   renderBFBar();
