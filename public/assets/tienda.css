@@ -699,6 +699,11 @@ body:has(#repeatBar:not([hidden])) .wa-fab { bottom: calc(86px + env(safe-area-i
 .mil-note-t span { font-family: var(--body); font-style: normal; font-size: 13px; color: rgb(246 240 222 / .65); }
 .mil-note-p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.45; color: rgb(246 240 222 / .8); }
 .mil-note .in { background: #FFFBF1; color: var(--tinta); border-color: transparent; }
+.mil-meta { margin: -4px 0 0; text-align: center; font-size: 13px; color: rgb(246 240 222 / .78); }
+.mil-meta b { color: #F2C46D; }
+.mil-grid i.meta { clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); transform: scale(1.45); background: rgb(242 196 109 / .45); border-radius: 0; }
+.mil-grid i.meta.on { background: #FFE7A8; }
+.mil-grid.goal i.on { box-shadow: 0 0 9px 2px rgb(242 196 109 / .85); }
 @keyframes mil-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .78; } }
 @keyframes mil-beat { 50% { opacity: .5; } }
 @keyframes mil-pop { 0% { transform: scale(2); } 100% { transform: scale(1); } }

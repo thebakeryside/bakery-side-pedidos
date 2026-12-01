@@ -542,7 +542,7 @@ function haceCuanto(t) {
 function milHtml() {
   const d = MIL.d, n = d.sumadas, full = Math.floor(n / 10), part = n % 10, faltan = 10 - part, dia = milDia();
   // 100 lucecitas: cada una se enciende con 10 latitas pedidas
-  const cells = Array.from({ length: 100 }, (_, i) => i < full ? `<i class="on${i === full - 1 && MIL.grew ? " last" : ""}" style="--d:${(i * 37) % 23 / 10}s"></i>` : i === full && part ? `<i class="half" style="--p:${part / 10}"></i>` : `<i></i>`).join("");
+  const cells = Array.from({ length: 100 }, (_, i) => i < full ? `<i class="on${i === full - 1 && MIL.grew ? " last" : ""}${i === 59 ? " meta" : ""}" style="--d:${(i * 37) % 23 / 10}s"></i>` : i === full && part ? `<i class="half${i === 59 ? " meta" : ""}" style="--p:${part / 10}"></i>` : `<i${i === 59 ? ' class="meta"' : ""}></i>`).join("");
   const live = d.ultima && haceCuanto(d.ultima);
   const head = dia === "sumando"
     ? `<h2 class="mil-h">Que nadie pase la Navidad<br>sin algo dulce</h2>
@@ -553,7 +553,8 @@ function milHtml() {
   return `<div class="mil-in">
     <p class="mil-eyebrow"><span>✦</span> Mil latitas para compartir <span>✦</span></p>${head}
     <div class="mil-count"><b class="mil-n tabnum">${nf(n)}</b><span>de 1.000 latitas<br>sumadas entre todos</span></div>
-    <div class="mil-grid" role="img" aria-label="${nf(n)} de 1.000 latitas: cada lucecita encendida son 10 latitas pedidas y una latita que compartimos el 24">${cells}</div>
+    <p class="mil-meta">${n >= 600 ? "¡Llegamos a la meta de 600! Ahora vamos por el sueño: 1.000" : "Nuestra meta: <b>600</b> · el sueño: 1.000"}</p>
+    <div class="mil-grid${n >= 600 ? " goal" : ""}" role="img" aria-label="${nf(n)} de 1.000 latitas: cada lucecita encendida son 10 latitas pedidas y una latita que compartimos el 24; la estrella marca la meta de 600">${cells}</div>
     <p class="mil-key"><i class="on"></i> Cada lucecita = 10 latitas pedidas = 1 que compartimos</p>
     ${dia === "sumando" ? `<p class="mil-next">${n ? `Faltan <b>${faltan}</b> ${faltan === 1 ? "latita" : "latitas"} para encender la próxima lucecita` : "Tu latita puede encender la primera lucecita"}</p>` : ""}
     <div class="mil-stats${d.notitas ? "" : " one"}">
