@@ -84,18 +84,18 @@ html.xmas ol.steps li.now .dot { border-color: var(--frambuesa); box-shadow: 0 0
   .xmas-garland::before, .xmas-garland::after { opacity: .6; }
 }
 
-/* ---------- calendario de hojas en la portada: las hojas se arrancan de 30 a 24 (o desde 6 días antes) ---------- */
+/* ---------- contador de tablitas en la portada: cada número por separado, baja de 30 a 24 (o desde 6 días antes) ---------- */
 html.xmas .hero-b .eyebrow.has-cal { display: flex; align-items: center; gap: 10px; }
 html.xmas .hero-b .eyebrow.has-cal::before { content: none; }
-.xmas-cal { position: relative; flex: none; width: 44px; height: 50px; perspective: 260px; font-style: normal; }
-.xmas-cal .cal-head { position: absolute; inset: 0 0 auto; height: 14px; z-index: 60; border-radius: 6px 6px 0 0; background: var(--frambuesa); color: #fff; font: 700 8.5px/14px var(--body); letter-spacing: .16em; text-align: center; }
-.xmas-cal .cal-head::before, .xmas-cal .cal-head::after { content: ""; position: absolute; top: -3px; width: 4px; height: 7px; border-radius: 2px; background: var(--tinta); }
-.xmas-cal .cal-head::before { left: 10px; } .xmas-cal .cal-head::after { right: 10px; }
-.xmas-cal .cal-page { position: absolute; inset: 14px 0 0; display: grid; place-items: center; padding-top: 2px; background: #FFFDF6; border: 1px solid #E6DCC8; border-top: 0; border-radius: 0 0 6px 6px; color: var(--tinta); font: 400 29px/1 var(--display); letter-spacing: 0; transform-origin: 50% 0; backface-visibility: hidden; box-shadow: 0 2px 5px rgb(28 23 20 / .12); }
-.xmas-cal .cal-page.go { animation: cal-tear .5s cubic-bezier(.5, 0, .75, .3) var(--d) forwards; }
-@keyframes cal-tear {
-  0% { transform: rotateX(0); }
-  55% { transform: rotateX(-110deg) translateY(-2px); opacity: 1; }
-  100% { transform: rotateX(-170deg) translateY(-10px) rotateZ(-8deg); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) { .xmas-cal .cal-page.go { display: none; } }
+.xmas-flip { display: inline-flex; gap: 3px; flex: none; }
+.xmas-flip .fl { position: relative; width: 28px; height: 40px; perspective: 220px; border-radius: 6px; box-shadow: 0 3px 8px rgb(28 23 20 / .22); }
+.xmas-flip .fl-t, .xmas-flip .fl-b { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: var(--tinta); color: #FFF6E2; backface-visibility: hidden; }
+.xmas-flip .fl-t { top: 0; border-radius: 6px 6px 0 0; transform-origin: 50% 100%; background: linear-gradient(#2E2520, var(--tinta)); }
+.xmas-flip .fl-b { bottom: 0; border-radius: 0 0 6px 6px; transform-origin: 50% 0; border-top: 1px solid rgb(0 0 0 / .55); }
+.xmas-flip b { position: absolute; left: 0; right: 0; height: 40px; display: grid; place-items: center; font: 400 30px/1 var(--display); letter-spacing: 0; padding-top: 2px; }
+.xmas-flip .fl-t b { top: 0; }
+.xmas-flip .fl-b b { bottom: 0; }
+.xmas-flip .fl-up { z-index: 2; animation: fl-up .21s ease-in forwards; }
+.xmas-flip .fl-down { z-index: 2; transform: rotateX(90deg); animation: fl-down .21s ease-out .21s forwards; }
+@keyframes fl-up { to { transform: rotateX(-90deg); } }
+@keyframes fl-down { to { transform: rotateX(0); } }
