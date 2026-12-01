@@ -239,7 +239,7 @@
     var faq = $(".faq-list");
     if (faq && st.act !== "reyes" && !$(".xmas-faq", faq) && st.day <= cfg.ny_deadline) {
       faq.insertAdjacentHTML("afterbegin", '<details class="xmas-faq"><summary>¿Hasta cuándo puedo pedir para Navidad y Fin de año?</summary><p>Para Nochebuena (24 de diciembre), hasta el ' +
-        longDate(cfg.xmas_deadline) + '; ese día entregamos solo hasta el mediodía. El 23 ya no recibimos pedidos para el 24, y el 25 no abrimos: puedes agendar desde el 26. Para Fin de año, hasta el ' + longDate(cfg.ny_deadline) + '. Puedes agendar hoy tu pedido para el día que quieras, hasta con 30 días de anticipación, y lo preparamos recién hecho para esa fecha.</p></details>');
+        longDate(cfg.xmas_deadline) + '; ese día entregamos solo hasta el mediodía. El 23 ya no recibimos pedidos para el 24, y el 25 no abrimos: puedes agendar desde el 26. Para Fin de año (31 de diciembre), hasta el ' + longDate(cfg.ny_deadline) + '; ese día también entregamos solo hasta el mediodía. El 30 ya no recibimos pedidos para el 31, y el 1 de enero no abrimos: puedes agendar desde el 2. Puedes agendar hoy tu pedido para el día que quieras, hasta con 30 días de anticipación, y lo preparamos recién hecho para esa fecha.</p></details>');
     }
     // pie de página
     var ft = $("footer.wrap") || $("footer");
