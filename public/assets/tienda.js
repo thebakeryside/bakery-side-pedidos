@@ -555,8 +555,9 @@ function milHtml() {
   return `<div class="mil-in">
     <p class="mil-eyebrow"><span>✦</span> Mil latitas para compartir <span>✦</span></p>
     <div class="mil-top"><b class="mil-n tabnum">${nf(n)}</b><div>${head}</div></div>
-    ${dia === "sumando" ? `<div class="mil-eq" role="img" aria-label="Por cada 10 latitas que ordenes, el 24 compartimos una con alguien que pasa la Navidad sin un techo">
-      <div class="eq-side"><span class="eq-cans">${MIL_CAN.repeat(10)}</span><b>10 que ordenas</b></div>
+    ${dia === "sumando" ? `<div class="mil-eq" role="img" aria-label="Cada latita que ordenas suma: por cada 10 latitas que sumamos entre todos, el 24 compartimos una con alguien que pasará la Nochebuena sin un hogar">
+      <p class="eq-k">Cada latita que ordenas suma 🤍</p>
+      <div class="eq-side"><span class="eq-cans">${MIL_CAN.repeat(10)}</span><b>10 latitas</b><small>entre todos</small></div>
       <span class="eq-op" aria-hidden="true">=</span>
       <div class="eq-side"><span class="eq-gift">${MIL_CAN}<i>🤍</i></span><b>1 abrazo dulce</b><small>para alguien que pasará la Nochebuena sin un hogar</small></div>
     </div>` : ""}
