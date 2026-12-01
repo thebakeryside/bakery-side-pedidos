@@ -360,7 +360,7 @@ function renderProof() {
 // Reseñas en el celular: hoja que sube desde abajo, a todo el ancho
 function openReviewsSheet(p) {
   const r = state.ratings?.get(p.id);
-  const was = cyberWas(p);
+  const was = wasPrice(p);
   const sh = document.createElement("div"); sh.className = "rv-sheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-label", `Reseñas de ${p.name}`);
   sh.innerHTML = `<div class="rv-sheet-in rvs">
       <span class="rvs-grab" aria-hidden="true"></span>
@@ -387,7 +387,7 @@ function itemCard(p) {
   const lead = p.lead_hours ? `<span class="tag">${p.lead_hours < 24 ? "¡Agenda para mañana!" : `Pedir con ${p.lead_hours} h de anticipación`}</span>` : "";
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
   const hint = opts ? `<span class="optnote">Eliges ${groupsOf(p.id).map((g) => (pickN(g) ? "tus sabores" : g.name.toLowerCase())).join(" y ")} al agregar</span>` : "";
-  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${cyberWas(p) ? `<span class="cy-rib">−10%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${cyberWas(p) ? `<s class="muted">${money(cyberWas(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
+  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${wasPrice(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
 const byName = (a, b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
@@ -420,6 +420,9 @@ setInterval(cyberRefresh, 15000);
 document.addEventListener("visibilitychange", cyberRefresh);
 setTimeout(cyberRefresh, 1500);
 const cyberWas = (p) => (cyberOn() && CYBER.was[p.id] && Number(p.price) < CYBER.was[p.id] ? CYBER.was[p.id] : null);
+// Descuento normal (Master → Menú → "Antes $"): precio de antes tachado y cinta con el %
+const wasPrice = (p) => cyberWas(p) || (Number(p.price_before) > Number(p.price) ? Number(p.price_before) : null);
+const offPct = (p) => { const w = wasPrice(p); return w ? Math.round((1 - Number(p.price) / w) * 100) : 0; };
 const BF = { pid: 63, start: Date.parse("2026-11-27T00:00:00-05:00"), sat: Date.parse("2026-11-28T00:00:00-05:00"), end: Date.parse("2026-11-29T00:00:00-05:00"), was: 4.25 };
 const bfQ = new URLSearchParams(location.search).get("bf");
 if (bfQ === "1" || bfQ === "sab") { BF.start = 0; BF.end = Math.max(BF.end, Date.now() + 9 * 3600000); if (bfQ === "sab") BF.sat = 0; } // vista previa (?bf=sab: la del sábado)
