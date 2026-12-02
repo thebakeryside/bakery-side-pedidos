@@ -790,3 +790,14 @@ body.panel .board .owhen .rel.soon { background: rgb(198 138 78 / .18); color: #
 body.panel .board .owhen .rel.late { background: rgb(176 58 40 / .1); color: #8E2A1C; }
 .board .ocard { box-shadow: 0 1px 0 rgb(28 23 20 / .04), 0 4px 14px rgb(28 23 20 / .05); }
 .board .kic { color: #9a9183; }
+
+/* Botones simplificados en todas las vistas (lista, tablero y celular) con la paleta de marca */
+.ubar { background: #F6F7DE; color: #1C1714; border: 1px solid #ECEBD2; font-size: 14.5px; font-weight: 700; }
+.ubar.warn { background: rgb(198 138 78 / .14); border-color: rgb(198 138 78 / .35); color: #6E431A; }
+.ubar.bad { background: rgb(176 58 40 / .07); border-color: rgb(176 58 40 / .25); color: #8E2A1C; }
+.ubar.ok { background: rgb(122 154 91 / .12); border-color: rgb(122 154 91 / .3); color: #3F5A2A; }
+.ubar .btn:not(.primary) { background: #fff; }
+.kic { color: #9a9183; }
+@media (max-width: 700px) { .kic { width: 42px; height: 42px; } .kicons { gap: 8px; } .kmenu-in a, .kmenu-in button { padding: 12px 14px; font-size: 15px; } }
+/* en la lista se respeta el orden normal (el Uber antes del botón principal; los íconos antes de las confirmaciones) */
+.ocard > .ubar, .ocard > .kicons { order: 0; }
