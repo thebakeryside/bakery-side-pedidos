@@ -653,3 +653,43 @@ body.panel .manual .chip:has(input:checked) { border-color: var(--tostado); back
   body.panel .msteps button b { font-size: 12.5px; }
   .manual .mtitle { font-size: 21px; }
 }
+
+/* Cocina: semáforo de tiempo (verde a tiempo · ámbar ≤15 min · rojo tarde) */
+.ocard[data-t] { border-left: 6px solid transparent; }
+.ocard[data-t="ok"] { border-left-color: var(--ok); }
+.ocard[data-t="soon"] { border-left-color: var(--aviso); background: linear-gradient(90deg, rgb(231 185 95 / .12), transparent 45%), var(--surface); }
+.ocard[data-t="late"] { border-left-color: var(--error); background: linear-gradient(90deg, rgb(176 58 40 / .1), transparent 45%), var(--surface); }
+.ocard[data-t="late"] .rel.late { animation: late-pulse 1.6s ease-in-out infinite; }
+@keyframes late-pulse { 50% { background: rgb(176 58 40 / .22); } }
+/* Cocina: barra "Deshacer" por 10 s */
+.undo-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 14px; background: #1C1714; color: #F6F7DE; padding: 10px 10px 10px 18px; border-radius: 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .3); font-weight: 600; max-width: calc(100vw - 24px); overflow: hidden; }
+.undo-bar .btn { background: #C68A4E; color: #1C1714; border-color: #C68A4E; font-weight: 700; white-space: nowrap; }
+.undo-bar i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #C68A4E; transform-origin: left; }
+.undo-bar.go i { animation: undo-shrink var(--d) linear forwards; }
+@keyframes undo-shrink { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .ocard[data-t="late"] .rel.late, .undo-bar.go i { animation: none; } }
+
+/* Cocina: vista tablero (compu) */
+.stats { align-items: center; }
+.view-toggle { margin-left: auto; display: none; }
+@media (min-width: 1100px) { .view-toggle { display: inline-flex; } }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.bcol { background: rgb(28 23 20 / .04); border-radius: 14px; padding: 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; min-height: 240px; }
+.bcol-h { margin: 2px 4px 2px; font-family: var(--display); font-size: 22px; letter-spacing: .05em; color: var(--accent-ink); display: flex; justify-content: space-between; align-items: center; }
+.bcol-h span { font-family: var(--body); font-size: 13px; font-weight: 700; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--text-2); letter-spacing: 0; }
+.bcol-empty { margin: 0; text-align: center; color: var(--text-3, #9a9183); padding: 24px 0; }
+.board .ocard { padding: 12px; gap: 8px; }
+body.panel .board .ohead { margin: 0 -12px; padding: 8px 12px; }
+body.panel .board .owhen { font-size: 24px; }
+body.panel .board .kitems li { font-size: 15px; }
+body.panel .board .kitems .q { font-size: 18px; }
+.board .acts.main .btn.primary { flex-basis: 100%; min-height: 42px; font-size: 14.5px; }
+.board .acts:not(.main) .btn { padding: 5px 9px; font-size: 12.5px; }
+.board .acts select { min-width: 0; flex-basis: 100%; }
+body.is-board #app.wrap { max-width: 1720px; }
+.board .oid { white-space: nowrap; }
+.board .uber-acts { margin-top: 0; }
+.board .uber-acts .btn, .board .acts:not(.main) .btn { padding: 5px 9px; font-size: 12.5px; min-height: 32px; }
+.ohead { flex-wrap: wrap; row-gap: 4px; } /* en el celular, el código y el estado largo ("Verificando transferencia") ya no se salen de la tarjeta */
+.oid { white-space: nowrap; }
+.board .ocard { overflow: hidden; }
