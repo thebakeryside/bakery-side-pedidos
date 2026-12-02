@@ -192,6 +192,7 @@ function render(force = false) {
   // recetas (modo cocina): no se redibuja con los pedidos que entran
   if (S.tab === "recetas") { if (v.dataset.on !== "recetas") { v.dataset.on = "recetas"; renderRecipes(v); } return; }
   v.dataset.on = S.tab;
+  document.body.classList.toggle("is-board", S.tab === "pedidos" && boardOn()); // el tablero usa todo el ancho
   if (S.tab === "pedidos") {
     const today = new Date().toLocaleDateString("es-EC", { timeZone: "America/Guayaquil" });
     const isToday = (d) => d && new Date(d).toLocaleDateString("es-EC", { timeZone: "America/Guayaquil" }) === today;
@@ -200,11 +201,15 @@ function render(force = false) {
     const unpaid = S.orders.filter((o) => o.status === "pendiente_pago" && !o.scheduled_for && Date.now() - new Date(o.created_at) < 2 * 3600000);
     const by = (st) => active.filter((o) => st.includes(o.status)).sort((a, b) => new Date(a.eta) - new Date(b.eta));
     v.innerHTML = `
-      <div class="stats"><div><b>${active.length}</b>en curso</div><div><b>${done.length}</b>entregados hoy</div><div><b>${money(sales)}</b>vendido hoy en productos</div></div>
+      <div class="stats"><div><b>${active.length}</b>en curso</div><div><b>${done.length}</b>entregados hoy</div><div><b>${money(sales)}</b>vendido hoy en productos</div>
+        <button type="button" class="btn small ghost view-toggle" data-view>${boardOn() ? "☰ Ver en lista" : "▦ Ver en tablero"}</button></div>
+      ${boardOn() ? `<div class="board">${[
+        ["Por preparar", by(["por_confirmar", "confirmado"])], ["Preparando", by(["preparando"])], ["Listo", by(["listo"])], ["En camino", by(["en_camino"])],
+      ].map(([t, l]) => `<section class="bcol" aria-label="${t}"><h2 class="bcol-h">${t}<span>${l.length}</span></h2>${l.length ? bundle(l).map(card).join("") : `<p class="bcol-empty">—</p>`}</section>`).join("")}</div>` : `
       ${group("Por confirmar pago", by(["por_confirmar"]))}
       ${group("Confirmados · por preparar", by(["confirmado"]))}
       ${group("En preparación", by(["preparando"]))}
-      ${group("Listos y en camino", by(["listo", "en_camino"]))}
+      ${group("Listos y en camino", by(["listo", "en_camino"]))}`}
       ${!active.length ? `<div class="panel"><p class="muted">No hay pedidos en curso. Cuando entre uno, aparecerá aquí ${S.sound ? "y sonará" : "(el sonido está apagado; tócalo arriba para encenderlo)"}.</p></div>` : ""}
       ${unpaid.length ? `<details style="margin-top:18px" data-more="unpaid"${isOpenMore("unpaid") ? " open" : ""}><summary class="muted">Pedidos sin pagar en las últimas 2 horas (${unpaid.length})</summary><div class="cards" style="margin-top:10px">${unpaid.map(card).join("")}</div></details>` : ""}`;
   } else if (S.tab === "agenda") {
@@ -221,6 +226,15 @@ function render(force = false) {
   else if (S.tab === "menu") renderMenu();
   else if (S.tab === "ajustes") renderSettings();
 }
+// Vista tablero (solo en pantallas anchas; se recuerda en este equipo). En el celular siempre es lista.
+const WIDE = matchMedia("(min-width: 1100px)");
+const boardOn = () => { try { return WIDE.matches && localStorage.getItem("tbs_cocina_vista") === "tablero"; } catch { return false; } };
+WIDE.addEventListener?.("change", () => { if (S.tab === "pedidos") render(); });
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("[data-view]")) return;
+  try { localStorage.setItem("tbs_cocina_vista", boardOn() ? "lista" : "tablero"); } catch {}
+  render();
+});
 const group = (title, list) => list.length ? `<h2 class="group-title">${esc(title)}</h2><div class="cards">${bundle(list).map(card).join("")}</div>` : "";
 
 // ---------- ventas de Mom (/mama): sus pedidos del mismo día y estado van juntos en una sola tarjeta ----------
