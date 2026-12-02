@@ -653,3 +653,18 @@ body.panel .manual .chip:has(input:checked) { border-color: var(--tostado); back
   body.panel .msteps button b { font-size: 12.5px; }
   .manual .mtitle { font-size: 21px; }
 }
+
+/* Cocina: semáforo de tiempo (verde a tiempo · ámbar ≤15 min · rojo tarde) */
+.ocard[data-t] { border-left: 6px solid transparent; }
+.ocard[data-t="ok"] { border-left-color: var(--ok); }
+.ocard[data-t="soon"] { border-left-color: var(--aviso); background: linear-gradient(90deg, rgb(231 185 95 / .12), transparent 45%), var(--surface); }
+.ocard[data-t="late"] { border-left-color: var(--error); background: linear-gradient(90deg, rgb(176 58 40 / .1), transparent 45%), var(--surface); }
+.ocard[data-t="late"] .rel.late { animation: late-pulse 1.6s ease-in-out infinite; }
+@keyframes late-pulse { 50% { background: rgb(176 58 40 / .22); } }
+/* Cocina: barra "Deshacer" por 10 s */
+.undo-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 14px; background: #1C1714; color: #F6F7DE; padding: 10px 10px 10px 18px; border-radius: 14px; box-shadow: 0 8px 28px rgb(0 0 0 / .3); font-weight: 600; max-width: calc(100vw - 24px); overflow: hidden; }
+.undo-bar .btn { background: #C68A4E; color: #1C1714; border-color: #C68A4E; font-weight: 700; white-space: nowrap; }
+.undo-bar i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #C68A4E; transform-origin: left; }
+.undo-bar.go i { animation: undo-shrink var(--d) linear forwards; }
+@keyframes undo-shrink { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .ocard[data-t="late"] .rel.late, .undo-bar.go i { animation: none; } }

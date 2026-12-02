@@ -304,6 +304,14 @@ function relTime(o) {
   if (m < 90) return `<span class="rel ${m <= 15 ? "soon" : ""}">en ${m} min</span>`;
   return "";
 }
+// Semáforo de tiempo (como Square KDS): verde a tiempo, ámbar si faltan 15 min o menos para la entrega, rojo si ya va tarde
+function timeState(o) {
+  if (!["por_confirmar", "confirmado", "preparando", "listo", "en_camino"].includes(o.status)) return "";
+  const at = new Date(o.scheduled_for || o.eta).getTime(); if (!at) return "";
+  const m = (at - Date.now()) / 60000;
+  if (o.status === "en_camino") return m < -1 ? "late" : "";
+  return m < -1 ? "late" : m <= 15 ? "soon" : "ok";
+}
 const balancePending = (o) => Number(o.balance_due) > 0 && !o.balance_paid_at && o.status !== "cancelado";
 const extraDue = (o) => (o.status === "cancelado" ? 0 : Math.round(Number(o.extra_due || 0) * 100) / 100);
 function payChip(o) {
@@ -431,7 +439,7 @@ function card(o) {
   const canCancel = !["entregado", "cancelado"].includes(o.status);
   const canForce = ["listo", "en_camino"].includes(o.status);
   const delivered = o.status === "entregado" ? `<span>Entregado ${hhmm(o.delivered_at)}${o.delivered_by === "moto" ? " · confirmado por el motorizado" : ""}${o.delivery_note ? ` (${esc(o.delivery_note)})` : ""}</span>` : "";
-  return `<article class="ocard" data-s="${o.status}">
+  return `<article class="ocard" data-s="${o.status}"${timeState(o) ? ` data-t="${timeState(o)}"` : ""}>
     <div class="ohead"><span class="oid">${esc(o.code)}${o.channel === "whatsapp" || /WhatsApp/.test(o.payment_ref || "") ? ` <span class="wa-tag">WhatsApp</span>` : ""}</span><span class="st st-${o.status}">${STATUS[o.status]}</span></div>
     <div class="owhen tabnum">${esc(t)} ${relTime(o)}</div>
     <div class="oname">${o.recipient_name ? `Para: <b>${esc(o.recipient_name)}</b><span>regalo de ${esc(o.gift_from || o.customer_name)}</span>` : `<b>${esc(o.customer_name)}</b>`}</div>
@@ -492,11 +500,32 @@ function card(o) {
 }
 
 // ---------- acciones de pedidos ----------
-async function upd(id, patch, msg) {
+async function upd(id, patch, msg, undoFrom = null) {
   const { error } = await sb.from("orders").update(patch).eq("id", id);
   if (error) { toast("No se pudo guardar: " + error.message); return false; }
-  toast(msg); await loadOrders(); render();
+  if (undoFrom) showUndo(undoFrom, patch, msg); else toast(msg);
+  await loadOrders(); render();
   return true;
+}
+// "Deshacer" por 10 segundos después de avanzar un pedido (Empezar, Listo, En camino, Entregado)
+let undoT = null;
+function showUndo(o, patch, msg) {
+  const prev = Object.fromEntries(Object.keys(patch).map((k) => [k, o[k] ?? null]));
+  let bar = $("#undoBar");
+  if (!bar) { bar = document.createElement("div"); bar.id = "undoBar"; bar.className = "undo-bar"; bar.setAttribute("role", "status"); document.body.append(bar); }
+  clearInterval(undoT);
+  let left = 10;
+  const draw = () => { bar.innerHTML = `<span>${esc(msg)}</span><button type="button" class="btn small">Deshacer <b class="tabnum">${left}</b></button><i style="--d:${left}s"></i>`; };
+  draw(); bar.hidden = false; bar.classList.remove("go"); void bar.offsetWidth; bar.classList.add("go");
+  undoT = setInterval(() => { left -= 1; if (left <= 0) { clearInterval(undoT); bar.hidden = true; } else bar.querySelector("b").textContent = left; }, 1000);
+  bar.querySelector("button").onclick = async () => {
+    clearInterval(undoT); bar.hidden = true;
+    // solo se deshace si nadie más lo movió mientras tanto
+    const { data, error } = await sb.from("orders").update(prev).eq("id", o.id).eq("status", patch.status).select("id");
+    if (error) return toast("No se pudo deshacer: " + error.message);
+    toast(data?.length ? `${o.code}: deshecho, volvió a «${STATUS[prev.status] || prev.status}»` : `${o.code} ya cambió de estado; no se deshizo.`);
+    await loadOrders(); render();
+  };
 }
 // Después de cambiar el estado: abre el chat del cliente con el mensaje de ese paso (si está encendido en Tienda)
 function tell(o, status) {
@@ -558,8 +587,8 @@ document.addEventListener("click", async (e) => {
       catch { window.prompt("Copia estos datos:", uberText(o)); }
       return;
     }
-    case "prep": if (await upd(id, { status: "preparando", prep_started_at: now }, `${o.code} en preparación`)) tell(o, "preparando"); return;
-    case "ready": if (await upd(id, { status: "listo", ready_at: now }, `${o.code} listo`)) tell(o, "listo"); return;
+    case "prep": if (await upd(id, { status: "preparando", prep_started_at: now }, `${o.code} en preparación`, o)) tell(o, "preparando"); return;
+    case "ready": if (await upd(id, { status: "listo", ready_at: now }, `${o.code} listo`, o)) tell(o, "listo"); return;
     case "balanceAsk": $(`[data-bal="${id}"]`).hidden = false; break;
     case "extraAsk": $(`[data-extra="${id}"]`).hidden = false; break;
     case "extraPaid": {
@@ -576,17 +605,17 @@ document.addEventListener("click", async (e) => {
     case "edDel": S.editing.add.splice(Number(b.dataset.i), 1); edDrawList(); return;
     case "edSave": return edSave(b);
     case "balancePaid": return upd(id, { balance_paid_at: now }, `Saldo de ${o.code} cobrado`);
-    case "pickedUp": if (await upd(id, { status: "entregado", delivered_at: now, picked_at: o.picked_at || now, delivered_by: "cocina", delivery_note: "Retiró en la cocina" }, `${o.code} entregado`)) tell(o, "entregado"); return;
+    case "pickedUp": if (await upd(id, { status: "entregado", delivered_at: now, picked_at: o.picked_at || now, delivered_by: "cocina", delivery_note: "Retiró en la cocina" }, `${o.code} entregado`, o)) tell(o, "entregado"); return;
     case "forceAsk": $(`[data-force="${id}"]`).hidden = false; $(`[data-freason="${id}"]`).focus(); break;
     case "force": {
       const reason = $(`[data-freason="${id}"]`).value.trim();
-      if (await upd(id, { status: "entregado", delivered_at: now, picked_at: o.picked_at || now, delivered_by: "cocina", delivery_note: reason.slice(0, 200) || null }, `${o.code} entregado`)) tell(o, "entregado");
+      if (await upd(id, { status: "entregado", delivered_at: now, picked_at: o.picked_at || now, delivered_by: "cocina", delivery_note: reason.slice(0, 200) || null }, `${o.code} entregado`, o)) tell(o, "entregado");
       return;
     }
     // Entregas con Uber Courier: cocina marca la salida y la entrega
     case "sentAsk": $(`[data-sent="${id}"]`).hidden = false; break;
-    case "sent": if (await upd(id, { status: "en_camino", picked_at: now }, `${o.code} en camino`)) tell(o, "en_camino"); return;
-    case "delivered": if (await upd(id, { status: "entregado", delivered_at: now, picked_at: o.picked_at || now, delivered_by: "cocina", delivery_note: "Uber" }, `${o.code} entregado`)) tell(o, "entregado"); return;
+    case "sent": if (await upd(id, { status: "en_camino", picked_at: now }, `${o.code} en camino`, o)) tell(o, "en_camino"); return;
+    case "delivered": if (await upd(id, { status: "entregado", delivered_at: now, picked_at: o.picked_at || now, delivered_by: "cocina", delivery_note: "Uber" }, `${o.code} entregado`, o)) tell(o, "entregado"); return;
     case "cancelAsk": $(`[data-cancel="${id}"]`).hidden = false; $(`[data-reason="${id}"]`).focus(); break;
     case "cancel": {
       const reason = $(`[data-reason="${id}"]`).value.trim();
