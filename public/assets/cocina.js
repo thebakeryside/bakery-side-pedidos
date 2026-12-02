@@ -157,7 +157,7 @@ function beep() {
 }
 
 // ---------- vista ----------
-// "Ver dirección y teléfono" (y la lista de sin pagar) quedan abiertos 60 s desde que se abren, aunque la lista se redibuje
+// "Datos del cliente y entrega" (y la lista de sin pagar) quedan abiertos 60 s desde que se abren, aunque la lista se redibuje
 const MORE_SECONDS = 60;
 const OPEN_MORE = new Map(); // clave → hora en que se abrió
 const isOpenMore = (k) => { const t = OPEN_MORE.get(k); if (t && Date.now() - t < MORE_SECONDS * 1000) return true; OPEN_MORE.delete(k); return false; };
@@ -336,6 +336,8 @@ document.addEventListener("click", (e) => {
   if (e.target.closest(".kmenu-in a, .kmenu-in button")) { const d = e.target.closest(".kmenu"); setTimeout(() => { d.open = false; }, 0); return; }
   if (!e.target.closest(".kmenu")) document.querySelectorAll(".kmenu[open]").forEach((x) => (x.open = false));
 });
+// fila "etiqueta · dato" de Datos del cliente y entrega
+const kv = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
 const linkedCodes = (o) => S.orders.filter((x) => x.group_id === o.group_id && x.id !== o.id).map((x) => `${esc(x.code)}${x.scheduled_for ? ` (${dayLabel(x.scheduled_for)})` : " (ahora)"}`).join(", ") || "otro pedido";
 function relTime(o) {
   if (["entregado", "cancelado", "pendiente_pago"].includes(o.status)) return "";
@@ -479,7 +481,7 @@ function card(o) {
   const assign = !pick && S.riders.some((r) => r.active) && ["confirmado", "preparando", "listo"].includes(o.status) ? `<select class="in" data-act="assign" data-id="${o.id}" aria-label="Motorizado">${riderOpts}</select>` : "";
   const canCancel = !["entregado", "cancelado"].includes(o.status);
   const canForce = ["listo", "en_camino"].includes(o.status);
-  const delivered = o.status === "entregado" ? `<span>Entregado ${hhmm(o.delivered_at)}${o.delivered_by === "moto" ? " · confirmado por el motorizado" : ""}${o.delivery_note ? ` (${esc(o.delivery_note)})` : ""}</span>` : "";
+  const delivered = o.status === "entregado" ? kv("Entregado", `${hhmm(o.delivered_at)}${o.delivered_by === "moto" ? " · confirmado por el motorizado" : ""}${o.delivery_note ? ` (${esc(o.delivery_note)})` : ""}`) : "";
   return `<article class="ocard" data-s="${o.status}"${timeState(o) ? ` data-t="${timeState(o)}"` : ""}>
     <div class="ohead"><span class="oid">${esc(o.code)}${o.channel === "whatsapp" || /WhatsApp/.test(o.payment_ref || "") ? ` <span class="wa-tag">WhatsApp</span>` : ""}</span><span class="st st-${o.status}">${STATUS[o.status]}</span></div>
     <div class="owhen tabnum">${esc(t)} ${relTime(o)}</div>
@@ -498,21 +500,24 @@ function card(o) {
     ${main || assign ? `<div class="acts main">${main}${assign}</div>` : ""}
     ${o.status === "listo" && !pick && !o.uber_requested_at ? `<div class="confirm-row" data-sent="${o.id}" hidden><p class="small" style="margin:0;flex:1">Todavía no marcas el Uber como pedido. ¿Ya salió el pedido?</p><button class="btn small primary" data-act="sent" data-id="${o.id}">Sí, ya salió</button></div>` : ""}
     <details class="more" data-more="${o.id}"${isOpenMore(String(o.id)) ? " open" : ""}>
-      <summary><span class="more-c">Ver dirección y teléfono</span><span class="more-o">Ocultar dirección y teléfono</span></summary>
-      <div class="meta">
-        <span><b>${esc(o.customer_name)}</b> · ${o.customer_phone ? `<a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a>` : `<span class="muted">sin número</span>`}</span>
-        ${o.recipient_name ? `<span>Recibe: <b>${esc(o.recipient_name)}</b>${o.recipient_phone ? " · " + esc(o.recipient_phone) : ""}</span>` : ""}
-        <span>${esc(o.address)}${o.reference ? " · " + esc(o.reference) : ""}</span>
-        ${Number(o.deposit) > 0 ? `<span>Evento · anticipo ${money(o.deposit)} · saldo ${money(o.balance_due)}${o.balance_paid_at ? ` cobrado ${hhmm(o.balance_paid_at)}` : " por cobrar"}</span>` : ""}
-        <span>Total <b>${money(o.total)}</b> · envío ${money(o.delivery_fee)}${o.fee_edited ? " (editado)" : ""} · ${o.payment_method === "tarjeta" ? "tarjeta" : "transferencia"}</span>
-        ${o.uber_cost != null ? `<span>Uber pagado: <b>${money(o.uber_cost)}</b> · cobrado de envío ${money(o.delivery_fee)} · ${Number(o.delivery_fee) - Number(o.uber_cost) >= 0 ? "sobra" : "pone el negocio"} ${money(Math.abs(Number(o.delivery_fee) - Number(o.uber_cost)))}${o.uber_match_sure === false ? " (emparejado por hora)" : ""}</span>` : ""}
-        ${Number(o.extra_paid) ? `<span>${Number(o.extra_paid) > 0 ? `Diferencia cobrada: ${money(o.extra_paid)}` : `Devuelto al cliente: ${money(-Number(o.extra_paid))}`}${o.extra_paid_at ? ` · ${hhmm(o.extra_paid_at)}` : ""}${o.extra_ref ? ` · ${esc(o.extra_ref)}` : ""}</span>` : ""}
-        ${Number(o.discount) > 0 ? `<span>Regalo de cumpleaños: −${money(o.discount)}</span>` : ""}
-        ${o.user_id ? `<span>Cliente con cuenta (suma sellos)</span>` : ""}
-        ${o.invoice_type === "con_datos" ? `<span>Factura: ${esc(o.invoice_name)} · ${esc(o.invoice_id_number)} · ${esc(o.invoice_email)}</span>` : ""}
+      <summary>Datos del cliente y entrega</summary>
+      <dl class="meta kv">
+        ${kv("Cliente", `<b>${esc(o.customer_name)}</b>`)}
+        ${kv("Teléfono", o.customer_phone ? `<a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a>` : `<span class="muted">sin número</span>`)}
+        ${o.recipient_name ? kv("Recibe", `<b>${esc(o.recipient_name)}</b>${o.recipient_phone ? ` · <a href="tel:${esc(o.recipient_phone)}">${esc(o.recipient_phone)}</a>` : ""}`) : ""}
+        ${kv(o.fulfillment === "pickup" ? "Retira" : "Dirección", esc(o.address || "—"))}
+        ${o.reference ? kv("Referencia", esc(o.reference)) : ""}
+        ${kv("Total", `<b>${money(o.total)}</b> <span class="muted">· envío ${money(o.delivery_fee)}${o.fee_edited ? " (editado)" : ""}</span>`)}
+        ${kv("Pago", o.payment_method === "tarjeta" ? "Tarjeta" : "Transferencia")}
+        ${Number(o.deposit) > 0 ? kv("Evento", `anticipo ${money(o.deposit)} · saldo ${money(o.balance_due)}${o.balance_paid_at ? ` cobrado ${hhmm(o.balance_paid_at)}` : " por cobrar"}`) : ""}
+        ${o.uber_cost != null ? kv("Uber", `pagado <b>${money(o.uber_cost)}</b> · ${Number(o.delivery_fee) - Number(o.uber_cost) >= 0 ? "sobra" : "pone el negocio"} ${money(Math.abs(Number(o.delivery_fee) - Number(o.uber_cost)))}${o.uber_match_sure === false ? " (emparejado por hora)" : ""}`) : ""}
+        ${Number(o.extra_paid) ? kv(Number(o.extra_paid) > 0 ? "Diferencia" : "Devuelto", `${money(Math.abs(Number(o.extra_paid)))}${o.extra_paid_at ? ` · ${hhmm(o.extra_paid_at)}` : ""}${o.extra_ref ? ` · ${esc(o.extra_ref)}` : ""}`) : ""}
+        ${Number(o.discount) > 0 ? kv("Cumpleaños", `−${money(o.discount)}`) : ""}
+        ${o.invoice_type === "con_datos" ? kv("Factura", `${esc(o.invoice_name)}<br>${esc(o.invoice_id_number)} · ${esc(o.invoice_email)}`) : ""}
+        ${o.user_id ? kv("Cuenta", "Con cuenta (suma sellos)") : ""}
         ${delivered}
-        ${o.cancel_reason ? `<span>Motivo: ${esc(o.cancel_reason)}</span>` : ""}
-      </div>
+        ${o.cancel_reason ? kv("Motivo", esc(o.cancel_reason)) : ""}
+      </dl>
     </details>
     <div class="kicons">
       <a class="kic" title="WhatsApp del cliente" aria-label="WhatsApp del cliente" ${waAttrs(o.customer_phone, waText(o))}>${ICO.wa}</a>
