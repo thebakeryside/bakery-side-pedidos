@@ -1,6 +1,7 @@
 // Pedido por WhatsApp: cocina o master lo registran con lo mínimo y le mandan al cliente el enlace de pago
 import { sb, api, $, $$, money, esc, hhmm, when, toast, waLink, waAttrs, openWa, normPhoneEC, fold, localToISO, todayLocal, parseBank } from "./common.js";
 import { createMap } from "./mapa.js";
+import { ticketBlob, shareTicket } from "./ticket.js?v=1";
 
 const SITE = "https://thebakeryside.com";
 const QUICK = [
@@ -490,6 +491,7 @@ export async function renderManual(view, draft = null) {
   $("#mForm").addEventListener("input", () => drawSteps());
   $("#mForm").addEventListener("input", () => { if (st.draftId) { clearTimeout(st.autoT); st.autoT = setTimeout(() => st.draftId && storeDraft(), 800); } });
   $("#mCopyBox").onclick = (e) => {
+    const tk = e.target.closest("[data-tk]"); if (tk) return sendTicket(tk, ticketData());
     const w = e.target.closest("[data-wa]");
     if (w) { const ph = custPhone(); if (ph) openWa(ph, w.dataset.wa === "res" ? summaryText() : banksText()); return; }
     const b = e.target.closest("[data-cp]"); if (!b) return;
@@ -669,6 +671,28 @@ function banksText() {
   const head = same ? `\n🏦 ${b.accounts.length > 1 ? "Cuentas" : "Cuenta"} de ${type(b.accounts[0])}` : "";
   return `*Transferencia Directa*\n👤 ${b.holder}${b.email ? `\n📩 ${b.email}` : ""}${head}\n.\n${accs}`;
 }
+// La cuenta como imagen (ticket con la marca) para mandarla por WhatsApp
+function ticketData(extra = {}) {
+  const fee = feeNow();
+  const lines = [...st.cart].map(([k, q]) => {
+    const p = st.prods.find((x) => x.id === kId(k)) || {}, tot = lTotal(k, q), full = lPrice(k) * q;
+    const before = Number(p.price_before) > Number(p.price) ? Number(p.price_before) : 0;
+    if (tot < full - 1e-9) return { q, name: lName(k), price: tot, note: "Precio especial", was: full };
+    if (before && !kOpts(k).length) return { q, name: lName(k), price: tot, note: `${Math.round((1 - Number(p.price) / before) * 100)} % de descuento`, was: before * q };
+    return { q, name: lName(k), price: tot };
+  });
+  const free = (freeShip() || feeOverride() === 0) && !(fee > 0);
+  const ship = isPickup() ? { label: "Retira en nuestra cocina", amount: null } : { label: "Envío", amount: free ? 0 : fee || 0 };
+  const total = subtotal() + (fee || 0);
+  return { name: ($("#mName")?.value || "").trim().split(/\s+/)[0] || "", lines, subtotal: subtotal(), ship, total,
+    ...(isDeposit() ? { deposit: depNow(), balance: Math.max(total - depNow(), 0) } : {}), ...extra };
+}
+async function sendTicket(btn, data) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = "Preparando imagen…";
+  try { const blob = await ticketBlob(data); await shareTicket(blob, `cuenta-${data.code || "the-bakery-side"}.png`, toast); }
+  catch (e) { toast("No se pudo crear la imagen: " + e.message); }
+  btn.disabled = false; btn.textContent = old;
+}
 // número del cliente listo para WhatsApp (10 dígitos, 09…); si no, null
 const custPhone = () => { const n = normPhoneEC($("#mPhone")?.value || ""); return /^09\d{8}$/.test(n) ? n : null; };
 function barCopyLabel() {
@@ -689,6 +713,7 @@ function drawCopy() {
       <button class="btn small primary" type="button" data-wa="res">Enviar resumen por WhatsApp</button>
       ${hasBank ? `<button class="btn small" type="button" data-wa="banks">Enviar cuentas</button>` : ""}
     </div>` : `<p class="muted small" style="margin:0 0 6px">Escriba el número del cliente para enviárselo directo por WhatsApp.</p>`}
+    <div class="row-btns"><button class="btn small primary" type="button" data-tk>🧾 Cuenta en imagen</button></div>
     <div class="row-btns">
       <button class="btn small${ph ? " ghost" : ""}" type="button" data-cp="res">Copiar resumen</button>
       ${hasBank ? `<button class="btn small${ph ? " ghost" : ""}" type="button" data-cp="banks">Copiar cuentas</button>` : ""}
@@ -857,11 +882,15 @@ function done(res, body, paid, delivered = false) {
       <pre class="msg">${esc(msg)}</pre>
       <div class="row-btns">
         <a class="btn primary" ${waAttrs(body.customer_phone, msg)}${body.customer_phone.replace(/\D/g, "") ? "" : ' title="Sin número: WhatsApp te pide elegir el chat"'}>${body.customer_phone.replace(/\D/g, "") ? "Enviar por WhatsApp" : "Enviar por WhatsApp (elegir chat)"}</a>
+        <button class="btn" type="button" id="mTicket">🧾 Cuenta en imagen</button>
         <button class="btn" type="button" id="mCopy">Copiar mensaje</button>
         <button class="btn ghost" type="button" id="mNew">Nuevo pedido</button>
       </div>
     </div>`;
   $("#mCopy").onclick = () => copy(msg);
+  const tkData = ticketData({ code: res.code, total: Number(res.total), when: (whenTxt.split("\n")[0] || "").replace(/:\s*https?:\S+/, ""),
+    ...(body.pickup ? {} : { ship: { label: "Envío", amount: res.delivery_promo && !Number(res.delivery_fee) ? 0 : Number(res.delivery_fee) } }) });
+  $("#mTicket").onclick = () => sendTicket($("#mTicket"), tkData);
   $("#mNew").onclick = () => { $("#mDone").innerHTML = ""; renderManual($("#mDone").parentElement); };
   scrollTo(0, 0);
 }
