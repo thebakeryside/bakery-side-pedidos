@@ -202,10 +202,11 @@ function render(force = false) {
     const by = (st) => active.filter((o) => st.includes(o.status)).sort((a, b) => new Date(a.eta) - new Date(b.eta));
     v.innerHTML = `
       <div class="stats"><div><b>${active.length}</b>en curso</div><div><b>${done.length}</b>entregados hoy</div><div><b>${money(sales)}</b>vendido hoy en productos</div>
-        <button type="button" class="btn small ghost view-toggle" data-view>${boardOn() ? "☰ Ver en lista" : "▦ Ver en tablero"}</button></div>
+        <div class="view-toggle" role="group" aria-label="Vista"><button type="button" data-view="lista" aria-pressed="${!boardOn()}">☰ Lista</button><button type="button" data-view="tablero" aria-pressed="${boardOn()}">▦ Tablero</button></div></div>
       ${boardOn() ? `<div class="board">${[
-        ["Por preparar", by(["por_confirmar", "confirmado"])], ["Preparando", by(["preparando"])], ["Listo", by(["listo"])], ["En camino", by(["en_camino"])],
-      ].map(([t, l]) => `<section class="bcol" aria-label="${t}"><h2 class="bcol-h">${t}<span>${l.length}</span></h2>${l.length ? bundle(l).map(card).join("") : `<p class="bcol-empty">—</p>`}</section>`).join("")}</div>` : `
+        ["Por preparar", by(["por_confirmar", "confirmado"]), "prep", "Todo al día ✨"], ["Preparando", by(["preparando"]), "cook", "Nada en el horno"],
+        ["Listo", by(["listo"]), "ready", "Nada esperando"], ["En camino", by(["en_camino"]), "road", "Nada en camino 🛵"],
+      ].map(([t, l, k, empty]) => `<section class="bcol bcol-${k}" aria-label="${t}"><h2 class="bcol-h"><i aria-hidden="true"></i>${t}<span>${l.length}</span></h2>${l.length ? bundle(l).map(card).join("") : `<p class="bcol-empty">${empty}</p>`}</section>`).join("")}</div>` : `
       ${group("Por confirmar pago", by(["por_confirmar"]))}
       ${group("Confirmados · por preparar", by(["confirmado"]))}
       ${group("En preparación", by(["preparando"]))}
@@ -231,8 +232,8 @@ const WIDE = matchMedia("(min-width: 1100px)");
 const boardOn = () => { try { return WIDE.matches && localStorage.getItem("tbs_cocina_vista") === "tablero"; } catch { return false; } };
 WIDE.addEventListener?.("change", () => { if (S.tab === "pedidos") render(); });
 document.addEventListener("click", (e) => {
-  if (!e.target.closest("[data-view]")) return;
-  try { localStorage.setItem("tbs_cocina_vista", boardOn() ? "lista" : "tablero"); } catch {}
+  const b = e.target.closest("[data-view]"); if (!b) return;
+  try { localStorage.setItem("tbs_cocina_vista", b.dataset.view); } catch {}
   render();
 });
 const group = (title, list) => list.length ? `<h2 class="group-title">${esc(title)}</h2><div class="cards">${bundle(list).map(card).join("")}</div>` : "";
@@ -467,7 +468,7 @@ function card(o) {
     ${o.group_id ? `<div class="linknote">🔗 Pago junto con ${linkedCodes(o)} (dos entregas)</div>` : ""}
     ${o.order_items.some((i) => /^Postre sorpresa/.test(i.name)) ? `<div class="linknote">🎁 Incluye postre sorpresa de regalo: elige uno de hasta ${money(S.settings?.reward_max_value ?? 4)}</div>` : ""}
     <div class="chips">${payChip(o)}${pick ? `<span class="chip ok">🛍️ Retira en la cocina</span>` : `${S.riders.some((r) => r.active) ? riderChip(o) : ""}<span class="chip">${ICON.pin}${Number(o.distance_km).toFixed(1)} km</span>${uberChip(o)}`}</div>
-    ${needsUber(o) ? `<div class="acts uber-acts"><button class="btn small${o.uber_requested_at || uberMinLeft(o) <= 10 ? " primary" : ""}" data-act="uber" data-id="${o.id}">${ICON.moto}Pedir Uber</button>${o.uber_requested_at ? "" : `<button class="btn small" data-act="uberMark" data-id="${o.id}">✓ Ya lo pedí</button>`}<button class="btn small ghost" data-act="uberCopy" data-id="${o.id}">Copiar datos para el Uber</button></div>` : ""}
+    ${needsUber(o) ? `<div class="acts uber-acts"><button class="btn small${o.uber_requested_at || uberMinLeft(o) <= 10 ? " primary" : ""}" data-act="uber" data-id="${o.id}">${ICON.moto}Pedir Uber</button>${o.uber_requested_at ? "" : `<button class="btn small" data-act="uberMark" data-id="${o.id}">✓ Ya lo pedí</button>`}<button class="btn small ghost" data-act="uberCopy" data-id="${o.id}">Copiar datos<span class="lg"> para el Uber</span></button></div>` : ""}
     ${main || assign ? `<div class="acts main">${main}${assign}</div>` : ""}
     ${o.status === "listo" && !pick && !o.uber_requested_at ? `<div class="confirm-row" data-sent="${o.id}" hidden><p class="small" style="margin:0;flex:1">Todavía no marcas el Uber como pedido. ¿Ya salió el pedido?</p><button class="btn small primary" data-act="sent" data-id="${o.id}">Sí, ya salió</button></div>` : ""}
     <details class="more" data-more="${o.id}"${isOpenMore(String(o.id)) ? " open" : ""}>

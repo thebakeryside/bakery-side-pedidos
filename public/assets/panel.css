@@ -693,3 +693,48 @@ body.is-board #app.wrap { max-width: 1720px; }
 .ohead { flex-wrap: wrap; row-gap: 4px; } /* en el celular, el código y el estado largo ("Verificando transferencia") ya no se salen de la tarjeta */
 .oid { white-space: nowrap; }
 .board .ocard { overflow: hidden; }
+
+/* Cocina · tablero: diseño limpio (1 dic). Lo más grande: el nombre y los productos */
+.view-toggle { gap: 0; border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px; background: var(--surface); }
+.view-toggle button { border: 0; background: none; font: 600 13px/1 var(--body); color: var(--text-2); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.view-toggle button[aria-pressed="true"] { background: var(--tinta); color: var(--crema); }
+.board { gap: 14px; }
+.bcol { background: var(--crema); border: 1px solid #E4E5C4; padding: 8px 10px 12px; }
+.bcol-h { position: sticky; top: 0; z-index: 2; background: var(--crema); margin: 0 -10px; padding: 8px 14px; color: var(--tinta); font-size: 21px; gap: 8px; justify-content: flex-start; border-radius: 14px 14px 0 0; }
+.bcol-h i { width: 9px; height: 9px; border-radius: 50%; background: var(--tostado); flex: none; }
+.bcol-cook .bcol-h i { background: #D9822B; } .bcol-ready .bcol-h i { background: #5B85B8; } .bcol-road .bcol-h i { background: var(--ok); }
+.bcol-h span { margin-left: auto; background: var(--tinta); color: var(--crema); border: 0; min-width: 26px; text-align: center; }
+.bcol-empty { font-size: 14px; padding: 36px 0; color: #8b8378; }
+/* una sola señal de color: la franja del semáforo */
+.board .ocard { border: 1px solid #E8E6D6; border-top: 1px solid #E8E6D6; border-left: 6px solid #C9C4B5; border-radius: 4px 12px 12px 4px; box-shadow: 0 1px 2px rgb(28 23 20 / .06); background: #fff; gap: 6px; padding: 10px 12px 8px; }
+.board .ocard[data-t="ok"] { border-left-color: var(--ok); }
+.board .ocard[data-t="soon"] { border-left-color: #E3A33A; background: #fff; }
+.board .ocard[data-t="late"] { border-left-color: var(--error); background: #fff; }
+.board .ocard .st { display: none; }
+body.panel .board .ohead { margin: 0; padding: 0; background: none; border: 0; order: 0; }
+.board .oid { font-size: 13px; color: #8b8378; font-family: var(--body); font-weight: 600; letter-spacing: .02em; }
+/* orden: nombre → productos → hora → lo demás */
+.board .oname { order: 1; margin: 0; font-size: 21px; }
+.board .kitems { order: 2; }
+.board .owhen { order: 3; }
+.board .ocard > * { order: 4; }
+.board .ocard > .ohead { order: 0; } .board .ocard > .oname { order: 1; } .board .ocard > .kitems { order: 2; } .board .ocard > .owhen { order: 3; }
+body.panel .board .kitems { background: #FBFBF2; padding: 10px; gap: 8px; }
+body.panel .board .kitems li { font-size: 17px; font-weight: 700; grid-template-columns: 32px 1fr; }
+body.panel .board .kitems .q { font-size: 20px; }
+body.panel .board .owhen { font-size: 19px; color: var(--cacao); }
+/* datos chicos y discretos */
+body.panel .board .chips { gap: 4px 10px; }
+body.panel .board .chips .chip:not(.uber-now):not(.warn) { border: 0; background: none; padding: 0; font-size: 12.5px; color: #7a7266; }
+.board .uber-acts { gap: 6px; }
+.board .lg { display: none; }
+.board details.more summary { font-size: 12.5px; color: #8b8378; }
+.board .acts:not(.main):not(.uber-acts) { gap: 2px 4px; }
+.board .acts:not(.main):not(.uber-acts) .btn { border: 0; background: none; color: #7a7266; padding: 4px 6px; min-height: 28px; font-weight: 600; }
+.board .acts:not(.main):not(.uber-acts) .btn:hover { color: var(--tinta); background: rgb(28 23 20 / .05); }
+body.panel .board .ocard { border-top: 1px solid #E8E6D6; }
+body.panel .board .oid { font-size: 13px; color: #8b8378; font-family: var(--body); font-weight: 600; letter-spacing: .02em; }
+.stats > .view-toggle, body.panel .stats > .view-toggle { align-self: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px; box-shadow: none; min-width: 0; flex-direction: row; }
+.stats > .view-toggle button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+body.panel .board .ocard { padding: 10px 12px 8px; gap: 6px; }
+body.panel .stats > .view-toggle { justify-self: start; }
