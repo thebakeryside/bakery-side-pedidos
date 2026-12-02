@@ -157,7 +157,7 @@ function beep() {
 }
 
 // ---------- vista ----------
-// "Datos del cliente y entrega" (y la lista de sin pagar) quedan abiertos 60 s desde que se abren, aunque la lista se redibuje
+// "Ver dirección y teléfono" (y la lista de sin pagar) quedan abiertos 60 s desde que se abren, aunque la lista se redibuje
 const MORE_SECONDS = 60;
 const OPEN_MORE = new Map(); // clave → hora en que se abrió
 const isOpenMore = (k) => { const t = OPEN_MORE.get(k); if (t && Date.now() - t < MORE_SECONDS * 1000) return true; OPEN_MORE.delete(k); return false; };
@@ -311,7 +311,7 @@ const ICON = {
   gift: `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7S10.5 3 8 3.6 7.6 7 12 7zm0 0s1.5-4 4-3.4S16.4 7 12 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
 };
 const ICO = {
-  wa: `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 9.5c.3 2.3 2.2 4.3 4.6 4.8l1-1.1 1.9.8-.4 1.6c-3.5.3-7.4-3.4-7.3-7l1.6-.4.8 1.9z" fill="currentColor"/></svg>`,
+  wa: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2s.2-1.1.1-1.2l-.5-.3z"/></svg>`, // el mismo ícono de WhatsApp que usa la tienda
   map: `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="9.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>`,
   edit: `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`,
   dots: `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>`,
@@ -498,7 +498,7 @@ function card(o) {
     ${main || assign ? `<div class="acts main">${main}${assign}</div>` : ""}
     ${o.status === "listo" && !pick && !o.uber_requested_at ? `<div class="confirm-row" data-sent="${o.id}" hidden><p class="small" style="margin:0;flex:1">Todavía no marcas el Uber como pedido. ¿Ya salió el pedido?</p><button class="btn small primary" data-act="sent" data-id="${o.id}">Sí, ya salió</button></div>` : ""}
     <details class="more" data-more="${o.id}"${isOpenMore(String(o.id)) ? " open" : ""}>
-      <summary>Datos del cliente y entrega</summary>
+      <summary><span class="more-c">Ver dirección y teléfono</span><span class="more-o">Ocultar dirección y teléfono</span></summary>
       <div class="meta">
         <span><b>${esc(o.customer_name)}</b> · ${o.customer_phone ? `<a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a>` : `<span class="muted">sin número</span>`}</span>
         ${o.recipient_name ? `<span>Recibe: <b>${esc(o.recipient_name)}</b>${o.recipient_phone ? " · " + esc(o.recipient_phone) : ""}</span>` : ""}
