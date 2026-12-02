@@ -693,3 +693,100 @@ body.is-board #app.wrap { max-width: 1720px; }
 .ohead { flex-wrap: wrap; row-gap: 4px; } /* en el celular, el código y el estado largo ("Verificando transferencia") ya no se salen de la tarjeta */
 .oid { white-space: nowrap; }
 .board .ocard { overflow: hidden; }
+
+/* Cocina · tablero: diseño limpio (1 dic). Lo más grande: el nombre y los productos */
+.view-toggle { gap: 0; border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px; background: var(--surface); }
+.view-toggle button { border: 0; background: none; font: 600 13px/1 var(--body); color: var(--text-2); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.view-toggle button[aria-pressed="true"] { background: var(--tinta); color: var(--crema); }
+.board { gap: 14px; }
+.bcol { background: var(--crema); border: 1px solid #E4E5C4; padding: 8px 10px 12px; }
+.bcol-h { position: sticky; top: 0; z-index: 2; background: var(--crema); margin: 0 -10px; padding: 8px 14px; color: var(--tinta); font-size: 21px; gap: 8px; justify-content: flex-start; border-radius: 14px 14px 0 0; }
+.bcol-h i { width: 9px; height: 9px; border-radius: 50%; background: var(--tostado); flex: none; }
+.bcol-cook .bcol-h i { background: #D9822B; } .bcol-ready .bcol-h i { background: #5B85B8; } .bcol-road .bcol-h i { background: var(--ok); }
+.bcol-h span { margin-left: auto; background: var(--tinta); color: var(--crema); border: 0; min-width: 26px; text-align: center; }
+.bcol-empty { font-size: 14px; padding: 36px 0; color: #8b8378; }
+/* una sola señal de color: la franja del semáforo */
+.board .ocard { border: 1px solid #E8E6D6; border-top: 1px solid #E8E6D6; border-left: 6px solid #C9C4B5; border-radius: 4px 12px 12px 4px; box-shadow: 0 1px 2px rgb(28 23 20 / .06); background: #fff; gap: 6px; padding: 10px 12px 8px; }
+.board .ocard[data-t="ok"] { border-left-color: var(--ok); }
+.board .ocard[data-t="soon"] { border-left-color: #E3A33A; background: #fff; }
+.board .ocard[data-t="late"] { border-left-color: var(--error); background: #fff; }
+.board .ocard .st { display: none; }
+body.panel .board .ohead { margin: 0; padding: 0; background: none; border: 0; order: 0; }
+.board .oid { font-size: 13px; color: #8b8378; font-family: var(--body); font-weight: 600; letter-spacing: .02em; }
+/* orden: nombre → productos → hora → lo demás */
+.board .oname { order: 1; margin: 0; font-size: 21px; }
+.board .kitems { order: 2; }
+.board .owhen { order: 3; }
+.board .ocard > * { order: 4; }
+.board .ocard > .ohead { order: 0; } .board .ocard > .oname { order: 1; } .board .ocard > .kitems { order: 2; } .board .ocard > .owhen { order: 3; }
+body.panel .board .kitems { background: #FBFBF2; padding: 10px; gap: 8px; }
+body.panel .board .kitems li { font-size: 17px; font-weight: 700; grid-template-columns: 32px 1fr; }
+body.panel .board .kitems .q { font-size: 20px; }
+body.panel .board .owhen { font-size: 19px; color: var(--cacao); }
+/* datos chicos y discretos */
+body.panel .board .chips { gap: 4px 10px; }
+body.panel .board .chips .chip:not(.uber-now):not(.warn) { border: 0; background: none; padding: 0; font-size: 12.5px; color: #7a7266; }
+.board .uber-acts { gap: 6px; }
+.board .lg { display: none; }
+.board details.more summary { font-size: 12.5px; color: #8b8378; }
+.board .acts:not(.main):not(.uber-acts) { gap: 2px 4px; }
+.board .acts:not(.main):not(.uber-acts) .btn { border: 0; background: none; color: #7a7266; padding: 4px 6px; min-height: 28px; font-weight: 600; }
+.board .acts:not(.main):not(.uber-acts) .btn:hover { color: var(--tinta); background: rgb(28 23 20 / .05); }
+body.panel .board .ocard { border-top: 1px solid #E8E6D6; }
+body.panel .board .oid { font-size: 13px; color: #8b8378; font-family: var(--body); font-weight: 600; letter-spacing: .02em; }
+.stats > .view-toggle, body.panel .stats > .view-toggle { align-self: center; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px; box-shadow: none; min-width: 0; flex-direction: row; }
+.stats > .view-toggle button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+body.panel .board .ocard { padding: 10px 12px 8px; gap: 6px; }
+body.panel .stats > .view-toggle { justify-self: start; }
+
+/* Tablero: Uber en una línea e íconos (WhatsApp, Mapa, Editar, ⋯) */
+.ubar { order: 4; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--cacao); background: #F4F2E8; border-radius: 10px; padding: 6px 6px 6px 10px; }
+.ubar { flex-wrap: wrap; row-gap: 6px; }
+.ubar > span:not(.ubar-b) { flex: 1 1 130px; min-width: 0; line-height: 1.25; }
+.ubar small { display: block; font-size: 12px; font-weight: 600; opacity: .85; }
+.ubar-b { display: flex; gap: 6px; margin-left: auto; }
+.ubar.warn { background: rgb(240 195 91 / .25); color: #6E4A0B; }
+.ubar.bad { background: rgb(176 58 40 / .1); color: var(--error); }
+.ubar.ok { background: rgb(62 122 52 / .1); color: var(--st-ok, #3E7A34); }
+.ubar .btn { padding: 4px 10px; min-height: 30px; font-size: 12.5px; }
+.ubar-x { border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 6px; }
+.kicons { order: 6; display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 2px; }
+.kic { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 0; background: none; color: #8b8378; cursor: pointer; list-style: none; }
+.kic::-webkit-details-marker { display: none; }
+.kic:hover, .kmenu[open] .kic { background: rgb(28 23 20 / .06); color: var(--tinta); }
+.kmenu { position: relative; }
+.kmenu-in { position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 5; min-width: 220px; background: #fff; border: 1px solid var(--line-strong); border-radius: 12px; box-shadow: 0 10px 28px rgb(28 23 20 / .18); padding: 6px; display: grid; }
+.kmenu-in a, .kmenu-in button { text-align: left; border: 0; background: none; font: 600 14px/1.2 var(--body); color: var(--tinta); padding: 10px 12px; border-radius: 8px; cursor: pointer; text-decoration: none; }
+.kmenu-in a:hover, .kmenu-in button:hover { background: rgb(28 23 20 / .05); }
+.kmenu-in .danger { color: var(--error); }
+.board .ocard { overflow: visible; }
+.board details.more { order: 5; }
+.board .confirm-row { order: 7; }
+/* Prioridad (Boris, 1 dic): 1) productos · 2) nombre · 3) cuándo pedir el Uber. Lo demás, en segundo plano */
+.board .ocard > .ubar { order: 3; font-size: 15px; font-weight: 700; padding: 8px 8px 8px 12px; }
+.board .ocard > .ubar small { font-size: 12.5px; }
+.board .ocard > .owhen { order: 4; }
+body.panel .board .owhen { font-size: 16px; color: #7a7266; gap: 6px; }
+body.panel .board .owhen .rel { font-size: 12px; padding: 2px 8px; }
+.board .ocard > .chips { order: 4; }
+.board .ocard > .acts.main { order: 5; }
+.board .ocard > details.more { order: 6; }
+.board .ocard > .kicons { order: 7; }
+.board .ocard > .confirm-row { order: 8; }
+/* Paleta de marca para el tablero: salvia (a tiempo) · tostado (pronto) · ladrillo (tarde) */
+.board { --t-ok: #7A9A5B; --t-soon: #C68A4E; --t-late: #B03A28; }
+.board .ocard[data-t="ok"] { border-left-color: var(--t-ok); }
+.board .ocard[data-t="soon"] { border-left-color: var(--t-soon); }
+.board .ocard[data-t="late"] { border-left-color: var(--t-late); }
+.bcol-prep .bcol-h i { background: #C68A4E; } .bcol-cook .bcol-h i { background: #9A6332; } .bcol-ready .bcol-h i { background: #554741; } .bcol-road .bcol-h i { background: #1C1714; }
+body.panel .board .kitems { background: #F9F9EC; border-color: #ECEBD2; }
+.board .ubar { background: #F6F7DE; color: #1C1714; border: 1px solid #ECEBD2; }
+.board .ubar.warn { background: rgb(198 138 78 / .14); border-color: rgb(198 138 78 / .35); color: #6E431A; }
+.board .ubar.bad { background: rgb(176 58 40 / .07); border-color: rgb(176 58 40 / .25); color: #8E2A1C; }
+.board .ubar.ok { background: rgb(122 154 91 / .12); border-color: rgb(122 154 91 / .3); color: #3F5A2A; }
+.board .ubar .btn:not(.primary) { background: #fff; }
+body.panel .board .owhen .rel { background: #F1EFE4; color: #6b6358; border: 0; }
+body.panel .board .owhen .rel.soon { background: rgb(198 138 78 / .18); color: #6E431A; }
+body.panel .board .owhen .rel.late { background: rgb(176 58 40 / .1); color: #8E2A1C; }
+.board .ocard { box-shadow: 0 1px 0 rgb(28 23 20 / .04), 0 4px 14px rgb(28 23 20 / .05); }
+.board .kic { color: #9a9183; }
