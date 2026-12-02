@@ -733,6 +733,14 @@ function quote() {
     $("#mQuote").textContent = "Calculando envío…";
     try {
       st.quote = await api("cotizar", { lat: st.loc.lat, lng: st.loc.lng, items: st.cart.size ? items() : undefined });
+      // punto del mapa en otra ciudad o país (enlace mal leído): no se cotiza, se avisa claro
+      const lejos = Math.max(60, 3 * Number(st.cfg?.max_km || 0));
+      if (st.quote.distance_km > lejos) {
+        const km = Math.round(st.quote.distance_km).toLocaleString("es-EC");
+        st.quote = null;
+        $("#mQuote").innerHTML = `<span class="err">El punto del mapa está a ${km} km de la cocina: la ubicación quedó mal. Toque <b>Cambiar</b> y marque la dirección en el mapa, o pegue otro enlace.</span>`;
+        return drawSum();
+      }
       $("#mQuote").innerHTML = `${st.locLabel ? `<b>${esc(st.locLabel)}</b> · ` : ""}Envío <b>${money(st.quote.delivery_fee)}</b> · ${st.quote.distance_km.toFixed(1)} km${st.quote.eta_if_now ? ` · si sale ahora llega aprox. ${hhmm(st.quote.eta_if_now)}` : ""}`;
     } catch (e) { st.quote = null; $("#mQuote").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
     drawSum();
