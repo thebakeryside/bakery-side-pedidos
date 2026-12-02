@@ -801,3 +801,8 @@ body.panel .board .owhen .rel.late { background: rgb(176 58 40 / .1); color: #8E
 @media (max-width: 700px) { .kic { width: 42px; height: 42px; } .kicons { gap: 8px; } .kmenu-in a, .kmenu-in button { padding: 12px 14px; font-size: 15px; } }
 /* en la lista se respeta el orden normal (el Uber antes del botón principal; los íconos antes de las confirmaciones) */
 .ocard > .ubar, .ocard > .kicons { order: 0; }
+.kic[title^="WhatsApp"] { color: #3F8F5B; }
+.kic[title^="WhatsApp"]:hover { color: #2E7247; }
+details.more summary .more-o { display: none; }
+details.more[open] summary .more-o { display: inline; }
+details.more[open] summary .more-c { display: none; }
