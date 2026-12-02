@@ -310,6 +310,22 @@ const ICON = {
   pin: `<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></svg>`,
   gift: `<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7S10.5 3 8 3.6 7.6 7 12 7zm0 0s1.5-4 4-3.4S16.4 7 12 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`,
 };
+const ICO = {
+  wa: `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.1z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 9.5c.3 2.3 2.2 4.3 4.6 4.8l1-1.1 1.9.8-.4 1.6c-3.5.3-7.4-3.4-7.3-7l1.6-.4.8 1.9z" fill="currentColor"/></svg>`,
+  map: `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="12" cy="9.5" r="2.4" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>`,
+  edit: `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/></svg>`,
+  dots: `<svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>`,
+};
+// Tablero: el Uber en una sola línea (aviso + Pedir + Ya lo pedí)
+function uberBar(o) {
+  if (o.uber_requested_at) {
+    const llega = new Date(o.uber_requested_at).getTime() + uberWait() * 60000;
+    return `<div class="ubar ok">${ICON.moto}<span>Uber pedido ${hhmm(o.uber_requested_at)} · llega ~${hhmm(llega)}</span><button type="button" class="ubar-x" data-act="uberUndo" data-id="${o.id}" aria-label="Desmarcar Uber pedido">×</button></div>`;
+  }
+  const m = uberMinLeft(o);
+  const [cls, txt] = m <= 0 ? ["bad", `¡Pide el Uber ya!${m < -2 ? ` <small>${-m} min tarde</small>` : ""}`] : m <= 10 ? ["warn", `Pide el Uber en ${m} min`] : ["", `Pide el Uber a las ${hhmm(uberAt(o))}`];
+  return `<div class="ubar ${cls}">${ICON.moto}<span>${txt}</span><span class="ubar-b"><button type="button" class="btn small${m <= 10 ? " primary" : ""}" data-act="uber" data-id="${o.id}">Pedir</button><button type="button" class="btn small" data-act="uberMark" data-id="${o.id}">Ya lo pedí</button></span></div>`;
+}
 const linkedCodes = (o) => S.orders.filter((x) => x.group_id === o.group_id && x.id !== o.id).map((x) => `${esc(x.code)}${x.scheduled_for ? ` (${dayLabel(x.scheduled_for)})` : " (ahora)"}`).join(", ") || "otro pedido";
 function relTime(o) {
   if (["entregado", "cancelado", "pendiente_pago"].includes(o.status)) return "";
@@ -437,6 +453,7 @@ function uberAlerts() {
 // La hora de entrega (eta) es la que pidió el cliente al hacer el pedido: cocina nunca la cambia.
 function card(o) {
   if (o._batch) return batchCard(o);
+  const B = S.tab === "pedidos" && boardOn(); // tablero: botones simplificados
   const pick = o.fulfillment === "pickup";
   const t = o.scheduled_for ? `${dayLabel(o.scheduled_for)} · ${orderRange(o, win())}` : `Entre ${orderRange(o, win())}`;
   const riderOpts = `<option value="">Asignar motorizado…</option>` + S.riders.filter((r) => r.active).map((r) => `<option value="${r.id}" ${o.rider_id === r.id ? "selected" : ""}>${esc(r.full_name)}</option>`).join("");
@@ -467,8 +484,9 @@ function card(o) {
     ${S.editing?.id === o.id ? `<div class="editbox" data-edit="${o.id}"></div>` : ""}
     ${o.group_id ? `<div class="linknote">🔗 Pago junto con ${linkedCodes(o)} (dos entregas)</div>` : ""}
     ${o.order_items.some((i) => /^Postre sorpresa/.test(i.name)) ? `<div class="linknote">🎁 Incluye postre sorpresa de regalo: elige uno de hasta ${money(S.settings?.reward_max_value ?? 4)}</div>` : ""}
-    <div class="chips">${payChip(o)}${pick ? `<span class="chip ok">🛍️ Retira en la cocina</span>` : `${S.riders.some((r) => r.active) ? riderChip(o) : ""}<span class="chip">${ICON.pin}${Number(o.distance_km).toFixed(1)} km</span>${uberChip(o)}`}</div>
-    ${needsUber(o) ? `<div class="acts uber-acts"><button class="btn small${o.uber_requested_at || uberMinLeft(o) <= 10 ? " primary" : ""}" data-act="uber" data-id="${o.id}">${ICON.moto}Pedir Uber</button>${o.uber_requested_at ? "" : `<button class="btn small" data-act="uberMark" data-id="${o.id}">✓ Ya lo pedí</button>`}<button class="btn small ghost" data-act="uberCopy" data-id="${o.id}">Copiar datos<span class="lg"> para el Uber</span></button></div>` : ""}
+    <div class="chips">${payChip(o)}${pick ? `<span class="chip ok">🛍️ Retira en la cocina</span>` : `${S.riders.some((r) => r.active) ? riderChip(o) : ""}<span class="chip">${ICON.pin}${Number(o.distance_km).toFixed(1)} km</span>${B ? "" : uberChip(o)}`}</div>
+    ${needsUber(o) && B ? uberBar(o) : ""}
+    ${needsUber(o) && !B ? `<div class="acts uber-acts"><button class="btn small${o.uber_requested_at || uberMinLeft(o) <= 10 ? " primary" : ""}" data-act="uber" data-id="${o.id}">${ICON.moto}Pedir Uber</button>${o.uber_requested_at ? "" : `<button class="btn small" data-act="uberMark" data-id="${o.id}">✓ Ya lo pedí</button>`}<button class="btn small ghost" data-act="uberCopy" data-id="${o.id}">Copiar datos<span class="lg"> para el Uber</span></button></div>` : ""}
     ${main || assign ? `<div class="acts main">${main}${assign}</div>` : ""}
     ${o.status === "listo" && !pick && !o.uber_requested_at ? `<div class="confirm-row" data-sent="${o.id}" hidden><p class="small" style="margin:0;flex:1">Todavía no marcas el Uber como pedido. ¿Ya salió el pedido?</p><button class="btn small primary" data-act="sent" data-id="${o.id}">Sí, ya salió</button></div>` : ""}
     <details class="more" data-more="${o.id}"${isOpenMore(String(o.id)) ? " open" : ""}>
@@ -488,14 +506,24 @@ function card(o) {
         ${o.cancel_reason ? `<span>Motivo: ${esc(o.cancel_reason)}</span>` : ""}
       </div>
     </details>
-    <div class="acts">
+    ${B ? `<div class="kicons">
+      <a class="kic" title="WhatsApp del cliente" aria-label="WhatsApp del cliente" ${waAttrs(o.customer_phone, waText(o))}>${ICO.wa}</a>
+      <a class="kic" title="Ver en el mapa" aria-label="Ver en el mapa" href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}" target="_blank" rel="noopener">${ICO.map}</a>
+      ${o.status !== "cancelado" && S.editing?.id !== o.id ? `<button type="button" class="kic" title="Editar pedido" aria-label="Editar pedido" data-act="editOpen" data-id="${o.id}">${ICO.edit}</button>` : ""}
+      <details class="kmenu"><summary class="kic" title="Más acciones" aria-label="Más acciones">${ICO.dots}</summary><div class="kmenu-in">
+        ${rainOk(o) ? `<a ${waAttrs(o.customer_phone, rainText(o))}>🌧️ Avisar retraso por lluvia</a>` : ""}
+        ${needsUber(o) ? `<button type="button" data-act="uberCopy" data-id="${o.id}">📋 Copiar datos para el Uber</button>` : ""}
+        ${canForce && o.status === "listo" ? `<button type="button" data-act="forceAsk" data-id="${o.id}">✅ Marcar entregado</button>` : ""}
+        ${canCancel ? `<button type="button" class="danger" data-act="cancelAsk" data-id="${o.id}">✕ Cancelar pedido</button>` : ""}
+      </div></details>
+    </div>` : `<div class="acts">
       <a class="btn small ghost" ${waAttrs(o.customer_phone, waText(o))}>WhatsApp</a>
       ${rainOk(o) ? `<a class="btn small ghost" title="Avisar al cliente que hay retraso por lluvia" ${waAttrs(o.customer_phone, rainText(o))}>🌧️ Lluvia</a>` : ""}
       <a class="btn small ghost" href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}" target="_blank" rel="noopener">Mapa</a>
       ${canForce && o.status === "listo" ? `<button class="btn small ghost" data-act="forceAsk" data-id="${o.id}">Marcar entregado</button>` : ""}
       ${o.status !== "cancelado" && S.editing?.id !== o.id ? `<button class="btn small ghost" data-act="editOpen" data-id="${o.id}">✏️ Editar pedido</button>` : ""}
       ${canCancel ? `<button class="btn small ghost" data-act="cancelAsk" data-id="${o.id}">Cancelar</button>` : ""}
-    </div>
+    </div>`}
     ${o.status === "pendiente_pago" ? `<div class="confirm-row" data-mpay="${o.id}" hidden>
       <p class="small" style="margin:0;width:100%">¿Cómo pagó los <b>${money(o.total)}</b>? Revisa que el dinero ya esté en la cuenta o en Payphone.</p>
       <select class="in" data-mpaym="${o.id}" aria-label="Forma de pago"><option value="link">Link de pago Payphone</option><option value="transferencia">Transferencia</option></select>
