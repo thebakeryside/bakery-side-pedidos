@@ -806,3 +806,11 @@ body.panel .board .owhen .rel.late { background: rgb(176 58 40 / .1); color: #8E
 details.more summary .more-o { display: none; }
 details.more[open] summary .more-o { display: inline; }
 details.more[open] summary .more-c { display: none; }
+
+/* Datos del cliente y entrega: filas ordenadas "etiqueta · dato" */
+.meta.kv { margin: 8px 0 0; display: grid; gap: 0; border: 1px solid #ECEBD2; border-radius: 10px; overflow: hidden; background: #FBFBF4; }
+.meta.kv > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 7px 12px; border-top: 1px solid #ECEBD2; align-items: baseline; }
+.meta.kv > div:first-child { border-top: 0; }
+.meta.kv dt { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8b8378; }
+.meta.kv dd { margin: 0; font-size: 14px; color: var(--tinta); overflow-wrap: anywhere; line-height: 1.35; }
+.meta.kv a { color: var(--tinta); text-decoration: underline; text-decoration-color: rgb(198 138 78 / .6); text-underline-offset: 2px; }
