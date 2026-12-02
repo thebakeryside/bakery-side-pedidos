@@ -505,7 +505,8 @@ function card(o) {
         ${kv("Cliente", `<b>${esc(o.customer_name)}</b>`)}
         ${kv("Teléfono", o.customer_phone ? `<a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a>` : `<span class="muted">sin número</span>`)}
         ${o.recipient_name ? kv("Recibe", `<b>${esc(o.recipient_name)}</b>${o.recipient_phone ? ` · <a href="tel:${esc(o.recipient_phone)}">${esc(o.recipient_phone)}</a>` : ""}`) : ""}
-        ${kv(o.fulfillment === "pickup" ? "Retira" : "Dirección", esc(o.address || "—"))}
+        ${(() => { const [dir, mapa] = String(o.address || "").split(" · Ubicación del mapa: "); // la dirección escrita y el punto del mapa van en filas separadas
+          return kv(o.fulfillment === "pickup" ? "Retira" : "Dirección", esc(dir || "—")) + (mapa ? kv("Ubicación", `<a href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}" target="_blank" rel="noopener">${esc(mapa)}</a>`) : ""); })()}
         ${o.reference ? kv("Referencia", esc(o.reference)) : ""}
         ${kv("Total", `<b>${money(o.total)}</b> <span class="muted">· envío ${money(o.delivery_fee)}${o.fee_edited ? " (editado)" : ""}</span>`)}
         ${kv("Pago", o.payment_method === "tarjeta" ? "Tarjeta" : "Transferencia")}
