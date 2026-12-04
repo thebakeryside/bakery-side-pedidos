@@ -56,7 +56,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/assets/app.css">
-<link rel="stylesheet" href="/assets/tienda.css?v=38">
+<link rel="stylesheet" href="/assets/tienda.css?v=39">
 <link rel="stylesheet" href="/assets/account.css">
 <!-- Temporada navideña (se activa sola por fecha; ver assets/temporada.js) -->
 <link rel="stylesheet" href="/assets/temporada.css?v=4">
@@ -129,13 +129,32 @@
     </aside>
   </div>
 
-  <!-- CHECKOUT -->
+  <!-- CHECKOUT (nuevo, 4 dic): regalo arriba, resúmenes de una línea con «Cambiar», pago en 3 botones -->
   <section id="checkout" class="checkout" hidden>
-    <button class="btn ghost small" id="backToMenu" type="button">← Volver al menú</button>
+    <div class="co-head"><button class="co-back" id="backToMenu" type="button" aria-label="Volver al menú"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h1 class="co-title">Pagar pedido</h1></div>
 
     <form id="orderForm" novalidate>
-      <div class="panel">
-        <div class="step-title"><span class="n">1</span><h2 id="whenTitle">¿Cuándo lo quieres?</h2></div>
+      <div class="panel co-gift">
+        <label class="co-gift-row" for="isGift"><span class="co-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S9 8 12 8zM12 8c2-4 6-4 6-1.5S15 8 12 8z"/></svg></span><span class="co-tx"><b>¿Es un regalo?</b><small>Lo llevamos a otra persona, con tu tarjeta</small></span><input type="checkbox" class="switch" role="switch" id="isGift"></label>
+        <div id="giftBox" hidden>
+          <div class="row2">
+            <div><label class="f" for="rName">Quién lo recibe <span class="req" aria-hidden="true">*</span></label><input class="in" id="rName" autocomplete="off" autocapitalize="words" enterkeyhint="next" placeholder="Ej.: Andrea"></div>
+            <div><label class="f" for="rPhone">Su WhatsApp <span class="hint">(opcional)</span></label><input class="in" id="rPhone" type="tel" inputmode="tel" autocomplete="off" enterkeyhint="next" placeholder="0981234567"></div>
+          </div>
+          <label class="f" for="giftMsg">Mensaje para la tarjeta <span class="hint">Opcional · de parte de <b id="giftFromTxt">ti</b> <button type="button" class="co-link" id="giftFromChg">cambiar</button></span></label>
+          <input class="in" id="giftFrom" maxlength="80" placeholder="Así firmamos la tarjeta: Leo y Sofi" hidden>
+          <textarea class="in" id="giftMsg" maxlength="300" rows="2" autocomplete="off" placeholder="¡Feliz Navidad! Con cariño"></textarea>
+        </div>
+      </div>
+
+      <div class="panel co-sum" id="coRows">
+        <div class="co-row" id="whenRow" hidden><span class="co-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="co-tx"><small id="whenRowK">Entrega</small><b id="whenRowV"></b></span><button type="button" class="co-chg" data-open="whenRow">Cambiar</button></div>
+        <div class="co-row" id="addrRow" hidden><span class="co-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="co-tx"><small id="addrRowK">Dirección</small><b id="addrRowV"></b></span><button type="button" class="co-chg" data-open="addrRow">Cambiar</button></div>
+        <div class="co-row" id="dataRow" hidden><span class="co-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span><span class="co-tx"><small id="dataRowK">Tus datos</small><b id="dataRowV"></b></span><button type="button" class="co-chg" data-open="dataRow">Cambiar</button></div>
+      </div>
+
+      <div class="panel co-sec" id="whenPanel">
+        <div class="step-title"><h2 id="whenTitle">¿Cuándo lo quieres?</h2></div>
         <p class="fresh-note" id="freshNote"><span aria-hidden="true">🔥</span><span id="freshTxt">Preparamos tu pedido al momento, recién hecho para ti.</span></p>
         <p class="muted small sched-lead" id="schedLead" hidden></p>
         <div class="choices" id="whenChoices">
@@ -154,62 +173,46 @@
         </div>
       </div>
 
-      <div class="panel">
-        <div class="step-title"><span class="n">2</span><h2>¿Dónde lo entregamos?</h2></div>
-        <p class="req-legend"><span class="req" aria-hidden="true">*</span> Obligatorio</p>
+      <div class="panel co-sec" id="addrPanel">
+        <div class="step-title"><h2 id="addrTitle">¿Dónde lo entregamos?</h2></div>
         <div id="savedAddr" class="saved-chips" hidden></div>
         <div class="map-tools">
           <div class="search" id="searchSlot"></div>
-          <button class="locate" type="button" id="locateMe"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Usar mi ubicación actual</button>
+          <button class="locate" type="button" id="locateMe"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0 1 19 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span id="locateTxt">Usar mi ubicación actual</span></button>
         </div>
         <div class="map-wrap">
           <div id="map" class="map" role="application" aria-label="Mapa para elegir la ubicación de entrega"></div>
           <div class="pin" aria-hidden="true"><span></span></div>
-          <div class="map-hint" aria-hidden="true">Mueve el mapa hasta tu puerta</div>
+          <div class="map-hint" aria-hidden="true">Mueve el mapa hasta la puerta</div>
         </div>
         <div class="loc-box">
-          <span id="locLabel" class="loc-val">Busca tu zona o mueve el mapa</span>
-          <span id="quoteBox" class="quote">El envío aparece al marcar tu ubicación</span>
+          <span id="locLabel" class="loc-val">Busca la zona o mueve el mapa</span>
+          <span id="quoteBox" class="quote">El envío aparece al marcar la ubicación</span>
         </div>
         <label class="f" for="address">Dirección <span class="req" aria-hidden="true">*</span></label>
-        <input class="in" id="address" aria-required="true" autocomplete="street-address" placeholder="Manzana y villa, o calle y número">
+        <input class="in" id="address" aria-required="true" autocomplete="address-line1" enterkeyhint="next" placeholder="Manzana y villa, o calle y número">
         <label class="f" for="reference">Referencia <span class="hint">(opcional)</span></label>
-        <input class="in" id="reference" placeholder="Color de casa, garita, local cercano">
+        <input class="in" id="reference" autocomplete="address-line2" enterkeyhint="next" placeholder="Color de casa, garita, local cercano">
         <div id="saveAddrBox" hidden>
           <label class="check"><input type="checkbox" id="saveAddr"> Guardar esta dirección en mi cuenta</label>
           <input class="in" id="saveAddrLabel" maxlength="30" placeholder="Nombre: Casa, Oficina, Mamá…" hidden>
         </div>
       </div>
 
-      <div class="panel">
-        <div class="step-title"><span class="n">3</span><h2>Tus datos</h2></div>
+      <div class="panel co-sec" id="dataPanel">
+        <div class="step-title"><h2 id="dataTitle">Tus datos</h2></div>
         <div id="acctBox"></div>
         <div class="row2">
-          <div><label class="f" for="cName">Nombre <span class="req" aria-hidden="true">*</span></label><input class="in" id="cName" aria-required="true" autocomplete="name"></div>
-          <div><label class="f" for="cPhone">WhatsApp <span class="req" aria-hidden="true">*</span></label><input class="in" id="cPhone" aria-required="true" type="tel" inputmode="tel" autocomplete="tel" placeholder="0991234567"></div>
+          <div><label class="f" for="cName">Nombre <span class="req" aria-hidden="true">*</span></label><input class="in" id="cName" aria-required="true" autocomplete="name" autocapitalize="words" enterkeyhint="next"></div>
+          <div><label class="f" for="cPhone">WhatsApp <span class="req" aria-hidden="true">*</span></label><input class="in" id="cPhone" aria-required="true" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="0991234567"></div>
         </div>
         <div id="emailRow">
           <label class="f" for="cEmail">Correo <span class="req" aria-hidden="true">*</span> <span class="hint">(te avisamos por aquí cada paso de tu pedido)</span></label>
-          <input class="in" id="cEmail" type="email" inputmode="email" autocomplete="email" placeholder="tucorreo@gmail.com">
+          <input class="in" id="cEmail" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="tucorreo@gmail.com">
         </div>
         <div class="join-mini club-box" id="clubBox" hidden></div>
-        <label class="check"><input type="checkbox" id="isGift"> Es un regalo para otra persona</label>
-        <div id="giftBox" hidden>
-          <div class="row2">
-            <div><label class="f" for="rName">Nombre de quien recibe</label><input class="in" id="rName"></div>
-            <div><label class="f" for="rPhone">Su teléfono <span class="hint">(opcional)</span></label><input class="in" id="rPhone" type="tel" inputmode="tel"></div>
-          </div>
-          <label class="f" for="giftFrom">De parte de <span class="hint">(así firmamos la tarjeta)</span></label>
-          <input class="in" id="giftFrom" maxlength="80" placeholder="Ej.: Leo y Sofi">
-          <label class="f" for="giftMsg">Mensaje para la tarjeta <span class="hint">(opcional)</span></label>
-          <textarea class="in" id="giftMsg" maxlength="300" placeholder="¡Feliz cumpleaños! Con cariño, Ana"></textarea>
-        </div>
-        <div class="mil-note" id="milNoteBox" hidden>
-          <p class="mil-note-k">✦ Mil latitas para compartir</p>
-          <label class="mil-note-t" for="milNote">¿Le dejas unas palabras? <span>(opcional)</span></label>
-          <p class="mil-note-p">El 24 compartimos latitas con personas que pasan la Navidad sin un techo. Si quieres, escribe un mensajito y lo ponemos a mano en una de ellas. Va sin tu apellido ni tus datos.</p>
-          <textarea class="in" id="milNote" maxlength="160" rows="2" placeholder="Feliz Navidad. Hoy alguien en esta ciudad pensó en ti."></textarea>
-        </div>
+        <!-- La notita de Mil latitas ahora se deja en Mi pedido, después de pagar -->
+        <div class="mil-note" id="milNoteBox" hidden><textarea class="in" id="milNote" hidden></textarea></div>
         <!-- Facturación desactivada hasta tener el sistema de factura electrónica: quitar "hidden" para volver a pedir datos -->
         <label class="check" hidden><input type="checkbox" id="wantInvoice"> Quiero factura con mis datos</label>
         <div id="invoiceBox" hidden>
@@ -224,20 +227,23 @@
         </div>
       </div>
 
-      <div class="panel">
-        <div class="step-title"><span class="n">4</span><h2>Pago</h2></div>
-        <div class="choices">
-          <label class="choice"><input type="radio" name="pay" value="tarjeta" id="payCard"><div><b>Tarjeta de débito o crédito</b><span id="cardHint" class="card-hint">Pago seguro con <img src="/assets/pay/payphone.svg" alt="Payphone" class="pt-logo" width="84" height="12"></span></div></label>
-          <label class="choice"><input type="radio" name="pay" value="transferencia" id="payTransfer"><div><b>Transferencia</b><span>Al confirmar pedido te mostramos los datos de las cuentas, el QR de PeiGo y el de DeUna</span></div></label>
+      <div class="panel co-pay">
+        <p class="co-k">Cómo pagas</p>
+        <!-- Los radios de siempre (tarjeta / transferencia) siguen mandando; los botones solo los marcan -->
+        <div hidden><input type="radio" name="pay" value="tarjeta" id="payCard"><input type="radio" name="pay" value="transferencia" id="payTransfer"></div>
+        <div class="pay3" role="radiogroup" aria-label="Forma de pago">
+          <button type="button" role="radio" aria-checked="false" data-via="tarjeta" id="viaCard"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg><span>Tarjeta</span></button>
+          <button type="button" role="radio" aria-checked="false" data-via="qr"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg><span>DeUna o PeiGo</span></button>
+          <button type="button" role="radio" aria-checked="false" data-via="banco"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg><span>Transferencia</span></button>
         </div>
-        <div id="transferBox" hidden>
-          <div class="note">Pagas y subes la captura del pago desde ahí.</div>
-        </div>
-
+        <p class="co-paynote" id="payNote"></p>
+        <div id="transferBox" hidden></div>
+        <span id="cardHint" hidden></span>
         <div id="perksBox"></div>
         <div class="summary" id="summary"></div>
-        <button class="btn primary block big" type="submit" id="payBtn">Pagar</button>
-        <div class="paytrust" aria-label="Medios de pago aceptados"><span class="pt-lock">Pago seguro con <img src="/assets/pay/payphone.svg" alt="Payphone" class="pt-logo" width="96" height="13"></span></div>
+        <p class="co-mil" id="coMil" hidden></p>
+        <button class="btn primary block big co-paybtn" type="submit" id="payBtn">Pagar</button>
+        <p class="co-trust"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Pago seguro con</span> <img src="/assets/pay/payphone.svg" alt="Payphone" width="84" height="12"></p>
         <p class="err" id="formErr" role="alert"></p>
         <p class="muted small">Todo pedido se paga por adelantado. El envío va completo para el motorizado. Al pagar aceptas nuestros <a href="/terminos" target="_blank" rel="noopener">términos y condiciones</a>.</p>
       </div>
@@ -280,7 +286,7 @@
   <span class="cf-n tabnum" id="mbCount">0</span><span class="cf-t">Ver mi carrito</span><span class="cf-p tabnum" id="mbTotal">$0.00</span>
 </button>
 <!-- Barra fija de pago (celular, checkout): envía el mismo formulario -->
-<div class="paybar" id="payBar" hidden><button class="btn primary block big" type="button" id="payBarBtn">Pagar</button></div>
+<div class="paybar" id="payBar" hidden><button class="btn primary block big co-paybtn" type="button" id="payBarBtn">Pagar</button><p class="co-trust"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Pago seguro con</span> <img src="/assets/pay/payphone.svg" alt="Payphone" width="84" height="12"></p></div>
 <!-- Repetir el último pedido pagado (celular, solo con el carrito vacío) -->
 <button class="cartfab repeatfab" id="repeatBar" type="button" hidden aria-label="Repetir tu último pedido">
   <span class="cf-n" aria-hidden="true">↻</span><span class="cf-t">Repetir tu último pedido</span><span class="cf-p tabnum" id="rbTotal"></span>
@@ -317,6 +323,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module" src="/assets/muro-tienda.js?v=15"></script>
-<script type="module" src="/assets/tienda.js?v=52"></script>
+<script type="module" src="/assets/tienda.js?v=53"></script>
 </body>
 </html>
