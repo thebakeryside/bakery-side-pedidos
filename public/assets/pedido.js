@@ -1,9 +1,10 @@
-import { sb, api, $, money, esc, hhmm, when, dayLabel, orderRange, parseBank, STATUS, socialLinks, SOCIAL, media } from "./common.js";
+import { sb, api, $, money, esc, toast, hhmm, when, dayLabel, orderRange, parseBank, STATUS, socialLinks, SOCIAL, media } from "./common.js";
 
 // Textos de temporada (Navidad): ver assets/temporada.js
 const S = (key, normal, vars) => globalThis.TBS_SEASON?.t?.(key, normal, vars) ?? normal;
 const SS = (key, i, normal) => { const v = S(key, null); return Array.isArray(v) && v[i] != null ? v[i] : normal; };
 import { openPayphone } from "./payphone.js";
+import { currentUser, loadAccount, signInWithGoogle, STAMPS_TOTAL } from "./account.js";
 
 const token = new URLSearchParams(location.search).get("t") || localStorage.getItem("tbs_ultimo_pedido");
 let cfg = null, timer;
@@ -13,21 +14,85 @@ async function load() {
   const { data, error } = await sb.rpc("track_order", { p_token: token });
   if (error || !data?.length) { $("#root").innerHTML = `<p>No encontramos este pedido. <a href="/">Volver a la tienda</a></p>`; return; }
   render(data[0]);
-  milPedido();
 }
 
-// Mil latitas para compartir (1–23 dic): el número de latita que le tocó a este pedido
+// Mil latitas para compartir (1–23 dic): tarjeta vino con su número de latita, el contador
+// de latitas para regalar (1 por cada 10) y la notita opcional para quien la recibe.
+const NOTA_KEY = (t) => `tbs_nota_${t}`;
+let ORDER = null;
 async function milPedido() {
-  const { data } = await sb.rpc("mil_latitas_pedido", { p_token: token }).then((r) => r, () => ({}));
-  if (!data?.hasta || $("#milPedido")) return;
-  const num = data.n > 1 ? `#${data.desde.toLocaleString("es-EC")} a la #${data.hasta.toLocaleString("es-EC")}` : `#${data.hasta.toLocaleString("es-EC")}`;
-  const el = document.createElement("div");
-  el.id = "milPedido"; el.className = "panel mil-pedido";
-  el.style.cssText = "background:radial-gradient(120% 90% at 50% 0%,#6E2B22 0%,#3F1A15 70%);color:#F6F0DE;border:0;text-align:center";
-  el.innerHTML = `<p style="margin:0;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:#F2C46D">✦ Mil latitas para compartir ✦</p>
-    <p style="margin:6px 0 0;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:30px;line-height:1.1;color:#FFF6E2">${data.n > 1 ? "Tus latitas son la" : "Tu latita es la"} <span style="font-family:var(--display);font-style:normal;color:#F2C46D">${num}</span></p>
-    <p style="margin:8px 0 0;font-size:14px;line-height:1.45;color:rgb(246 240 222 / .82)">Gracias por pensar en alguien más esta Navidad. Por cada 10 latitas, el 24 compartimos una con alguien que pasa la Navidad sin un techo. <a href="/" style="color:#F2C46D">Mira cómo vamos</a></p>`;
-  $("#root").firstElementChild?.after(el);
+  const slot = $("#milSlot"); if (!slot) return;
+  const [{ data }, tot] = await Promise.all([
+    sb.rpc("mil_latitas_pedido", { p_token: token }).then((r) => r, () => ({})),
+    sb.rpc("mil_latitas").then((r) => r.data, () => null),
+  ]);
+  if (!data?.hasta || !$("#milSlot")) return;
+  const nf = (x) => Number(x).toLocaleString("es-EC");
+  const num = data.n > 1 ? `#${nf(data.desde)} a la #${nf(data.hasta)}` : `#${nf(data.hasta)}`;
+  const regalar = Math.floor(Number(tot?.sumadas ?? data.hasta) / 10);
+  const created = ORDER?.created_at ? new Date(ORDER.created_at) : null;
+  let sent = false; try { sent = !!localStorage.getItem(NOTA_KEY(token)); } catch {}
+  const canNote = !sent && created && Date.now() - created < 2 * 3600e3 && created < new Date("2026-12-24T00:00:00-05:00");
+  slot.innerHTML = `<section class="mp-mil" aria-label="Mil latitas para compartir">
+    <div class="mp-top"><p class="mp-eyebrow">✦ Mil latitas para compartir ✦</p><p class="mp-count"><b>${nf(regalar)}</b> de 100 para regalar</p></div>
+    <p class="mp-phrase">${data.n > 1 ? "Tus latitas, la" : "Tu latita, la"} <span>${num}</span>, ya ${data.n > 1 ? "suman" : "suma"} para que alguien más tenga algo dulce esta Nochebuena.</p>
+    <div class="mp-bar" role="img" aria-label="${nf(regalar)} de 100 latitas para regalar; la estrella marca la meta de 80"><span style="width:${Math.min(100, regalar)}%"></span><i aria-hidden="true">★</i></div>
+    ${canNote ? `<form class="mp-note" id="milNote">
+      <label for="milNoteIn"><span class="t">Déjale unas palabras de cariño</span><span class="s">Las escribimos a mano en su latita, para que sepa que alguien pensó en esa persona.</span></label>
+      <span class="mp-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B08A6A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        <input id="milNoteIn" type="text" maxlength="160" autocomplete="off" placeholder="Que esta Navidad te abrace fuerte…">
+        <button type="submit" aria-label="Enviar mis palabras"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></span>
+    </form>` : sent ? `<p class="mp-done">✦ Gracias. Tus palabras viajan con ellas esta Nochebuena.</p>` : ""}
+  </section>`;
+  const f = $("#milNote");
+  if (f) f.onsubmit = async (e) => {
+    e.preventDefault();
+    const v = $("#milNoteIn").value.trim(); if (!v) return $("#milNoteIn").focus();
+    f.querySelector("button").disabled = true;
+    await sb.rpc("mil_nota", { p_token: token, p_note: v }).then(() => {}, () => {});
+    try { localStorage.setItem(NOTA_KEY(token), "1"); } catch {}
+    f.outerHTML = `<p class="mp-done">✦ Gracias. Tus palabras viajan con ellas esta Nochebuena.</p>`;
+  };
+}
+
+// Primer nombre de quien pidió, solo en el celular donde se hizo el pedido
+function firstName(acct) {
+  let n = acct?.customer?.full_name || "";
+  if (!n) try { if (localStorage.getItem("tbs_ultimo_pedido") === token) n = JSON.parse(localStorage.getItem("tbs_cliente") || "{}").cName || ""; } catch {}
+  n = String(n).trim().split(/\s+/)[0] || "";
+  return n.length >= 2 && n.length <= 15 ? n : "";
+}
+// "¡GRACIAS, BORIS!" con la S del logo en cada S del nombre
+const S_LOGO = `<img class="s-logo" src="/assets/brand/s-tinta.svg" alt="">`;
+function thanksTitle(name) {
+  if (!name) return `<h1 class="thanks">¡Gracias!</h1>`;
+  const up = name.toLocaleUpperCase("es-EC");
+  const letters = [...up].map((c) => (c === "S" ? S_LOGO : esc(c))).join("");
+  return `<h1 class="thanks" aria-label="¡Gracias, ${esc(name)}!"><span aria-hidden="true">¡GRACIAS, ${letters}!</span></h1>`;
+}
+
+// Tarjeta de sellos pequeña, con la S de la marca en cada sello ganado
+async function sellos(o) {
+  const slot = $("#stampSlot"); if (!slot) return;
+  let acct = null;
+  try { acct = (await currentUser()) ? await loadAccount() : null; } catch { acct = null; }
+  const name = firstName(acct);
+  const th = $("#thanks"); if (th) th.outerHTML = thanksTitle(name).replace('<h1 class="thanks"', '<h1 class="thanks" id="thanks"');
+  const earned = Math.floor(Number(o.subtotal || 0) / 10);
+  const n = acct ? Math.max(0, Math.min(STAMPS_TOTAL, Number(acct.stamps || 0))) : 0;
+  const dots = Array.from({ length: STAMPS_TOTAL }, (_, i) => i < n ? `<li class="on">${S_LOGO}</li>` : `<li>${i === STAMPS_TOTAL - 1 ? "?" : i + 1}</li>`).join("");
+  let txt;
+  if (acct?.rewards_available) txt = "¡Tienes un postre sorpresa! Actívalo en tu próximo pedido.";
+  else if (acct) txt = n >= STAMPS_TOTAL ? "¡Completaste tu tarjeta!" : `Te faltan ${STAMPS_TOTAL - n} para tu postre sorpresa.`;
+  else txt = earned ? `Este pedido vale ${earned === 1 ? "1 sello" : `${earned} sellos`}. Entra con Google y lo sumamos a tu tarjeta.` : "Con cuenta, cada $10 te da un sello. A los 8, un postre sorpresa.";
+  slot.innerHTML = `<section class="panel stamp-mini" aria-label="Tu tarjeta de sellos: ${n} de ${STAMPS_TOTAL}">
+    <div class="sm-head"><span class="eyebrow-s">Tu tarjeta de sellos</span><b>${n} de ${STAMPS_TOTAL}</b></div>
+    <ol class="sm-dots" aria-hidden="true">${dots}</ol>
+    <p class="sm-txt">${txt}</p>
+    ${acct ? "" : `<button type="button" class="btn-line" id="saveStamp">Guardar mi sello con Google</button>`}
+  </section>`;
+  const b = $("#saveStamp");
+  if (b) b.onclick = () => signInWithGoogle(location.href).catch((e) => toast?.(e.message));
 }
 
 function render(o) {
@@ -49,7 +114,12 @@ function render(o) {
   else head = `<p class="eyebrow">Pedido ${esc(o.code)} · ${o.scheduled_for ? `Entrega agendada · ${dayLabel(o.scheduled_for)}` : "Llega entre"}</p><div class="big tabnum range">${orderRange(o, o.eta_window || 30)}</div>`;
 
   const showSteps = !unpaid && !["cancelado", "por_confirmar"].includes(o.status);
+  // Pedido pagado y en curso: la página es un "gracias" + seguimiento (diseño del 3 dic)
+  const live = ["confirmado", "preparando", "listo", "en_camino"].includes(o.status);
+  ORDER = o;
+  if (live) head = `<p class="eyebrow-s">${o.scheduled_for ? `Entrega agendada · ${dayLabel(o.scheduled_for)}` : "Llega hoy entre"}</p><div class="big tabnum range">${orderRange(o, o.eta_window || 30)}</div>`;
   $("#root").innerHTML = `
+    ${live ? `<div class="thanks-wrap"><h1 class="thanks" id="thanks">¡Gracias!</h1><p class="muted small">Tu pago está confirmado · pedido ${esc(o.code)}</p></div>` : ""}
     <div class="panel">${head}
       ${unpaid ? `<div class="paybox">
         <div class="payseg" role="tablist" aria-label="Forma de pago">
@@ -85,14 +155,19 @@ function render(o) {
     ${o.linked?.length ? `<div class="panel linked"><p class="eyebrow">Va en dos entregas · un solo pago</p>
       ${unpaid ? `<p class="small" style="margin:4px 0 8px">El pago de <b class="tabnum">${money(o.group_total)}</b> cubre las dos entregas.</p>` : ""}
       ${o.linked.map((l) => `<a class="link-row" href="/pedido?t=${l.tracking_token}"><span><b>Pedido ${esc(l.code)}</b><small>${l.scheduled_for ? `${dayLabel(l.scheduled_for)}, ${orderRange(l, o.eta_window || 30)}` : `Llega entre ${orderRange(l, o.eta_window || 30)}`}</small></span><span aria-hidden="true">›</span></a>`).join("")}</div>` : ""}
-    <div class="panel">
+    ${live ? `<div id="milSlot"></div><div id="stampSlot"></div>` : ""}
+    <${live ? "details" : "div"} class="panel${live ? " items-fold" : ""}">
+      ${live ? `<summary><span class="eyebrow-s">Lo que pediste</span><b class="tabnum">${money(o.total)}</b></summary>` : ""}
       <div class="lines">${o.items.map((i) => `<div class="line"><span>${i.quantity} × ${esc(i.name)}</span><span class="tabnum">${money(i.line_total)}</span></div>`).join("")}
       ${Number(o.subtotal) + Number(o.delivery_fee) - Number(o.total) > 0.004 ? `<div class="line"><span>Regalo de cumpleaños</span><span class="tabnum">−${money(Number(o.subtotal) + Number(o.delivery_fee) - Number(o.total))}</span></div>` : ""}
       <div class="line"><span>Envío</span><span class="tabnum">${money(o.delivery_fee)}</span></div>
       <div class="line total"><span>Total</span><span class="tabnum">${money(o.total)}</span></div></div>
-      ${o.status === "entregado" ? "" : `<div class="social-wrap" style="margin:12px 0"><span class="lbl">Síguenos</span><div class="social">${socialLinks()}</div></div>`}
-      ${cfg?.whatsapp ? `<a class="btn block" href="https://wa.me/${cfg.whatsapp.replace(/\D/g, "").replace(/^0/, "593")}?text=${encodeURIComponent("Hola, consulto por mi pedido " + o.code)}" target="_blank" rel="noopener">Escribir por WhatsApp</a>` : ""}
-    </div>`;
+      ${o.status === "entregado" || live ? "" : `<div class="social-wrap" style="margin:12px 0"><span class="lbl">Síguenos</span><div class="social">${socialLinks()}</div></div>`}
+      ${cfg?.whatsapp && !live ? `<a class="btn block" href="${waHref(o)}" target="_blank" rel="noopener">Escribir por WhatsApp</a>` : ""}
+    </${live ? "details" : "div"}>
+    ${live && cfg?.whatsapp ? `<div class="wa-dock"><a class="wa-big" href="${waHref(o)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2s.2-1.1.1-1.2l-.5-.3z"/></svg>¿Una duda? Escríbenos</a></div>` : ""}`;
+  document.body.classList.toggle("has-dock", !!(live && cfg?.whatsapp));
+  if (live) { milPedido(); sellos(o); }
 
   if (unpaid) {
     $("#payNow").onclick = async () => {
@@ -135,6 +210,8 @@ function render(o) {
   clearTimeout(timer);
   if (!["entregado", "cancelado"].includes(o.status) && !unpaid) timer = setTimeout(load, 20000);
 }
+
+const waHref = (o) => `https://wa.me/${String(cfg?.whatsapp || "").replace(/\D/g, "").replace(/^0/, "593")}?text=${encodeURIComponent("Hola, consulto por mi pedido " + o.code)}`;
 
 // Logos oficiales (tomados de los sitios de cada banco); si no hay logo, va la inicial con color
 const BANK_LOGOS = [[/amazonas/i, "amazonas.png"], [/guayaquil/i, "guayaquil.svg"], [/machala/i, "machala.png", "#295135"], [/pac[ií]fico/i, "pacifico.svg"], [/pichincha/i, "pichincha.svg"]];
