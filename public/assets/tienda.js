@@ -662,7 +662,7 @@ function milCartLine() {
 }
 function renderMilNote() {
   const box = $("#milNoteBox"); if (!box) return;
-  box.hidden = !(milSumando() && milCart() > 0);
+  box.hidden = true; // ahora se deja en Mi pedido, después de pagar
 }
 function renderBF() {
   const el = document.querySelector("#menu [data-bf] .bf-live"); if (!el) return;
@@ -1166,15 +1166,20 @@ function openCheckout() {
   $("#schedLead").textContent = c.next_day_only ? "Elige el día y la hora en que quieres recibirlo. Entregamos desde mañana."
     : leadNames.length ? `${leadPhrase()}. Elige el día y la hora.` : "Elige el día y la hora en que quieres recibirlo.";
   syncWhen(); fillDates();
-  // pago
+  // pago: la última forma que usó queda marcada («Como la última vez»)
   $("#payCard").disabled = !c.card_enabled;
-  if (!c.card_enabled) $("#cardHint").textContent = "Disponible muy pronto";
-  ($("#payCard").disabled ? $("#payTransfer") : $("#payCard")).checked = true;
-  syncPay();
+  $("#viaCard").disabled = !c.card_enabled;
+  try { payLast = localStorage.getItem(PAY_KEY); } catch {}
+  if (!["tarjeta", "qr", "banco"].includes(payLast) || (payLast === "tarjeta" && !c.card_enabled)) payLast = null;
+  setVia(payLast || (c.card_enabled ? "tarjeta" : "qr"), true);
   // datos guardados del cliente
   try { const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"); for (const k of ["cName", "cPhone", "cEmail", "address", "reference"]) if (p[k] && !$("#" + k).value) $("#" + k).value = k === "address" ? splitAddr(p[k]) : p[k]; if (p.locLabel && !state.locLabel) setLocLabel(p.locLabel); if (p.lat && !state.loc) state.loc = { lat: p.lat, lng: p.lng }; } catch {}
-  setupMap();
+  OPEN.when = OPEN.addr = OPEN.data = false;
   renderAcctBox(); renderPerks(); loadSaved();
+  renderRows();
+  // el mapa se arma solo si la dirección está a la vista; si no, el envío se calcula igual con la ubicación guardada
+  if (!$("#addrPanel").hidden) setupMap(); else if (state.loc) requestQuote();
+  giftFromSync();
   renderClubBox();
   renderSummary();
 }
@@ -1200,7 +1205,7 @@ function renderAcctBox() {
     if (c.phone && !$("#cPhone").value) $("#cPhone").value = c.phone;
     if (c.address && !$("#address").value) { const [dir, loc] = String(c.address).split(LOC_SEP); $("#address").value = dir; if (loc && !state.locLabel) setLocLabel(loc); }
     if (c.reference && !$("#reference").value) $("#reference").value = c.reference;
-    if (c.lat && !state.loc) { state.loc = { lat: c.lat, lng: c.lng }; if (mapCtl) mapCtl.setView(c.lat, c.lng, 18); else requestQuote(); }
+    if (c.lat && !state.loc) { state.loc = { lat: c.lat, lng: c.lng }; if (mapCtl) mapCtl.setView(c.lat, c.lng, 18); requestQuote(); }
     box.innerHTML = `<p class="muted small" style="margin:6px 0 0">Pedido con tu cuenta de Google (${esc(c.email || "")}). Este pedido suma sellos a tu tarjeta y te avisamos cada paso a ese correo.</p>`;
     $("#emailRow").hidden = true;
     return;
@@ -1238,7 +1243,7 @@ function stampAnim(card) {
 function renderPerks() {
   const box = $("#perksBox"), a = state.acct;
   if (!a) { box.innerHTML = ""; return; }
-  let h = `<div style="margin-top:14px">${stampCard(a.stamps, { compact: true })}</div>`;
+  let h = "";
   if (a.rewards_available) {
     h += `<label class="perk ready check" style="margin-top:10px"><input type="checkbox" id="useReward"><div><b>Usar mi postre sorpresa 🎁</b><span class="muted small">Márcalo y cocina agrega gratis un postre especial elegido para ti. Si no lo marcas, lo guardas para otro pedido.${a.rewards_available > 1 ? ` Tienes ${a.rewards_available}: se usa uno por pedido.` : ""}</span></div></label>`;
   }
@@ -1347,6 +1352,7 @@ async function setupMap() {
     start: state.loc, center: k, searchSlot: $("#searchSlot"),
     onPick: (lat, lng, addr) => {
       state.loc = { lat, lng };
+      if ($("#isGift").checked) state.giftLoc = true;
       // La ubicación del mapa va en su propio campo; la dirección la escribe el cliente
       setLocLabel(addr || "Ubicación marcada en el mapa");
       if (state.addrPicked && state.addrPicked !== "new") { const a = state.saved?.addrs.find((x) => String(x.id) === state.addrPicked); if (a && (Math.abs(a.lat - lat) > 1e-5 || Math.abs(a.lng - lng) > 1e-5)) { state.addrPicked = "new"; $$("#savedAddr [data-addr]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.addr === "new")); $("#saveAddrBox").hidden = !state.acct; } }
@@ -1370,7 +1376,7 @@ async function loadSaved() {
   const box = $("#savedAddr");
   box.hidden = !addrs.length;
   box.innerHTML = addrs.length ? `<span class="sc-lbl">Tus direcciones</span>` + addrs.map((a) => `<button type="button" class="chip-btn" data-addr="${a.id}">📍 ${esc(a.label)}</button>`).join("") + `<button type="button" class="chip-btn" data-addr="new">＋ Otra</button>` : "";
-  box.querySelectorAll("[data-addr]").forEach((b) => (b.onclick = () => pickAddr(b.dataset.addr)));
+  box.querySelectorAll("[data-addr]").forEach((b) => (b.onclick = () => { if ($("#isGift").checked && b.dataset.addr !== "new") state.giftLoc = true; pickAddr(b.dataset.addr); renderRows(); }));
   $("#saveAddrBox").hidden = !state.acct;
   if (addrs.length && !state.addrPicked) pickAddr(String(addrs[0].id)); // la principal, ya lista
   const ib = $("#savedInv");
@@ -1446,6 +1452,7 @@ function requestQuote() {
     } catch (e) {
       if (my !== quoteSeq) return;
       state.quote = null; $("#quoteBox").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+      if (!OPEN.addr) { OPEN.addr = true; renderRows(); setupMap(); }
       track("error", { data: { msg: `envío: ${String(e.message).slice(0, 120)}` } });
     }
     renderSummary();
@@ -1507,8 +1514,15 @@ function renderSummary() {
     (disc ? `<div class="line"><span>Regalo de cumpleaños</span><span class="tabnum">−${money(disc)}</span></div>` : "") +
     `<div class="line total"><span>Total</span><span class="tabnum">${fees != null ? money(sub - disc + fees) : money(sub - disc) + " + envío"}</span></div>` +
     shipNote +
-    (whenTxt ? `<p class="muted small">${whenTxt}</p>` : "") +
-    (state.acct ? `<p class="small" style="color:var(--accent-ink);margin:0;font-weight:600">${stampsFor(sub - disc) > 0 ? `Este pedido te da ${stampsFor(sub - disc)} ${stampsFor(sub - disc) === 1 ? "sello" : "sellos"}.` : `Con ${moneyEs(10 - (sub - disc))} más en productos, este pedido te da 1 sello.`}</p>` : "");
+    (whenTxt && $("#whenRow").hidden ? `<p class="muted small">${whenTxt}</p>` : "");
+  // Mil latitas + sellos: una tarjetita pequeña antes de pagar
+  const mk = milSumando() && MIL.d ? milCart() : 0, st = stampsFor(sub - disc);
+  const bits = [mk ? `Suma <b>${mk === 1 ? "1 latita" : `${mk} latitas`}</b> a Mil latitas` : "",
+    state.acct ? (st > 0 ? `te da <b>${st} ${st === 1 ? "sello" : "sellos"}</b>` : `con ${moneyEs(10 - (sub - disc))} más ganas 1 sello`) : ""].filter(Boolean);
+  if (bits.length) bits[0] = bits[0][0].toUpperCase() + bits[0].slice(1);
+  $("#coMil").hidden = !bits.length;
+  $("#coMil").innerHTML = bits.length ? `<span aria-hidden="true">✦</span><span>${bits.join(" · ")}</span>` : "";
+  renderRows();
   const card = $("#payCard").checked;
   $("#payBtn").textContent = fees != null ? `${card ? "Pagar" : "Confirmar pedido de"} ${money(sub - disc + fees)}` : card ? "Pagar" : "Confirmar pedido";
   const pb = $("#payBarBtn"); if (pb) pb.textContent = $("#payBtn").textContent;
@@ -1516,9 +1530,89 @@ function renderSummary() {
 
 // ---------- extras del formulario ----------
 $("#isGift").onchange = (e) => {
-  $("#giftBox").hidden = !e.target.checked;
-  if (e.target.checked && !$("#giftFrom").value) $("#giftFrom").value = $("#cName").value.trim(); // por defecto, quien compra
+  const on = e.target.checked;
+  $("#giftBox").hidden = !on;
+  if (on) {
+    // la dirección de quien compra no sirve: se marca dónde lo recibe
+    if (!state.giftLoc) {
+      state.buyerAddr = { address: $("#address").value, reference: $("#reference").value };
+      $("#address").value = ""; $("#reference").value = "";
+      if (!$("#checkout").hidden) { OPEN.addr = true; renderRows(); setupMap(); }
+    }
+  } else if (state.buyerAddr && !state.giftLoc) {
+    if (!$("#address").value) $("#address").value = state.buyerAddr.address;
+    if (!$("#reference").value) $("#reference").value = state.buyerAddr.reference;
+  }
+  giftFromSync(); renderRows();
+  track("regalo", { again: true, data: { on } });
 };
+function giftFromSync() {
+  $("#giftFromTxt").textContent = $("#giftFrom").value.trim() || $("#cName").value.trim() || "ti";
+  const first = $("#rName").value.trim().split(/\s+/)[0];
+  $("#addrTitle").textContent = $("#isGift").checked ? (first ? `¿Dónde lo recibe ${first}?` : "¿Dónde lo recibe?") : "¿Dónde lo entregamos?";
+  $("#locateTxt").textContent = $("#isGift").checked ? "Usar mi ubicación" : "Usar mi ubicación actual";
+}
+$("#giftFromChg").onclick = () => { $("#giftFrom").hidden = false; if (!$("#giftFrom").value) $("#giftFrom").value = $("#cName").value.trim(); $("#giftFrom").focus(); };
+["cName", "giftFrom", "rName"].forEach((id) => $("#" + id).addEventListener("input", giftFromSync));
+["cName", "cPhone", "cEmail", "address"].forEach((id) => $("#" + id).addEventListener("change", () => renderRows()));
+
+// ---------- resúmenes de una línea con «Cambiar» (cliente que vuelve) ----------
+const OPEN = { when: false, addr: false, data: false };
+const PANEL = { whenRow: ["when", "#whenPanel"], addrRow: ["addr", "#addrPanel"], dataRow: ["data", "#dataPanel"] };
+function renderRows() {
+  if (!state.cfg || $("#checkout").hidden) return;
+  const gift = $("#isGift").checked;
+  // Entrega: «Lo antes posible» ya elegido, con su hora
+  const nowOk = $("#whenNow").checked && !$("#whenNow").disabled && $("#splitChoice").hidden;
+  const wc = nowOk && !OPEN.when;
+  if (wc) {
+    const r = state.quote?.eta_if_now && state.cfg.open_now ? nowRange() : String($("#nowHint").textContent).replace(/^Llega hoy entre\s*/i, "");
+    $("#whenRowV").textContent = `Hoy · ${r}`;
+  }
+  // Dirección: ya marcada y con envío (no aplica a un regalo sin su dirección)
+  const ac = !OPEN.addr && state.loc && $("#address").value.trim() && (!gift || state.giftLoc);
+  if (ac) {
+    const a = state.saved?.addrs?.find((x) => String(x.id) === state.addrPicked);
+    const sh = state.quote ? shipFee(state.quote, netNow(), true) : null;
+    $("#addrRowK").textContent = `${gift ? `Lo recibe ${$("#rName").value.trim().split(/\s+/)[0] || "en"}` : a ? a.label : "Tu dirección"} · ${!sh ? "calculando envío…" : sh.fee === 0 ? "envío gratis" : `envío ${money(sh.fee)}`}`;
+    $("#addrRowV").textContent = $("#address").value.trim();
+  }
+  // Tus datos
+  const okMail = state.acct || /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test($("#cEmail").value.trim());
+  const dc = !OPEN.data && $("#cName").value.trim() && $("#cPhone").value.replace(/\D/g, "").length >= 10 && okMail;
+  if (dc) {
+    $("#dataRowK").textContent = gift ? "Tus datos (quien regala)" : "Tus datos";
+    $("#dataRowV").textContent = `${$("#cName").value.trim()} · ${$("#cPhone").value.trim()}`;
+  }
+  $("#dataTitle").textContent = gift ? "Tus datos (quien regala)" : "Tus datos";
+  $("#whenRow").hidden = !wc; $("#whenPanel").hidden = wc;
+  $("#addrRow").hidden = !ac; $("#addrPanel").hidden = ac;
+  $("#dataRow").hidden = !dc; $("#dataPanel").hidden = dc;
+  $("#coRows").hidden = !wc && !ac && !dc;
+}
+function openPanel(row, focus) {
+  const [k, sel] = PANEL[row]; OPEN[k] = true; renderRows();
+  if (k === "addr") setupMap();
+  $(sel).scrollIntoView({ behavior: "smooth", block: "start" });
+  if (focus) setTimeout(() => focus.focus({ preventScroll: true }), 350);
+}
+$$("#coRows [data-open]").forEach((b) => (b.onclick = () => { track("cambiar", { again: true, data: { que: PANEL[b.dataset.open][0] } }); openPanel(b.dataset.open); }));
+
+// ---------- forma de pago: 3 botones (tarjeta · DeUna o PeiGo · transferencia) ----------
+const PAY_KEY = "tbs_pago";
+let payVia = null, payLast = null;
+function setVia(v, quiet) {
+  if (v === "tarjeta" && $("#payCard").disabled) v = "qr";
+  payVia = v;
+  $("#payCard").checked = v === "tarjeta"; $("#payTransfer").checked = v !== "tarjeta";
+  $$(".pay3 [data-via]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.via === v)));
+  $("#payNote").textContent = (v === payLast ? "Como la última vez. " : "") +
+    (v === "tarjeta" ? "Pagas con tu tarjeta en la ventana segura de Payphone." : v === "qr" ? "Al confirmar te mostramos el QR de DeUna y el de PeiGo." : "Al confirmar te mostramos los datos de nuestras cuentas.") +
+    ($("#payCard").disabled ? " El pago con tarjeta vuelve muy pronto." : "");
+  if (!quiet) track("pago", { again: true, data: { metodo: v === "tarjeta" ? "tarjeta" : "transferencia", via: v } });
+  syncPay();
+}
+$$(".pay3 [data-via]").forEach((b) => (b.onclick = () => setVia(b.dataset.via)));
 $("#wantInvoice").onchange = (e) => ($("#invoiceBox").hidden = !e.target.checked);
 function syncPay() { $("#transferBox").hidden = !$("#payTransfer").checked; renderQuote(); if (state.cfg) fillDates(); renderSummary(); }
 $$('input[name="pay"]').forEach((r) => r.addEventListener("change", () => { track("pago", { again: true, data: { metodo: $("#payCard").checked ? "tarjeta" : "transferencia" } }); syncPay(); }));
@@ -1528,17 +1622,24 @@ $("#orderForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   const err = $("#formErr"); err.textContent = "";
   track("enviar", { again: true, value: rawSubtotal() });
-  const bad = (msg, el) => { err.textContent = msg; el?.focus(); track("error", { data: { msg } }); };
+  const bad = (msg, el, row) => {
+    err.textContent = msg; track("error", { data: { msg } });
+    if (row) return openPanel(row, el);
+    el?.focus();
+  };
   if (!state.cart.size) return bad("Tu carrito está vacío.");
   const later = $("#whenLater").checked, split = isSplit();
-  if ((later || split) && !$("#schedTime").value) return bad("Elige un día y una hora de entrega.", $("#schedDate"));
-  if (!state.loc) return bad("Marca tu ubicación en el mapa.", $("#locateMe"));
-  if (!state.quote) return bad("Aún no tenemos el costo de envío para esa ubicación.");
-  if (!$("#address").value.trim()) return bad("Escribe la dirección de entrega.", $("#address"));
-  if (!$("#cName").value.trim()) return bad("Escribe tu nombre.", $("#cName"));
-  if ($("#cPhone").value.replace(/\D/g, "").length < 10) return bad("Escribe tu WhatsApp de 10 dígitos.", $("#cPhone"));
+  const gift = $("#isGift").checked, who = $("#rName").value.trim().split(/\s+/)[0];
+  if (gift && !who) return bad("Escribe quién recibe el regalo.", $("#rName"));
+  if ((later || split) && !$("#schedTime").value) return bad("Elige un día y una hora de entrega.", $("#schedDate"), "whenRow");
+  if (gift && !state.giftLoc) return bad(`Marca en el mapa dónde lo recibe ${who}.`, $("#locateMe"), "addrRow");
+  if (!state.loc) return bad("Marca tu ubicación en el mapa.", $("#locateMe"), "addrRow");
+  if (!state.quote) return bad("Aún no tenemos el costo de envío para esa ubicación.", null, "addrRow");
+  if (!$("#address").value.trim()) return bad("Escribe la dirección de entrega.", $("#address"), "addrRow");
+  if (!$("#cName").value.trim()) return bad("Escribe tu nombre.", $("#cName"), "dataRow");
+  if ($("#cPhone").value.replace(/\D/g, "").length < 10) return bad("Escribe tu WhatsApp de 10 dígitos.", $("#cPhone"), "dataRow");
   const mail = $("#cEmail").value.trim();
-  if (!state.acct && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(mail)) return bad("Escribe tu correo para avisarte cómo va tu pedido.", $("#cEmail"));
+  if (!state.acct && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(mail)) return bad("Escribe tu correo para avisarte cómo va tu pedido.", $("#cEmail"), "dataRow");
   const pay = $("#payCard").checked ? "tarjeta" : "transferencia";
 
   const body = {
@@ -1567,7 +1668,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
   try {
     const res = await api("crear", body);
     await saveNewOnes(body);
-    try { localStorage.setItem("tbs_ultimo_pedido", res.tracking_token); localStorage.removeItem(CART_KEY); } catch {}
+    try { localStorage.setItem("tbs_ultimo_pedido", res.tracking_token); localStorage.removeItem(CART_KEY); localStorage.setItem(PAY_KEY, payVia); } catch {}
     const milNote = !$("#milNoteBox")?.hidden && $("#milNote")?.value.trim();
     if (milNote) sb.rpc("mil_nota", { p_token: res.tracking_token, p_note: milNote }).then(() => {}, () => {});
     track("pedido", { value: res.total, data: { code: res.code, metodo: pay } });
@@ -1576,7 +1677,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
       openPayphone(res.payphone, `Pedido ${res.code} · Total ${money(res.total)}`, res.tracking_token);
     } else {
       // Los datos para pagar (QR o cuenta) solo se muestran a quien ya tiene un pedido
-      location.href = `/pedido?t=${res.tracking_token}&pagar=1`;
+      location.href = `/pedido?t=${res.tracking_token}&pagar=1&via=${payVia === "qr" ? "deuna" : "banco"}`;
     }
   } catch (ex) {
     btn.disabled = false; renderSummary(); err.textContent = ex.message;

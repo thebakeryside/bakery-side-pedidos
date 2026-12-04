@@ -745,3 +745,56 @@ body:has(#repeatBar:not([hidden])) .wa-fab { bottom: calc(86px + env(safe-area-i
 @keyframes mil-beat { 50% { opacity: .5; } }
 @keyframes mil-pop { 0% { transform: scale(2); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .mil-grid i.on, .mil-grid i.half, .mil-dot, .mil-who, .mil-grid i.last, .mil-toggle i, .mil-bar span::after { animation: none !important; } }
+
+/* ---------- Checkout nuevo (4 dic 2026): sin distracciones, resúmenes con «Cambiar», pago en 3 botones ---------- */
+body.in-checkout #milCard, body.in-checkout .xmas-garland, body.in-checkout .xmas-snow, body.in-checkout .xmas-deadline,
+body.in-checkout #openPill, body.in-checkout #cartBtn, body.in-checkout #acctBtn, body.in-checkout #waTop,
+body.in-checkout .wall, body.in-checkout .faq, body.in-checkout footer, body.in-checkout .proof-strip,
+body.in-checkout .repeatfab, body.in-checkout .bf-bar, body.in-checkout .cy-bar, body.in-checkout #bfPortada, body.in-checkout #cyPortada { display: none !important; }
+body.in-checkout main { padding-bottom: 24px; }
+.checkout { margin-top: 8px; gap: 10px; }
+.checkout form { gap: 12px; }
+.co-head { display: flex; align-items: center; gap: 4px; margin-left: -8px; }
+.co-back { width: 44px; height: 44px; border: 0; background: transparent; color: var(--text); display: grid; place-items: center; cursor: pointer; border-radius: 12px; }
+.co-back:hover { background: var(--accent-soft); }
+.co-title { margin: 0; font-family: var(--display); font-weight: 400; font-size: 32px; letter-spacing: .03em; line-height: 1; text-transform: uppercase; }
+.checkout .panel { border-radius: 16px; padding: 14px 16px; }
+.checkout .step-title h2 { font-size: 24px; }
+.co-ic { flex: none; display: grid; place-items: center; color: var(--text); }
+.co-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.co-tx small { font-size: 12.5px; color: var(--text-2); }
+.co-tx b { font-size: 15px; font-weight: 600; }
+/* ¿Es un regalo? */
+.co-gift-row { display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 44px; }
+.switch { appearance: none; -webkit-appearance: none; flex: none; width: 52px; height: 32px; margin: 0; border-radius: 16px; background: #CFCBB4; position: relative; cursor: pointer; transition: background .2s; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .25); transition: transform .2s; }
+.switch:checked { background: var(--tostado); }
+.switch:checked::after { transform: translateX(20px); }
+.switch:focus-visible { outline: 2px solid var(--tinta); outline-offset: 2px; }
+#giftBox { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
+#giftBox textarea { resize: none; }
+.co-link { border: 0; background: none; padding: 0 2px; font: inherit; font-weight: 600; color: var(--accent-ink); text-decoration: underline; cursor: pointer; }
+/* Filas de una línea */
+.co-sum { padding: 2px 16px !important; }
+.co-row { display: flex; align-items: center; gap: 12px; min-height: 62px; border-bottom: 1px solid var(--line); }
+.co-row:last-child { border-bottom: 0; }
+.co-row[hidden] { display: none; }
+.co-row .co-tx b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.co-chg { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--text); text-decoration: underline; text-underline-offset: 3px; padding: 12px 0 12px 8px; cursor: pointer; }
+.co-row:not(:has(~ .co-row:not([hidden]))) { border-bottom: 0; }
+/* Cómo pagas */
+.co-k { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+.pay3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pay3 button { min-height: 68px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 4px; }
+.pay3 button span { font-size: 13px; font-weight: 600; line-height: 1.15; text-align: center; }
+.pay3 button[aria-checked="true"] { border: 2px solid var(--tinta); background: var(--crema); }
+.pay3 button:disabled { opacity: .45; cursor: not-allowed; }
+.co-paynote { margin: 8px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--text-2); }
+.co-mil { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #F7EEDC; color: #6E2B22; font-size: 13px; line-height: 1.35; }
+.co-mil > span:first-child { color: #B8860B; }
+.co-mil[hidden] { display: none; }
+.co-paybtn { font-family: var(--display); font-weight: 400; font-size: 24px; letter-spacing: .05em; text-transform: uppercase; min-height: 54px; border-radius: 14px; background: var(--tinta); color: var(--crema); }
+.co-trust { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 0 4px; font-size: 12.5px; color: var(--text-2); }
+.co-trust img { height: 12px; width: auto; }
+.paybar .co-trust { margin: 6px 0 0; }
+body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }

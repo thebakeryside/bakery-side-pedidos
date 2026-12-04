@@ -256,7 +256,9 @@ function renderPayOptions(info) {
   };
   $("#payTabs").innerHTML = opts.map(([k, l]) => `<button type="button" role="tab" data-k="${k}">${l}</button>`).join("");
   $("#payTabs").querySelectorAll("button").forEach((b) => (b.onclick = () => show(b.dataset.k)));
-  show(opts[0][0]);
+  // viene del checkout con DeUna o PeiGo / Transferencia elegido: se abre esa pestaña
+  const via = new URLSearchParams(location.search).get("via");
+  show(opts.some(([k]) => k === via) ? via : via === "deuna" && opts.some(([k]) => k === "peigo") ? "peigo" : opts[0][0]);
 }
 
 api("config").then((c) => (cfg = c)).catch(() => {}).finally(load);
