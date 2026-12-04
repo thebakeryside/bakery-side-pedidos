@@ -798,3 +798,8 @@ body.in-checkout main { padding-bottom: 24px; }
 .co-trust img { height: 12px; width: auto; }
 .paybar .co-trust { margin: 6px 0 0; }
 body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
+
+/* 4 dic: «recién hecho» en una sola línea; «¿Cómo pagas?» igual que los demás títulos */
+#checkout .fresh-note { align-items: center; white-space: nowrap; }
+#checkout .fresh-note #freshTxt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.co-pay .step-title { margin-bottom: 10px; }
