@@ -1637,7 +1637,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
   if (!state.quote) return bad("Aún no tenemos el costo de envío para esa ubicación.", null, "addrRow");
   if (!$("#address").value.trim()) return bad("Escribe la dirección de entrega.", $("#address"), "addrRow");
   if (!$("#cName").value.trim()) return bad("Escribe tu nombre.", $("#cName"), "dataRow");
-  if ($("#cPhone").value.replace(/\D/g, "").length < 10) return bad("Escribe tu WhatsApp de 10 dígitos.", $("#cPhone"), "dataRow");
+  if ($("#cPhone").value.replace(/\D/g, "").length < 10) return bad("Escribe tu WhatsApp: 0991234567, o con código de país si es de afuera (+1 305 555 1234).", $("#cPhone"), "dataRow");
   const mail = $("#cEmail").value.trim();
   if (!state.acct && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(mail)) return bad("Escribe tu correo para avisarte cómo va tu pedido.", $("#cEmail"), "dataRow");
   const pay = $("#payCard").checked ? "tarjeta" : "transferencia";
