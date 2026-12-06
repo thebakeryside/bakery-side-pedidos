@@ -939,3 +939,11 @@ body.panel header.panel-top .btn.small { min-height: 28px; padding: 3px 10px; fo
   body.has-mnav table.tbl.mcards td.mstack :is(div, fieldset):has(> :is(input, fieldset, .in)) { flex-wrap: wrap; }
   body.has-mnav table.tbl.mcards td.mfull:not(.mstack) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 }
+/* Campanita discreta (sonido + avisos siempre activos) */
+body.panel header.panel-top .hbell { position: relative; flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: rgb(246 247 222 / .78); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .15s, color .15s; }
+body.panel header.panel-top .hbell:hover { background: rgb(246 247 222 / .1); color: var(--crema); }
+body.panel header.panel-top .hbell svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+body.panel header.panel-top .hbell i { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--tostado); box-shadow: 0 0 0 2px var(--tinta); opacity: 0; transform: scale(.4); transition: opacity .2s, transform .2s; }
+body.panel header.panel-top .hbell[data-warn="1"] i { opacity: 1; transform: none; animation: hbell 2.4s ease-in-out infinite; }
+@keyframes hbell { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { body.panel header.panel-top .hbell[data-warn="1"] i { animation: none; } }
