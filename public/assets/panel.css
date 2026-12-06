@@ -1120,3 +1120,12 @@ html.tbs-dark body.panel .msheet-acct .mav { background: #3A302A; color: var(--t
 html.tbs-dark body.panel .tbl :is(td, th) { background: transparent !important; color: var(--text); border-color: var(--line) !important; }
 html.tbs-dark body.panel .tbl thead th { background: var(--surface-2) !important; color: var(--text-2); }
 html.tbs-dark body.panel .tbl-wrap { background: transparent; border-color: var(--line); }
+/* Accesos visibles arriba en el celular: luna/sol y Cocina ↔ Master */
+body.panel header.panel-top .hpill { display: none; }
+body.panel header.panel-top #themeBtn svg { width: 18px; height: 18px; }
+@media (max-width: 700px) {
+  body.has-mnav header.panel-top .who > :is(#themeBtn) { display: inline-grid !important; }
+  body.has-mnav header.panel-top .who > :is(#toCocinaM, #toMasterM):not([hidden]) { display: inline-flex !important; align-items: center; height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid rgb(246 247 222 / .3); color: var(--crema); font: 600 13px/1 var(--body); text-decoration: none; white-space: nowrap; }
+  body.has-mnav header.panel-top .who { gap: 4px; }
+}
+@media (min-width: 701px) { body.panel header.panel-top #themeBtn { display: none; } }

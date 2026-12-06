@@ -8,7 +8,7 @@ import { renderQuotes } from "./cotizaciones.js";
 import { renderGastos } from "./gastos.js?v=1";
 import { renderMuro } from "./muro.js?v=2";
 import { mobileTables } from "./mtables.js?v=4";
-import { themePref, setTheme } from "./theme.js?v=1";
+import { themePref, setTheme } from "./theme.js?v=2";
 
 $("#loginSlot").innerHTML = loginHTML("Panel master");
 const todayGye = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
