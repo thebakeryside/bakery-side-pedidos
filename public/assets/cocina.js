@@ -76,7 +76,6 @@ function openSheet() {
   $("#msheetBody").innerHTML = `
     <div class="msheet-list">${items.map(([t, n, d]) => `<button type="button" data-goto="${t}"${S.tab === t ? ' aria-current="page"' : ""}><span class="mi" aria-hidden="true">${SHEET_ICO[t]}</span><span class="mt"><b>${n}</b><small>${esc(d)}</small></span><span class="mchev" aria-hidden="true">›</span></button>`).join("")}
       ${!$("#toMaster").hidden ? `<a href="/master"><span class="mi" aria-hidden="true">📊</span><span class="mt"><b>Panel master</b><small>Ventas, gastos, menú y costos</small></span><span class="mchev" aria-hidden="true">›</span></a>` : ""}</div>
-    <label class="msheet-sw"><span class="mt"><b>Sonido de pedidos</b><small>${!S.sound ? "Apagado" : audioReady() ? "Suena cuando entra un pedido" : "Toca para activarlo en este celular"}</small></span><input type="checkbox" role="switch" id="mSound"${S.sound && audioReady() ? " checked" : ""}><i aria-hidden="true"></i></label>
     ${$("#bell") || ($("#installApp") && !$("#installApp").hidden) ? `<div class="msheet-list">${$("#bell") ? `<button type="button" data-proxy="bell"><span class="mi" aria-hidden="true">🔔</span><span class="mt"><b>Avisos en el celular</b><small>${esc($("#bell").textContent.replace(/^🔔\s*/, ""))}</small></span><span class="mchev" aria-hidden="true">›</span></button>` : ""}${$("#installApp") && !$("#installApp").hidden ? `<button type="button" data-proxy="installApp"><span class="mi" aria-hidden="true">📲</span><span class="mt"><b>Instalar como app</b><small>Abre Cocina desde la pantalla de inicio</small></span><span class="mchev" aria-hidden="true">›</span></button>` : ""}</div>` : ""}
     <div class="msheet-acct"><span class="mav" aria-hidden="true">${esc(($("#whoami").textContent || "?").trim()[0] || "?").toUpperCase()}</span><span class="mwho">${esc($("#whoami").textContent || "")}</span>
       ${!$("#setPass").hidden ? `<button type="button" class="btn small" data-proxy="setPass">Contraseña</button>` : ""}<button type="button" class="btn small ghost danger" data-proxy="logout">Salir</button></div>`;
@@ -95,12 +94,6 @@ $("#msheet").addEventListener("click", (e) => {
   if (g) { S.tab = g.dataset.goto; S.editing = null; closeSheet(); render(); window.scrollTo(0, 0); return; }
   const p = e.target.closest("[data-proxy]");
   if (p) { closeSheet(); $("#" + p.dataset.proxy).click(); if (p.dataset.proxy === "setPass") setTimeout(() => $("#passBox")?.scrollIntoView({ block: "center" }), 50); }
-});
-$("#msheet").addEventListener("change", (e) => {
-  if (e.target.id !== "mSound") return;
-  const want = e.target.checked;
-  if (want !== (S.sound && audioReady())) $("#sound").click();
-  setTimeout(() => { if ($("#msheet").classList.contains("on")) openSheet(); }, 120);
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
 
@@ -178,34 +171,37 @@ async function loadMenu() {
 }
 async function loadSettings() { const { data } = await sb.from("settings").select("*").single(); S.settings = data; }
 
-// ---------- sonido ----------
-// Siempre activo salvo que alguien lo apague (se recuerda en este equipo).
-// El navegador solo deja sonar después del primer toque/clic en la página:
-// el audio se desbloquea solo con cualquier interacción, sin botón especial.
+// ---------- sonido y avisos: siempre activos ----------
+// El navegador solo deja sonar después del primer toque en la página: cualquier toque lo desbloquea.
+// Arriba queda una campanita discreta; un puntito tostado indica que falta ese primer toque
+// (o que los avisos del celular no están activos). Tocarla activa todo y hace sonar una prueba.
 let ctx;
-const sndKey = "tbs-cocina-sonido";
-try { S.sound = localStorage.getItem(sndKey) !== "off"; } catch { S.sound = true; }
+S.sound = true;
+try { localStorage.removeItem("tbs-cocina-sonido"); } catch {}
 function audioReady() { return ctx && ctx.state === "running"; }
 function unlockAudio() {
-  if (!S.sound) return;
   try { ctx ||= new AudioContext(); if (ctx.state === "suspended") ctx.resume().then(() => { soundLabel(); uberAlerts(); }, () => {}); } catch {}
   soundLabel();
 }
+const BELL = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z M10 20a2 2 0 0 0 4 0"/></svg><i aria-hidden="true"></i>`;
 function soundLabel() {
   const b = $("#sound"); if (!b) return;
-  const blocked = S.sound && !audioReady();
-  b.textContent = !S.sound ? "🔇 Sonido apagado" : blocked ? "🔔 Toca para activar sonido" : "🔔 Sonido activo";
-  b.classList.toggle("primary", blocked);
-  b.classList.toggle("ghost", !blocked);
+  const push = window.tbsPush?.state?.() ?? "on"; // on · off · denied · help
+  const warn = !audioReady() || push === "off";
+  if (!b.querySelector("svg")) b.innerHTML = BELL;
+  b.dataset.warn = warn ? "1" : "";
+  const msg = !audioReady() ? "Toca la pantalla para activar el sonido" : push === "off" ? "Toca para activar los avisos" : push === "denied" ? "Sonido activo · avisos bloqueados en el navegador" : "Sonido y avisos activos";
+  b.title = msg; b.setAttribute("aria-label", msg);
 }
 ["pointerdown", "keydown", "touchstart"].forEach((ev) => document.addEventListener(ev, unlockAudio, { passive: true }));
+addEventListener("tbs-push", soundLabel);
 unlockAudio(); // si el navegador ya lo permite (app instalada), queda listo sin tocar nada
 setTimeout(soundLabel, 300);
-$("#sound").onclick = () => {
-  if (S.sound && audioReady()) { S.sound = false; }
-  else { S.sound = true; unlockAudio(); setTimeout(beep, 50); }
-  try { localStorage.setItem(sndKey, S.sound ? "on" : "off"); } catch {}
-  soundLabel(); render();
+$("#sound").onclick = async () => {
+  unlockAudio(); setTimeout(beep, 60);
+  if (window.tbsPush?.state?.() === "off") await window.tbsPush.ensure(true);
+  toast(window.tbsPush?.state?.() === "denied" ? "Sonido activo. Los avisos están bloqueados: actívalos en los ajustes del navegador para este sitio." : "Sonido y avisos activos 🔔");
+  soundLabel();
 };
 let titleTimer;
 function flashTitle(msg) {
@@ -309,7 +305,7 @@ function render(force = false) {
       ${show("prep") ? group("Confirmados · por preparar", by(["confirmado"])) : ""}
       ${show("horno") ? group("En preparación", by(["preparando"])) : ""}
       ${show("salida") ? group("Listos y en camino", by(["listo", "en_camino"])) : ""}`}
-      ${!active.length ? `<div class="panel"><p class="muted">No hay pedidos en curso. Cuando entre uno, aparecerá aquí ${S.sound ? "y sonará" : "(el sonido está apagado; tócalo arriba para encenderlo)"}.</p></div>` : ""}
+      ${!active.length ? `<div class="panel"><p class="muted">No hay pedidos en curso. Cuando entre uno, aparecerá aquí y sonará.</p></div>` : ""}
       ${unpaid.length ? `<details style="margin-top:18px" data-more="unpaid"${isOpenMore("unpaid") ? " open" : ""}><summary class="muted">Pedidos sin pagar en las últimas 2 horas (${unpaid.length})</summary><div class="cards" style="margin-top:10px">${unpaid.map(card).join("")}</div></details>` : ""}`;
   } else if (S.tab === "agenda") {
     const list = agenda.sort((a, b) => new Date(a.scheduled_for) - new Date(b.scheduled_for));
