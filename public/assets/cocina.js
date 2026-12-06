@@ -5,6 +5,7 @@ import { requireLogin, loginHTML } from "./auth.js";
 import { renderManual, manualIncoming } from "./manual.js?v=17";
 import { renderQuotes } from "./cotizaciones.js";
 import { renderRecipes } from "./recetas.js?v=1";
+import { mobileTables } from "./mtables.js?v=2";
 
 $("#loginSlot").innerHTML = loginHTML("Panel de cocina");
 
@@ -37,6 +38,100 @@ requireLogin(async (user) => {
 });
 
 $$(".tabs [data-tab]").forEach((b) => b.addEventListener("click", () => { S.tab = b.dataset.tab; S.editing = null; render(); }));
+
+mobileTables($("#view"));
+// ---------- celular: barra fija abajo + hoja "Más" (en la computadora se ven las pestañas de siempre) ----------
+const MOBILE = matchMedia("(max-width: 700px)");
+const MAS_TABS = ["historial", "recetas", "motorizados", "cotizaciones", "ajustes"];
+function mobileSetup() {
+  const on = MOBILE.matches && !$("#app").hidden;
+  document.body.classList.toggle("has-mnav", on);
+  $("#mnav").hidden = !on;
+  if (!on) closeSheet();
+}
+MOBILE.addEventListener?.("change", () => { mobileSetup(); render(); });
+$$("#mnav [data-m]").forEach((b) => b.addEventListener("click", () => {
+  const m = b.dataset.m;
+  if (m === "mas") { openSheet(); return; }
+  if (m === S.tab) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  S.tab = m; S.editing = null; closeSheet(); render(); window.scrollTo(0, 0);
+}));
+function mobileNavState() {
+  $$("#mnav [data-m]").forEach((b) => {
+    const cur = b.dataset.m === S.tab || (b.dataset.m === "mas" && MAS_TABS.includes(S.tab));
+    if (cur) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  [["#cntActive", "#mCntActive"], ["#cntAgenda", "#mCntAgenda"]].forEach(([a, b]) => { $(b).hidden = $(a).hidden; $(b).textContent = $(a).textContent; });
+}
+const SHEET_ICO = { historial: "🕘", recetas: "📖", motorizados: "🛵", cotizaciones: "🧾", ajustes: "🏪" };
+function openSheet() {
+  const s = S.settings || {};
+  const items = [
+    ["historial", "Historial", "Entregados y cancelados de 3 días"],
+    ["recetas", "Recetas", "Modo cocina, paso a paso"],
+    ["motorizados", "Motorizados", "Quién está activo"],
+    ...(!$("#tabQuotes").hidden ? [["cotizaciones", "Cotizaciones", "Eventos y pedidos grandes"]] : []),
+    ["ajustes", "Tienda y horario", s.store_open ? "Abierta · recibiendo pedidos" : "Cerrada"],
+  ];
+  $("#msheetBody").innerHTML = `
+    <div class="msheet-list">${items.map(([t, n, d]) => `<button type="button" data-goto="${t}"${S.tab === t ? ' aria-current="page"' : ""}><span class="mi" aria-hidden="true">${SHEET_ICO[t]}</span><span class="mt"><b>${n}</b><small>${esc(d)}</small></span><span class="mchev" aria-hidden="true">›</span></button>`).join("")}
+      ${!$("#toMaster").hidden ? `<a href="/master"><span class="mi" aria-hidden="true">📊</span><span class="mt"><b>Panel master</b><small>Ventas, gastos, menú y costos</small></span><span class="mchev" aria-hidden="true">›</span></a>` : ""}</div>
+    <label class="msheet-sw"><span class="mt"><b>Sonido de pedidos</b><small>${!S.sound ? "Apagado" : audioReady() ? "Suena cuando entra un pedido" : "Toca para activarlo en este celular"}</small></span><input type="checkbox" role="switch" id="mSound"${S.sound && audioReady() ? " checked" : ""}><i aria-hidden="true"></i></label>
+    ${$("#bell") || ($("#installApp") && !$("#installApp").hidden) ? `<div class="msheet-list">${$("#bell") ? `<button type="button" data-proxy="bell"><span class="mi" aria-hidden="true">🔔</span><span class="mt"><b>Avisos en el celular</b><small>${esc($("#bell").textContent.replace(/^🔔\s*/, ""))}</small></span><span class="mchev" aria-hidden="true">›</span></button>` : ""}${$("#installApp") && !$("#installApp").hidden ? `<button type="button" data-proxy="installApp"><span class="mi" aria-hidden="true">📲</span><span class="mt"><b>Instalar como app</b><small>Abre Cocina desde la pantalla de inicio</small></span><span class="mchev" aria-hidden="true">›</span></button>` : ""}</div>` : ""}
+    <div class="msheet-acct"><span class="mav" aria-hidden="true">${esc(($("#whoami").textContent || "?").trim()[0] || "?").toUpperCase()}</span><span class="mwho">${esc($("#whoami").textContent || "")}</span>
+      ${!$("#setPass").hidden ? `<button type="button" class="btn small" data-proxy="setPass">Contraseña</button>` : ""}<button type="button" class="btn small ghost danger" data-proxy="logout">Salir</button></div>`;
+  const sh = $("#msheet"); sh.hidden = false;
+  requestAnimationFrame(() => sh.classList.add("on"));
+  document.body.classList.add("sheet-open");
+}
+function closeSheet() {
+  const sh = $("#msheet"); if (!sh || sh.hidden) return;
+  sh.classList.remove("on"); document.body.classList.remove("sheet-open");
+  setTimeout(() => { if (!sh.classList.contains("on")) sh.hidden = true; }, 220);
+}
+$("#msheet").addEventListener("click", (e) => {
+  if (e.target.closest("[data-close]")) { closeSheet(); return; }
+  const g = e.target.closest("[data-goto]");
+  if (g) { S.tab = g.dataset.goto; S.editing = null; closeSheet(); render(); window.scrollTo(0, 0); return; }
+  const p = e.target.closest("[data-proxy]");
+  if (p) { closeSheet(); $("#" + p.dataset.proxy).click(); if (p.dataset.proxy === "setPass") setTimeout(() => $("#passBox")?.scrollIntoView({ block: "center" }), 50); }
+});
+$("#msheet").addEventListener("change", (e) => {
+  if (e.target.id !== "mSound") return;
+  const want = e.target.checked;
+  if (want !== (S.sound && audioReady())) $("#sound").click();
+  setTimeout(() => { if ($("#msheet").classList.contains("on")) openSheet(); }, 120);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
+// filtros por etapa (solo celular) y "Por hacer": lo que hay que preparar, sumado
+const STAGES = [["todos", "Todos", null], ["pago", "Por pagar", ["por_confirmar"]], ["prep", "Por preparar", ["confirmado"]], ["horno", "Preparando", ["preparando"]], ["salida", "Listos y en camino", ["listo", "en_camino"]]];
+function stageChips(active) {
+  if (!STAGES.some(([k]) => k === S.stage)) S.stage = "todos";
+  return `<div class="mstages" role="tablist" aria-label="Etapa">${STAGES.map(([k, n, st]) => {
+    const c = st ? active.filter((o) => st.includes(o.status)).length : active.length;
+    return `<button type="button" role="tab" data-stage="${k}" aria-selected="${S.stage === k}"${c || k === "todos" ? "" : " disabled"}>${n}<span>${c}</span></button>`;
+  }).join("")}</div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-stage]"); if (!b) return;
+  S.stage = b.dataset.stage; render();
+  const sel = document.querySelector(`.mstages [data-stage="${S.stage}"]`), row = sel?.parentElement;
+  if (row) row.scrollLeft = sel.offsetLeft - (row.clientWidth - sel.offsetWidth) / 2;
+});
+function sumItems(list) {
+  const sum = new Map();
+  list.forEach((o) => o.order_items.forEach((i) => {
+    const m = String(i.name).match(/^(.*?) \(([^()]*)\)$/);
+    const n = m ? `${m[1]} · ${m[2]}` : String(i.name);
+    sum.set(n, (sum.get(n) || 0) + Number(i.quantity || 0));
+  }));
+  return [...sum].sort((a, b) => b[1] - a[1]);
+}
+function todoStrip(list, title) {
+  const it = sumItems(list); if (!it.length) return "";
+  return `<div class="mtodo"><h3>${esc(title)}</h3><div class="mtodo-row">${it.map(([n, q]) => `<span><b>${q}</b>${esc(n)}</span>`).join("")}</div></div>`;
+}
 
 // ---------- ubicación del cliente que llega desde el mapa de WhatsApp ----------
 // La extensión de Chrome "TBS · Mapas de WhatsApp" abre /cocina?ubicacion=<enlace> o, si Cocina ya está abierta,
@@ -183,6 +278,7 @@ function render(force = false) {
   const agenda = S.orders.filter((o) => isAgenda(o) || (o.scheduled_for && o.status === "pendiente_pago" && new Date(o.scheduled_for) > new Date()));
   const ca = $("#cntActive"); ca.hidden = !active.length; ca.textContent = active.length;
   const cg = $("#cntAgenda"); const agPaid = agenda.filter((o) => o.status !== "pendiente_pago").length; cg.hidden = !agPaid; cg.textContent = agPaid;
+  mobileSetup(); mobileNavState();
 
   const v = $("#view");
   // el formulario de pedido por WhatsApp no se redibuja con cada actualización
@@ -200,6 +296,7 @@ function render(force = false) {
     const sales = S.orders.filter((o) => o.payment_status === "pagado" && o.status !== "cancelado" && isToday(o.paid_at)).reduce((s, o) => s + Number(o.subtotal), 0);
     const unpaid = S.orders.filter((o) => o.status === "pendiente_pago" && !o.scheduled_for && Date.now() - new Date(o.created_at) < 2 * 3600000);
     const by = (st) => active.filter((o) => st.includes(o.status)).sort((a, b) => new Date(a.eta) - new Date(b.eta));
+    const show = (k) => !MOBILE.matches || !S.stage || S.stage === "todos" || S.stage === k;
     v.innerHTML = `
       <div class="stats"><div><b>${active.length}</b>en curso</div><div><b>${done.length}</b>entregados hoy</div><div><b>${money(sales)}</b>vendido hoy en productos</div>
         <div class="view-toggle" role="group" aria-label="Vista"><button type="button" data-view="lista" aria-pressed="${!boardOn()}">☰ Lista</button><button type="button" data-view="tablero" aria-pressed="${boardOn()}">▦ Tablero</button></div></div>
@@ -207,18 +304,22 @@ function render(force = false) {
         ["Por preparar", by(["por_confirmar", "confirmado"]), "prep", "Todo al día ✨"], ["Preparando", by(["preparando"]), "cook", "Nada en el horno"],
         ["Listo", by(["listo"]), "ready", "Nada esperando"], ["En camino", by(["en_camino"]), "road", "Nada en camino 🛵"],
       ].map(([t, l, k, empty]) => `<section class="bcol bcol-${k}" aria-label="${t}"><h2 class="bcol-h"><i aria-hidden="true"></i>${t}<span>${l.length}</span></h2>${l.length ? bundle(l).map(card).join("") : `<p class="bcol-empty">${empty}</p>`}</section>`).join("")}</div>` : `
-      ${group("Por confirmar pago", by(["por_confirmar"]))}
-      ${group("Confirmados · por preparar", by(["confirmado"]))}
-      ${group("En preparación", by(["preparando"]))}
-      ${group("Listos y en camino", by(["listo", "en_camino"]))}`}
+      ${MOBILE.matches && active.length ? stageChips(active) + (S.stage === "prep" ? todoStrip(by(["confirmado"]), "Por preparar") : S.stage === "horno" ? todoStrip(by(["preparando"]), "En el horno") : ["todos", undefined].includes(S.stage) ? todoStrip(by(["confirmado", "preparando"]), "Por hacer") : "") : ""}
+      ${show("pago") ? group("Por confirmar pago", by(["por_confirmar"])) : ""}
+      ${show("prep") ? group("Confirmados · por preparar", by(["confirmado"])) : ""}
+      ${show("horno") ? group("En preparación", by(["preparando"])) : ""}
+      ${show("salida") ? group("Listos y en camino", by(["listo", "en_camino"])) : ""}`}
       ${!active.length ? `<div class="panel"><p class="muted">No hay pedidos en curso. Cuando entre uno, aparecerá aquí ${S.sound ? "y sonará" : "(el sonido está apagado; tócalo arriba para encenderlo)"}.</p></div>` : ""}
       ${unpaid.length ? `<details style="margin-top:18px" data-more="unpaid"${isOpenMore("unpaid") ? " open" : ""}><summary class="muted">Pedidos sin pagar en las últimas 2 horas (${unpaid.length})</summary><div class="cards" style="margin-top:10px">${unpaid.map(card).join("")}</div></details>` : ""}`;
   } else if (S.tab === "agenda") {
     const list = agenda.sort((a, b) => new Date(a.scheduled_for) - new Date(b.scheduled_for));
     const days = {};
     list.forEach((o) => { const k = new Date(o.scheduled_for).toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Guayaquil" }); (days[k] ||= []).push(o); });
-    v.innerHTML = Object.keys(days).length
-      ? Object.entries(days).map(([d, os]) => group(d, os)).join("")
+    const dk = Object.keys(days);
+    const short = (os) => new Date(os[0].scheduled_for).toLocaleDateString("es-EC", { weekday: "short", day: "numeric", timeZone: "America/Guayaquil" });
+    v.innerHTML = dk.length
+      ? `<div class="mdays" aria-label="Días con entregas">${dk.map((d, n) => `<a href="#dia-${n}"><span>${esc(short(days[d]))}</span><b>${days[d].length}</b></a>`).join("")}</div>`
+        + Object.entries(days).map(([d, os], n) => `<div class="agday" id="dia-${n}"><h2 class="group-title">${esc(d)}</h2>${todoStrip(os.filter((o) => o.status !== "pendiente_pago"), "Producir")}<div class="cards">${bundle(os).map(card).join("")}</div></div>`).join("")
       : `<div class="panel"><p class="muted">No hay entregas agendadas para más adelante. Los pedidos agendados pasan a «Pedidos» ${AGENDA_HOURS} horas antes de su hora.</p></div>`;
   } else if (S.tab === "historial") {
     const list = S.orders.filter((o) => ["entregado", "cancelado"].includes(o.status));

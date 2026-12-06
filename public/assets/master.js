@@ -7,6 +7,7 @@ import { costos } from "./costos.js";
 import { renderQuotes } from "./cotizaciones.js";
 import { renderGastos } from "./gastos.js?v=1";
 import { renderMuro } from "./muro.js?v=2";
+import { mobileTables } from "./mtables.js?v=2";
 
 $("#loginSlot").innerHTML = loginHTML("Panel master");
 const todayGye = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
@@ -26,8 +27,66 @@ requireLogin(async (user) => {
 });
 $$(".tabs [data-tab]").forEach((b) => b.addEventListener("click", () => { S.tab = b.dataset.tab; render(); }));
 
+mobileTables($("#view"));
+// ---------- celular: barra fija abajo + hoja "Más" (en la computadora, las pestañas de siempre) ----------
+const MOBILE = matchMedia("(max-width: 700px)");
+const MAIN_TABS = ["ventas", "gastos", "nuevo", "menu"];
+const MAS_ICO = { cotizaciones: "🧾", costos: "🧮", motorizados: "🛵", accesos: "🔑", clientes: "⭐", mil: "🥫", muro: "📸", resenas: "💬", horarios: "🕘", ajustes: "⚙️" };
+const MAS_SUB = { cotizaciones: "Eventos y pedidos grandes", costos: "Recetas, insumos y márgenes", motorizados: "Pagos y entregas", accesos: "Quién entra a cocina", clientes: "Cuentas y sellos", mil: "Pedidos de latas", muro: "Fotos de clientes", resenas: "Aprobar reseñas", horarios: "Días, horas y feriados", ajustes: "Tienda, envíos y pagos" };
+function mobileSetup() {
+  const on = MOBILE.matches && !$("#app").hidden && !$(".tabs").hidden;
+  document.body.classList.toggle("has-mnav", on);
+  $("#mnav").hidden = !on;
+  if (!on) closeSheet();
+  $$("#mnav [data-m]").forEach((b) => {
+    const cur = b.dataset.m === S.tab || (b.dataset.m === "mas" && !MAIN_TABS.includes(S.tab));
+    if (cur) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  const cnt = (id) => { const c = $(id); return c && !c.hidden ? Number(c.textContent) || 0 : 0; };
+  const e = $("#mCntExp"); e.hidden = !cnt("#cntExp"); e.textContent = cnt("#cntExp");
+  const m = cnt("#cntMil") + cnt("#cntRev"), mm = $("#mCntMas"); mm.hidden = !m; mm.textContent = m;
+}
+MOBILE.addEventListener?.("change", mobileSetup);
+new MutationObserver(mobileSetup).observe($(".tabs"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+$$("#mnav [data-m]").forEach((b) => b.addEventListener("click", () => {
+  const m = b.dataset.m;
+  if (m === "mas") { openSheet(); return; }
+  if (m === S.tab) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  S.tab = m; closeSheet(); render(); window.scrollTo(0, 0);
+}));
+function openSheet() {
+  const tabs = $$(".tabs [data-tab]").filter((b) => !MAIN_TABS.includes(b.dataset.tab) && !b.hidden);
+  const label = (b) => esc([...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim());
+  const count = (b) => { const c = b.querySelector(".count"); return c && !c.hidden && c.textContent ? `<i class="mbadge">${esc(c.textContent)}</i>` : ""; };
+  const who = $("#whoami").textContent || "";
+  $("#msheetBody").innerHTML = `
+    <div class="msheet-list">${tabs.map((b) => `<button type="button" data-goto="${b.dataset.tab}"${S.tab === b.dataset.tab ? ' aria-current="page"' : ""}><span class="mi" aria-hidden="true">${MAS_ICO[b.dataset.tab] || "•"}</span><span class="mt"><b>${label(b)}</b><small>${MAS_SUB[b.dataset.tab] || ""}</small></span>${count(b)}<span class="mchev" aria-hidden="true">›</span></button>`).join("")}</div>
+    <div class="msheet-list"><a href="/cocina"><span class="mi" aria-hidden="true">👩‍🍳</span><span class="mt"><b>Ir a cocina</b><small>Pedidos en curso y agenda</small></span><span class="mchev" aria-hidden="true">›</span></a>
+      ${$("#bell") ? `<button type="button" data-proxy="bell"><span class="mi" aria-hidden="true">🔔</span><span class="mt"><b>Avisos en el celular</b><small>${esc($("#bell").textContent.replace(/^🔔\s*/, ""))}</small></span><span class="mchev" aria-hidden="true">›</span></button>` : ""}
+      ${$("#installApp") && !$("#installApp").hidden ? `<button type="button" data-proxy="installApp"><span class="mi" aria-hidden="true">📲</span><span class="mt"><b>Instalar como app</b><small>Abre Master desde la pantalla de inicio</small></span><span class="mchev" aria-hidden="true">›</span></button>` : ""}</div>
+    <div class="msheet-acct"><span class="mav" aria-hidden="true">${esc((who.trim()[0] || "?").toUpperCase())}</span><span class="mwho">${esc(who)}</span>
+      ${!$("#setPass").hidden ? `<button type="button" class="btn small" data-proxy="setPass">Contraseña</button>` : ""}<button type="button" class="btn small ghost danger" data-proxy="logout">Salir</button></div>`;
+  const sh = $("#msheet"); sh.hidden = false;
+  requestAnimationFrame(() => sh.classList.add("on"));
+  document.body.classList.add("sheet-open");
+}
+function closeSheet() {
+  const sh = $("#msheet"); if (!sh || sh.hidden) return;
+  sh.classList.remove("on"); document.body.classList.remove("sheet-open");
+  setTimeout(() => { if (!sh.classList.contains("on")) sh.hidden = true; }, 220);
+}
+$("#msheet").addEventListener("click", (e) => {
+  if (e.target.closest("[data-close]")) { closeSheet(); return; }
+  const g = e.target.closest("[data-goto]");
+  if (g) { S.tab = g.dataset.goto; closeSheet(); render(); window.scrollTo(0, 0); return; }
+  const p = e.target.closest("[data-proxy]");
+  if (p) { closeSheet(); $("#" + p.dataset.proxy).click(); if (p.dataset.proxy === "setPass") setTimeout(() => $("#passBox")?.scrollIntoView({ block: "center" }), 50); }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+
 function render() {
   $$(".tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
+  mobileSetup();
   ({ ventas, nuevo: () => renderManual($("#view")), cotizaciones: () => renderQuotes($("#view")), costos, gastos: () => renderGastos($("#view"), { loadSales, presetRange, prevRange, rangeLabel, todayGye, nDays, cap }), motorizados, accesos, menu, clientes, resenas, mil, muro: () => renderMuro($("#view")), horarios, ajustes })[S.tab]();
 }
 
