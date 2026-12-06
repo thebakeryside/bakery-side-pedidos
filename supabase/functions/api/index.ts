@@ -317,10 +317,21 @@ function feeValue(v: unknown) {
   return f;
 }
 const clean = (v: unknown, max = 200) => String(v ?? "").trim().slice(0, max);
+// Ecuador se guarda como 0991234567. Otro país, con su código: +13055551234 (EE. UU.), +34612345678…
+// 10 dígitos que no empiezan con 0 (305 555 1234) se toman como EE. UU./Canadá.
 function normPhone(v: unknown) {
-  let d = String(v ?? "").replace(/\D/g, "");
-  if (d.startsWith("593")) d = "0" + d.slice(3);
-  if (!/^0\d{9}$/.test(d)) fail("Escribe un número de WhatsApp de 10 dígitos, por ejemplo 0991234567.");
+  const raw = String(v ?? "").trim();
+  let d = raw.replace(/\D/g, "");
+  const intl = raw.startsWith("+") || d.startsWith("00");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("593")) d = "0" + d.slice(3).replace(/^0+/, "");
+  else if (!intl && d.length === 9 && d.startsWith("9")) d = "0" + d;
+  else if (!intl && d.length === 10 && !d.startsWith("0")) return "+1" + d;
+  else if (intl || (d.length >= 11 && !d.startsWith("0"))) {
+    if (!/^[1-9]\d{7,14}$/.test(d)) fail("Revisa tu número de WhatsApp: con código de país, por ejemplo +1 305 555 1234.");
+    return "+" + d;
+  }
+  if (!/^0\d{9}$/.test(d)) fail("Escribe un número de WhatsApp de 10 dígitos (0991234567) o con código de país (+1 305 555 1234).");
   return d;
 }
 
@@ -345,7 +356,7 @@ function payphoneParams(o: Record<string, any>, attempt: number, amount?: number
     reference: `The Bakery Side ${o.code}`,
     lang: "es",
     timeZone: -5,
-    ...(o.customer_phone ? { phoneNumber: "+593" + String(o.customer_phone).slice(1) } : {}),
+    ...(o.customer_phone ? { phoneNumber: String(o.customer_phone).startsWith("+") ? String(o.customer_phone) : "+593" + String(o.customer_phone).slice(1) } : {}),
   };
 }
 
