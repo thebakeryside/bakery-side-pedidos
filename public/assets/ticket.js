@@ -1,5 +1,5 @@
 // Ticket de la cuenta como imagen (para mandar por WhatsApp): marca TBS, crema y tinta, Bebas Neue + Archivo.
-// t = { code?, name?, lines: [{ q, name, note?, price, was? }], subtotal, ship: { label, amount? }, total, deposit?, balance?, when? }
+// t = { code?, name?, lines: [{ q, name, note?, price, was? }], subtotal, ship: { label, amount?, was? }, total, deposit?, balance?, when? }
 const C = { crema: "#F6F7DE", tinta: "#1C1714", tostado: "#C68A4E", gris: "#6E655C", linea: "#DCD8C2" };
 const W = 1080, PAD = 72;
 const moneyT = (n) => `$${Number(n || 0).toFixed(2)}`;
@@ -25,7 +25,10 @@ export async function ticketBlob(t) {
   const rows = t.lines.map((l) => ({ ...l, wrapped: wrap(meas, `${l.q} ${l.name}`, descW) }));
   const HEAD = 330, rowsH = rows.reduce((s, r) => s + 34 + r.wrapped.length * 46 + (r.note ? 38 : 0) + 34, 0);
   const extra = 2 + (t.deposit != null ? 2 : 0);
-  const H = HEAD + 150 + 110 + rowsH + extra * 76 + 150 + (t.when ? 60 : 0) + (t.ship.amount === undefined ? 70 : 0) + 230;
+  // ahorro: precios especiales de las líneas + lo que le regalamos del envío
+  const shipSaved = t.ship.was > (t.ship.amount || 0) ? t.ship.was - (t.ship.amount || 0) : 0;
+  const saved = t.lines.reduce((s, l) => s + (l.was > l.price ? l.was - l.price : 0), 0) + shipSaved;
+  const H = HEAD + 150 + 110 + rowsH + extra * 76 + (shipSaved ? 40 : 0) + (saved > 0.005 ? 76 : 0) + 150 + (t.when ? 60 : 0) + (t.ship.amount === undefined ? 70 : 0) + 230;
 
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const x = cv.getContext("2d");
@@ -77,6 +80,17 @@ export async function ticketBlob(t) {
   };
   row("Subtotal", moneyT(t.subtotal));
   row(t.ship.label, t.ship.amount === undefined ? "Por confirmar" : t.ship.amount == null ? "" : t.ship.amount === 0 ? "¡Gratis! 🎁" : moneyT(t.ship.amount));
+  if (shipSaved) {
+    // precio normal del envío tachado, a la izquierda del valor que paga
+    const val = t.ship.amount === 0 ? "¡Gratis! 🎁" : moneyT(t.ship.amount);
+    x.font = `400 34px ${ARC}`; const vw = x.measureText(val).width;
+    x.font = `400 30px ${ARC}`; x.fillStyle = C.gris; x.textAlign = "right";
+    const s = moneyT(t.ship.was), sw = x.measureText(s).width, sx = W - PAD - vw - 18;
+    x.fillText(s, sx, y); x.fillRect(sx - sw, y - 10, sw, 2);
+    y += 40; x.textAlign = "left"; x.fillStyle = C.tostado; x.font = `400 26px ${ARC}`;
+    x.fillText(t.ship.amount === 0 ? "Le regalamos el envío 🎁" : `Le regalamos ${moneyT(shipSaved)} del envío 🎁`, PAD, y);
+  }
+  if (saved > 0.005) row("Usted ahorra", moneyT(saved), { color: C.tostado, font: `700 34px ${ARC}` });
   if (t.deposit != null) { row("Anticipo para reservar", moneyT(t.deposit), { font: `700 34px ${ARC}` }); row("Saldo el día del evento", moneyT(t.balance)); }
 
   // total destacado

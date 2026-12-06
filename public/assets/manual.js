@@ -1,7 +1,7 @@
 // Pedido por WhatsApp: cocina o master lo registran con lo mínimo y le mandan al cliente el enlace de pago
 import { sb, api, $, $$, money, esc, hhmm, when, toast, waLink, waAttrs, openWa, normPhoneEC, fold, localToISO, todayLocal, parseBank } from "./common.js";
 import { createMap } from "./mapa.js";
-import { ticketBlob, shareTicket, envioBlob } from "./ticket.js?v=2";
+import { ticketBlob, shareTicket, envioBlob } from "./ticket.js?v=3";
 
 const SITE = "https://thebakeryside.com";
 const QUICK = [
@@ -638,6 +638,8 @@ const isPickup = () => Boolean($('input[name="mMode"][value="pickup"]')?.checked
 // Envío escrito a mano por cocina (null = el calculado)
 const feeOverride = () => { const v = $("#mFee")?.value.trim(); if (!v || isPickup()) return null; const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) && n >= 0 ? n : null; };
 const freeShip = () => { const m = Number(st.cfg?.free_ship?.min || 0); return !isPickup() && feeOverride() == null && st.quote && m > 0 && subtotal() >= m - 1e-9; };
+// Envío sin la promo: si se regala todo o parte, el cliente ve el ahorro (tachado)
+const shipWas = (fee) => { const full = Number(st.quote?.delivery_fee || 0); return !isPickup() && (freeShip() || feeOverride() === 0) && full > Number(fee || 0) + 1e-9 ? full : 0; };
 const autoFee = () => (st.quote ? (freeShip() ? Number(st.quote.promo_fee ?? 0) : st.quote.delivery_fee) : undefined);
 const feeNow = () => (isPickup() ? 0 : feeOverride() != null ? (st.quote ? feeOverride() : undefined) : autoFee());
 const kId = (k) => Number(String(k).split(":")[0]);
@@ -708,7 +710,8 @@ const payAmount = () => (isDeposit() ? depNow() : subtotal() + (feeNow() || 0));
 function summaryText() {
   const fee = feeNow();
   const lines = [...st.cart].map(([k, q]) => `${q} × ${lName(k)} · ${money(lTotal(k, q))}`).join("\n");
-  const ship = isPickup() ? "Retira en nuestra cocina" : (freeShip() || feeOverride() === 0) && !(fee > 0) ? "Envío: ¡gratis! 🎁" : `Envío: ${money(fee || 0)}`;
+  const was = shipWas(fee), saved = was ? ` (antes ${money(was)}, le regalamos ${money(was - (fee || 0))} 🎁)` : "";
+  const ship = isPickup() ? "Retira en nuestra cocina" : (freeShip() || feeOverride() === 0) && !(fee > 0) ? `Envío: ¡gratis! 🎁${was ? ` (antes ${money(was)})` : ""}` : `Envío: ${money(fee || 0)}${saved}`;
   const dep = isDeposit() ? `\nAnticipo para reservar: ${money(depNow())}\nSaldo el día del evento: ${money(Math.max(subtotal() + (fee || 0) - depNow(), 0))}` : "";
   return `Este es el detalle de su pedido en The Bakery Side 🧁\n\n${lines}\n\nSubtotal: ${money(subtotal())}\n${ship}\nTotal: ${money(subtotal() + (fee || 0))}${dep}`;
 }
@@ -733,7 +736,8 @@ function ticketData(extra = {}) {
     return { q, name: lName(k), price: tot };
   });
   const free = (freeShip() || feeOverride() === 0) && !(fee > 0);
-  const ship = isPickup() ? { label: "Retira en nuestra cocina", amount: null } : { label: "Envío", amount: fee == null ? undefined : free ? 0 : fee };
+  const was = fee == null ? 0 : shipWas(free ? 0 : fee);
+  const ship = isPickup() ? { label: "Retira en nuestra cocina", amount: null } : { label: "Envío", amount: fee == null ? undefined : free ? 0 : fee, ...(was ? { was } : {}) };
   const total = subtotal() + (fee || 0);
   return { name: ($("#mName")?.value || "").trim().split(/\s+/)[0] || "", lines, subtotal: subtotal(), ship, total,
     ...(isDeposit() ? { deposit: depNow(), balance: Math.max(total - depNow(), 0) } : {}), ...extra };
@@ -948,7 +952,8 @@ function done(res, body, paid, delivered = false) {
     </div>`;
   $("#mCopy").onclick = () => copy(msg);
   const tkData = ticketData({ code: res.code, total: Number(res.total), when: (whenTxt.split("\n")[0] || "").replace(/:\s*https?:\S+/, ""),
-    ...(body.pickup ? {} : { ship: { label: "Envío", amount: res.delivery_promo && !Number(res.delivery_fee) ? 0 : Number(res.delivery_fee) } }) });
+    ...(body.pickup ? {} : { ship: (() => { const a = res.delivery_promo && !Number(res.delivery_fee) ? 0 : Number(res.delivery_fee); const full = Number(st.quote?.delivery_fee || 0);
+      return { label: "Envío", amount: a, ...(res.delivery_promo && full > a + 1e-9 ? { was: full } : {}) }; })() }) });
   $("#mTicket").onclick = () => sendTicket($("#mTicket"), tkData);
   $("#mNew").onclick = () => { $("#mDone").innerHTML = ""; renderManual($("#mDone").parentElement); };
   scrollTo(0, 0);
