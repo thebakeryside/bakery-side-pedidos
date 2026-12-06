@@ -947,3 +947,9 @@ body.panel header.panel-top .hbell i { position: absolute; top: 6px; right: 6px;
 body.panel header.panel-top .hbell[data-warn="1"] i { opacity: 1; transform: none; animation: hbell 2.4s ease-in-out infinite; }
 @keyframes hbell { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { body.panel header.panel-top .hbell[data-warn="1"] i { animation: none; } }
+/* Pedido WhatsApp en el celular: la barra del total va encima de la barra de navegación */
+@media (max-width: 700px) {
+  body.has-mnav .mbar { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); border-radius: 14px; margin-inline: -4px; }
+  body.has-mnav .mbar #mBarImg { font-size: 14px; padding-inline: 12px; }
+}
+@media (max-width: 700px) { body.has-mnav .mbar [data-draft] { display: none; } }

@@ -1,7 +1,7 @@
 // Pedido por WhatsApp: cocina o master lo registran con lo mínimo y le mandan al cliente el enlace de pago
 import { sb, api, $, $$, money, esc, hhmm, when, toast, waLink, waAttrs, openWa, normPhoneEC, fold, localToISO, todayLocal, parseBank } from "./common.js";
 import { createMap } from "./mapa.js";
-import { ticketBlob, shareTicket } from "./ticket.js?v=1";
+import { ticketBlob, shareTicket, envioBlob } from "./ticket.js?v=2";
 
 const SITE = "https://thebakeryside.com";
 const QUICK = [
@@ -390,9 +390,22 @@ export async function renderManual(view, draft = null) {
       </section>
       </aside>
     </form>
-    <div class="mbar" id="mBar" hidden><span class="tabnum" id="mBarTot"></span><button class="btn small" type="button" id="mBarCopy" hidden title="Copiar el resumen para WhatsApp">Copiar</button><button class="btn small" type="button" data-draft>Guardar</button><button class="btn small primary" type="button" id="mBarGo">Registrar</button></div>
+    <div class="mbar" id="mBar" hidden><span class="tabnum" id="mBarTot"></span><button class="btn small primary" type="button" id="mBarImg" title="Mandar al cliente una foto con el envío o el total">📸 Foto</button><button class="btn small" type="button" id="mBarCopy" hidden title="Copiar el resumen para WhatsApp">Copiar</button><button class="btn small" type="button" data-draft>Guardar</button><button class="btn small" type="button" id="mBarGo">Registrar</button></div>
     <div id="mDone"></div>`;
   $("#mBarGo").onclick = () => $("#mGo").click();
+  // Foto para el cliente: con productos, la cuenta completa (envío "por confirmar" si aún no hay ubicación); sin productos, solo el envío
+  $("#mBarImg").onclick = async () => {
+    const b = $("#mBarImg");
+    if (st.cart.size) return sendTicket(b, ticketData());
+    if (!st.quote) return toast("Marque la ubicación del cliente o agregue productos.");
+    const old = b.textContent; b.disabled = true; b.textContent = "Preparando…";
+    try {
+      const fee = feeNow();
+      const blob = await envioBlob({ fee, km: st.quote.distance_km, free: fee === 0, place: st.locLabel || ($("#mAddr")?.value || "").trim() });
+      await shareTicket(blob, "envio-the-bakery-side.png", toast);
+    } catch (e) { toast("No se pudo crear la imagen: " + e.message); }
+    b.disabled = false; b.textContent = old;
+  };
   $("#mBarCopy").onclick = () => { const ph = custPhone(); if (ph) openWa(ph, summaryText()); else copy(summaryText()); };
   // al escribir o pegar el número aparecen los botones para enviar directo
   $("#mPhone").addEventListener("input", () => { drawCopy(); barCopyLabel(); });
@@ -647,7 +660,15 @@ function drawSum() {
   // un borrador abierto se va actualizando solo mientras se edita
   if (st.draftId && !st.saving) { clearTimeout(st.autoT); st.autoT = setTimeout(() => { if (st.draftId && $("#mForm") && !$("#mForm").hidden) storeDraft(); }, 800); }
   if ($("#mBarCopy")) { $("#mBarCopy").hidden = !(st.cart.size && fee != null); barCopyLabel(); }
-  if ($("#mBar")) { $("#mBar").hidden = !lines.length; $("#mBarTot").innerHTML = `<em>Total</em> <b>${money(t)}</b>${isDeposit() ? `<em> · anticipo ${money(depNow())}</em>` : ""}`; }
+  if ($("#mBar")) {
+    // la barra aparece apenas hay productos o un envío calculado: así se puede mandar la foto rápido
+    const shipOnly = !lines.length && st.quote && !isPickup();
+    $("#mBar").hidden = !lines.length && !shipOnly;
+    $("#mBarTot").innerHTML = shipOnly ? `<em>Envío</em> <b>${fee === 0 ? "gratis" : money(fee)}</b> <em>· ${st.quote.distance_km.toFixed(1)} km</em>`
+      : `<em>${fee == null && !isPickup() ? "Productos" : "Total"}</em> <b>${money(t)}</b>${fee == null && !isPickup() ? "<em> + envío</em>" : ""}${isDeposit() ? `<em> · anticipo ${money(depNow())}</em>` : ""}`;
+    if ($("#mBarGo")) $("#mBarGo").hidden = !lines.length;
+    if ($("#mBarImg")) $("#mBarImg").textContent = lines.length ? "📸 Cuenta" : "📸 Envío";
+  }
   drawSteps(); drawLoc();
   $("#mGo").textContent = lines.length && fee != null ? (isDone() ? (pastDay() && pastDay() !== todayStr() ? `Registrar venta del ${dayShort(pastDay())} · ${money(t)}` : `Registrar como entregado · ${money(t)}`) : isDeposit() ? `Registrar evento · anticipo ${money(depNow())}` : paid ? `Registrar pedido pagado · ${money(t)}` : `Registrar y crear enlace · ${money(t)}`) : "Registrar pedido";
 }
@@ -682,7 +703,7 @@ function ticketData(extra = {}) {
     return { q, name: lName(k), price: tot };
   });
   const free = (freeShip() || feeOverride() === 0) && !(fee > 0);
-  const ship = isPickup() ? { label: "Retira en nuestra cocina", amount: null } : { label: "Envío", amount: free ? 0 : fee || 0 };
+  const ship = isPickup() ? { label: "Retira en nuestra cocina", amount: null } : { label: "Envío", amount: fee == null ? undefined : free ? 0 : fee };
   const total = subtotal() + (fee || 0);
   return { name: ($("#mName")?.value || "").trim().split(/\s+/)[0] || "", lines, subtotal: subtotal(), ship, total,
     ...(isDeposit() ? { deposit: depNow(), balance: Math.max(total - depNow(), 0) } : {}), ...extra };
