@@ -25,7 +25,7 @@ export async function ticketBlob(t) {
   const rows = t.lines.map((l) => ({ ...l, wrapped: wrap(meas, `${l.q} ${l.name}`, descW) }));
   const HEAD = 330, rowsH = rows.reduce((s, r) => s + 34 + r.wrapped.length * 46 + (r.note ? 38 : 0) + 34, 0);
   const extra = 2 + (t.deposit != null ? 2 : 0);
-  const H = HEAD + 150 + 110 + rowsH + extra * 76 + 150 + (t.when ? 60 : 0) + 230;
+  const H = HEAD + 150 + 110 + rowsH + extra * 76 + 150 + (t.when ? 60 : 0) + (t.ship.amount === undefined ? 70 : 0) + 230;
 
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const x = cv.getContext("2d");
@@ -76,15 +76,17 @@ export async function ticketBlob(t) {
     x.textAlign = "right"; x.fillText(val, W - PAD, y);
   };
   row("Subtotal", moneyT(t.subtotal));
-  row(t.ship.label, t.ship.amount == null ? "" : t.ship.amount === 0 ? "¡Gratis! 🎁" : moneyT(t.ship.amount));
+  row(t.ship.label, t.ship.amount === undefined ? "Por confirmar" : t.ship.amount == null ? "" : t.ship.amount === 0 ? "¡Gratis! 🎁" : moneyT(t.ship.amount));
   if (t.deposit != null) { row("Anticipo para reservar", moneyT(t.deposit), { font: `700 34px ${ARC}` }); row("Saldo el día del evento", moneyT(t.balance)); }
 
   // total destacado
   y += 50;
   x.fillStyle = C.tinta; const bh = 120; x.beginPath(); x.roundRect(PAD - 20, y, W - (PAD - 20) * 2, bh, 22); x.fill();
-  x.fillStyle = C.crema; x.textAlign = "left"; x.font = `400 56px ${BEB}`; x.fillText("TOTAL A PAGAR", PAD + 16, y + 80);
+  x.fillStyle = C.crema; x.textAlign = "left"; x.font = `400 56px ${BEB}`; x.fillText(t.ship.amount === undefined ? "PRODUCTOS" : "TOTAL A PAGAR", PAD + 16, y + 80);
   x.fillStyle = C.tostado; x.textAlign = "right"; x.font = `400 76px ${BEB}`; x.fillText(moneyT(t.deposit != null ? t.deposit : t.total), W - PAD - 16, y + 86);
+  if (t.ship.amount === undefined) { y += bh + 44; x.textAlign = "center"; x.fillStyle = C.gris; x.font = `400 28px ${ARC}`; x.fillText("+ envío según su ubicación (envíenos su ubicación por WhatsApp)", W / 2, y); y -= bh + 44; }
   y += bh;
+  if (t.ship.amount === undefined) y += 70;
   if (t.when) { y += 60; x.textAlign = "center"; x.fillStyle = C.tinta; x.font = `600 30px ${ARC}`; x.fillText(t.when, W / 2, y); }
 
   // pie con borde de ticket
@@ -97,6 +99,33 @@ export async function ticketBlob(t) {
   x.fillStyle = C.tinta; const z = 24;
   x.beginPath(); x.moveTo(0, H); for (let i = 0; i <= W / z; i++) { x.lineTo(i * z + z / 2, H - 16); x.lineTo((i + 1) * z, H); } x.closePath(); x.fill();
 
+  return new Promise((ok) => cv.toBlob(ok, "image/png"));
+}
+
+// Solo el costo de envío (cuando el cliente pregunta "¿cuánto es el delivery?" antes de elegir)
+// e = { fee, km, free?, place? }
+export async function envioBlob(e) {
+  try { await Promise.all([document.fonts.load('400 60px "Bebas Neue"'), document.fonts.load('400 34px "Archivo"'), document.fonts.load('700 34px "Archivo"')]); } catch {}
+  const logo = await img("/assets/brand/tbs-crema.svg");
+  const BEB = '"Bebas Neue", Impact, sans-serif', ARC = '"Archivo", system-ui, sans-serif';
+  const H = 1080, cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const x = cv.getContext("2d");
+  x.fillStyle = C.crema; x.fillRect(0, 0, W, H);
+  x.fillStyle = C.tinta; x.fillRect(0, 0, W, 300);
+  if (logo) { const lh = 110, lw = lh * 390.2 / 210.8; x.drawImage(logo, (W - lw) / 2, 60, lw, lh); }
+  x.fillStyle = "rgba(246,247,222,.7)"; x.textAlign = "center"; x.font = `400 26px ${ARC}`;
+  x.fillText("Postres y regalos a domicilio · Guayaquil y Samborondón", W / 2, 240);
+  x.fillStyle = C.tostado; x.font = `400 64px ${BEB}`; x.fillText("COSTO DE ENVÍO", W / 2, 420);
+  x.fillStyle = C.tinta; x.font = `400 230px ${BEB}`;
+  x.fillText(e.free ? "¡GRATIS!" : moneyT(e.fee), W / 2, 640);
+  x.fillStyle = C.gris; x.font = `400 34px ${ARC}`;
+  x.fillText(`Hasta su ubicación · ${Number(e.km || 0).toFixed(1)} km`, W / 2, 720);
+  if (e.place) { x.font = `400 28px ${ARC}`; wrap(x, e.place, W - PAD * 2).slice(0, 2).forEach((l, i) => x.fillText(l, W / 2, 776 + i * 38)); }
+  x.fillStyle = C.tinta; x.font = `400 32px ${ARC}`;
+  x.fillText("Escríbanos qué postres desea y le pasamos el total 🤍", W / 2, 920);
+  x.fillStyle = C.gris; x.font = `400 26px ${ARC}`; x.fillText("thebakeryside.com  ·  @thebakeryside", W / 2, 975);
+  x.fillStyle = C.tinta; const z = 24;
+  x.beginPath(); x.moveTo(0, H); for (let i = 0; i <= W / z; i++) { x.lineTo(i * z + z / 2, H - 16); x.lineTo((i + 1) * z, H); } x.closePath(); x.fill();
   return new Promise((ok) => cv.toBlob(ok, "image/png"));
 }
 
