@@ -7,11 +7,12 @@ import { costos } from "./costos.js";
 import { renderQuotes } from "./cotizaciones.js";
 import { renderGastos } from "./gastos.js?v=1";
 import { renderMuro } from "./muro.js?v=2";
-import { mobileTables } from "./mtables.js?v=2";
+import { mobileTables } from "./mtables.js?v=4";
+import { themePref, setTheme } from "./theme.js?v=1";
 
 $("#loginSlot").innerHTML = loginHTML("Panel master");
 const todayGye = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
-const S = { tab: "ventas", mode: "mes", month: todayGye().slice(0, 7), day: todayGye() };
+const S = { tab: matchMedia("(max-width: 700px)").matches ? "inicio" : "ventas", mode: "mes", month: todayGye().slice(0, 7), day: todayGye() };
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString("es-EC", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Guayaquil" }) : "";
 const rpcErr = (e) => toast(/master/i.test(e.message) ? "Solo el master puede hacer esto." : e.message);
 
@@ -28,11 +29,39 @@ requireLogin(async (user) => {
 $$(".tabs [data-tab]").forEach((b) => b.addEventListener("click", () => { S.tab = b.dataset.tab; render(); }));
 
 mobileTables($("#view"));
+// Celular · Menú: cada producto en una fila corta (foto, nombre, precio, visible). Al tocarla se abre la edición completa.
+function menuRows() {
+  $$("#view tr[data-pid]").forEach((tr) => {
+    let sum = tr.querySelector(":scope > td.msum");
+    if (!sum) {
+      sum = document.createElement("td"); sum.className = "msum"; sum.colSpan = 1; tr.prepend(sum);
+      sum.addEventListener("click", (e) => {
+        if (e.target.closest(".msw")) return;
+        tr.classList.toggle("mopen");
+        sum.querySelector(".mchev2").textContent = tr.classList.contains("mopen") ? "▴" : "›";
+      });
+      tr.addEventListener("input", () => fill());
+      tr.addEventListener("change", () => fill());
+    }
+    function fill() {
+      const v = (f) => tr.querySelector(`[data-f="${f}"]`);
+      const img = tr.querySelector("td img"), on = v("active")?.checked;
+      sum.innerHTML = `<div class="msum-in">
+        ${img ? `<img src="${esc(img.getAttribute("src"))}" alt="">` : `<span class="msum-ph" aria-hidden="true">${esc((v("name")?.value || "?").trim().slice(0, 1).toUpperCase())}</span>`}
+        <span class="msum-t"><b>${esc(v("name")?.value || "")}</b><small>${money(Number(v("price")?.value || 0))}${on ? "" : " · oculto"}</small></span>
+        <label class="msw" title="Visible en la tienda"><input type="checkbox"${on ? " checked" : ""} aria-label="Visible en la tienda"><i aria-hidden="true"></i></label>
+        <span class="mchev2">${tr.classList.contains("mopen") ? "▴" : "›"}</span></div>`;
+      sum.querySelector(".msw input").onchange = (e) => { const c = v("active"); if (!c) return; c.checked = e.target.checked; tr.querySelector("[data-save]")?.click(); fill(); };
+    }
+    fill();
+  });
+}
+new MutationObserver(() => { if (S.tab === "menu") requestAnimationFrame(menuRows); }).observe($("#view"), { childList: true });
 // ---------- celular: barra fija abajo + hoja "Más" (en la computadora, las pestañas de siempre) ----------
 const MOBILE = matchMedia("(max-width: 700px)");
-const MAIN_TABS = ["ventas", "gastos", "nuevo", "menu"];
-const MAS_ICO = { cotizaciones: "🧾", costos: "🧮", motorizados: "🛵", accesos: "🔑", clientes: "⭐", mil: "🥫", muro: "📸", resenas: "💬", horarios: "🕘", ajustes: "⚙️" };
-const MAS_SUB = { cotizaciones: "Eventos y pedidos grandes", costos: "Recetas, insumos y márgenes", motorizados: "Pagos y entregas", accesos: "Quién entra a cocina", clientes: "Cuentas y sellos", mil: "Pedidos de latas", muro: "Fotos de clientes", resenas: "Aprobar reseñas", horarios: "Días, horas y feriados", ajustes: "Tienda, envíos y pagos" };
+const MAIN_TABS = ["inicio", "ventas", "nuevo", "menu"];
+const MAS_ICO = { gastos: "🧾", cotizaciones: "📝", costos: "🧮", motorizados: "🛵", accesos: "🔑", clientes: "⭐", mil: "🥫", muro: "📸", resenas: "💬", horarios: "🕘", ajustes: "⚙️" };
+const MAS_SUB = { gastos: "Facturas, Uber y resultado del mes", cotizaciones: "Eventos y pedidos grandes", costos: "Recetas, insumos y márgenes", motorizados: "Pagos y entregas", accesos: "Quién entra a cocina", clientes: "Cuentas y sellos", mil: "Pedidos de latas", muro: "Fotos de clientes", resenas: "Aprobar reseñas", horarios: "Días, horas y feriados", ajustes: "Tienda, envíos y pagos" };
 function mobileSetup() {
   const on = MOBILE.matches && !$("#app").hidden && !$(".tabs").hidden;
   document.body.classList.toggle("has-mnav", on);
@@ -43,16 +72,20 @@ function mobileSetup() {
     if (cur) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
   const cnt = (id) => { const c = $(id); return c && !c.hidden ? Number(c.textContent) || 0 : 0; };
-  const e = $("#mCntExp"); e.hidden = !cnt("#cntExp"); e.textContent = cnt("#cntExp");
-  const m = cnt("#cntMil") + cnt("#cntRev"), mm = $("#mCntMas"); mm.hidden = !m; mm.textContent = m;
+  const m = cnt("#cntExp") + cnt("#cntMil") + cnt("#cntRev"), mm = $("#mCntMas"); mm.hidden = !m; mm.textContent = m;
 }
 MOBILE.addEventListener?.("change", mobileSetup);
 new MutationObserver(mobileSetup).observe($(".tabs"), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+const SCROLL = {};
+const saveTab = () => { try { localStorage.setItem("tbs_master_tab", S.tab); } catch {} };
+function restoreScroll(tab) { const y = SCROLL[tab] || 0; window.scrollTo(0, y); if (y) setTimeout(() => window.scrollTo(0, y), 400); }
+try { const t = localStorage.getItem("tbs_master_tab"); if (t && MOBILE.matches && t !== "nuevo") S.tab = t; } catch {}
 $$("#mnav [data-m]").forEach((b) => b.addEventListener("click", () => {
   const m = b.dataset.m;
+  if (m !== "mas") SCROLL[S.tab] = window.scrollY;
   if (m === "mas") { openSheet(); return; }
   if (m === S.tab) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
-  S.tab = m; closeSheet(); render(); window.scrollTo(0, 0);
+  S.tab = m; closeSheet(); render(); saveTab(); restoreScroll(m);
 }));
 function openSheet() {
   const tabs = $$(".tabs [data-tab]").filter((b) => !MAIN_TABS.includes(b.dataset.tab) && !b.hidden);
@@ -64,6 +97,7 @@ function openSheet() {
     <div class="msheet-list"><a href="/cocina"><span class="mi" aria-hidden="true">👩‍🍳</span><span class="mt"><b>Ir a cocina</b><small>Pedidos en curso y agenda</small></span><span class="mchev" aria-hidden="true">›</span></a>
       ${$("#bell") ? `<button type="button" data-proxy="bell"><span class="mi" aria-hidden="true">🔔</span><span class="mt"><b>Avisos en el celular</b><small>${esc($("#bell").textContent.replace(/^🔔\s*/, ""))}</small></span><span class="mchev" aria-hidden="true">›</span></button>` : ""}
       ${$("#installApp") && !$("#installApp").hidden ? `<button type="button" data-proxy="installApp"><span class="mi" aria-hidden="true">📲</span><span class="mt"><b>Instalar como app</b><small>Abre Master desde la pantalla de inicio</small></span><span class="mchev" aria-hidden="true">›</span></button>` : ""}</div>
+    <div class="msheet-theme" role="radiogroup" aria-label="Tema"><span>Tema</span>${[["auto", "Automático"], ["claro", "Claro"], ["oscuro", "Oscuro"]].map(([k, l]) => `<button type="button" role="radio" data-theme="${k}" aria-checked="${themePref() === k}">${l}</button>`).join("")}</div>
     <div class="msheet-acct"><span class="mav" aria-hidden="true">${esc((who.trim()[0] || "?").toUpperCase())}</span><span class="mwho">${esc(who)}</span>
       ${!$("#setPass").hidden ? `<button type="button" class="btn small" data-proxy="setPass">Contraseña</button>` : ""}<button type="button" class="btn small ghost danger" data-proxy="logout">Salir</button></div>`;
   const sh = $("#msheet"); sh.hidden = false;
@@ -78,7 +112,9 @@ function closeSheet() {
 $("#msheet").addEventListener("click", (e) => {
   if (e.target.closest("[data-close]")) { closeSheet(); return; }
   const g = e.target.closest("[data-goto]");
-  if (g) { S.tab = g.dataset.goto; closeSheet(); render(); window.scrollTo(0, 0); return; }
+  if (g) { SCROLL[S.tab] = window.scrollY; S.tab = g.dataset.goto; closeSheet(); render(); saveTab(); restoreScroll(S.tab); return; }
+  const th = e.target.closest("[data-theme]");
+  if (th) { setTheme(th.dataset.theme); $$("#msheet [data-theme]").forEach((b) => b.setAttribute("aria-checked", b === th)); return; }
   const p = e.target.closest("[data-proxy]");
   if (p) { closeSheet(); $("#" + p.dataset.proxy).click(); if (p.dataset.proxy === "setPass") setTimeout(() => $("#passBox")?.scrollIntoView({ block: "center" }), 50); }
 });
@@ -87,7 +123,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet
 function render() {
   $$(".tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
   mobileSetup();
-  ({ ventas, nuevo: () => renderManual($("#view")), cotizaciones: () => renderQuotes($("#view")), costos, gastos: () => renderGastos($("#view"), { loadSales, presetRange, prevRange, rangeLabel, todayGye, nDays, cap }), motorizados, accesos, menu, clientes, resenas, mil, muro: () => renderMuro($("#view")), horarios, ajustes })[S.tab]();
+  ({ inicio, ventas, nuevo: () => renderManual($("#view")), cotizaciones: () => renderQuotes($("#view")), costos, gastos: () => renderGastos($("#view"), { loadSales, presetRange, prevRange, rangeLabel, todayGye, nDays, cap }), motorizados, accesos, menu, clientes, resenas, mil, muro: () => renderMuro($("#view")), horarios, ajustes })[S.tab]();
 }
 
 // Confirmación dentro de la página (el navegador no muestra ventanas de confirmar aquí)
@@ -182,6 +218,74 @@ async function loadSales(from, to) {
   return rows;
 }
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+// ---------- Inicio (celular, estilo Square): lo importante de un vistazo ----------
+S.home ||= "mes";
+const HOME_P = [["hoy", "Hoy"], ["semana", "Semana"], ["mes", "Mes"], ["anio", "Año"]];
+const mm = (v) => "$" + Number(v || 0).toLocaleString("es-EC", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const delta = (cur, prev) => {
+  if (!prev) return cur ? `<span class="hdelta">nuevo</span>` : "";
+  const c = Math.round((cur / prev - 1) * 100);
+  return `<span class="hdelta ${c >= 0 ? "up" : "down"}">${c >= 0 ? "▲" : "▼"} ${Math.abs(c)} %</span>`;
+};
+async function inicio() {
+  const [f, t] = presetRange(S.home), [pf, pt] = prevRange(f, t), today = todayGye();
+  if (!$("#hroot")) $("#view").innerHTML = `<div id="hroot" class="home"><div class="hskel"></div><div class="hskel"></div><div class="hskel short"></div></div>`;
+  let rows, prev;
+  try { [rows, prev] = await Promise.all([loadSales(f, t), loadSales(pf, pt)]); } catch (e) { $("#view").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  if (S.tab !== "inicio") return;
+  const sold = sumBy(rows, (r) => r.sold), kept = sumBy(rows, (r) => r.kept), n = rows.length;
+  const pSold = sumBy(prev, (r) => r.sold), pN = prev.length;
+  // barras: por hora (hoy), por día (semana/mes) o por mes (año)
+  let bars = [];
+  if (S.home === "hoy") {
+    const h = {}; rows.forEach((r) => { const k = new Date(new Date(r.at).getTime() - 5 * 3600000).getUTCHours(); h[k] = (h[k] || 0) + r.sold; });
+    for (let k = 10; k <= 21; k++) bars.push({ l: k % 3 === 1 ? `${k}h` : "", v: h[k] || 0, now: k === new Date(Date.now() - 5 * 3600000).getUTCHours() });
+  } else if (S.home === "anio") {
+    const m = {}; rows.forEach((r) => { const k = r.day.slice(0, 7); m[k] = (m[k] || 0) + r.sold; });
+    for (let i = 0; i < 12; i++) { const k = `${f.slice(0, 4)}-${String(i + 1).padStart(2, "0")}`; if (k > today.slice(0, 7)) break; bars.push({ l: fmtL(k + "-01", { month: "narrow" }), v: m[k] || 0, now: k === today.slice(0, 7) }); }
+  } else {
+    const d = {}; rows.forEach((r) => (d[r.day] = (d[r.day] || 0) + r.sold));
+    for (let k = f; k <= t; k = addD(k, 1)) bars.push({ l: S.home === "semana" ? fmtL(k, { weekday: "narrow" }) : (+k.slice(8) === 1 || +k.slice(8) % 5 === 0 ? String(+k.slice(8)) : ""), v: d[k] || 0, now: k === today });
+  }
+  const max = Math.max(...bars.map((b) => b.v), 1), W = 326, gap = bars.length > 20 ? 2 : 6, bw = (W - gap * (bars.length - 1)) / bars.length;
+  const svg = `<svg viewBox="0 0 ${W} 96" class="hchart" role="img" aria-label="Vendido por ${S.home === "hoy" ? "hora" : S.home === "anio" ? "mes" : "día"}">
+    <line x1="0" y1="92" x2="${W}" y2="92" stroke="#EBE6D9"/>
+    ${bars.map((b, i) => { const h = Math.max(b.v ? 3 : 0, (b.v / max) * 86); return `<rect x="${(i * (bw + gap)).toFixed(1)}" y="${(92 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(5, bw / 3).toFixed(1)}" fill="${b.now ? "#C68A4E" : "#1C1714"}"><title>${mm(b.v)}</title></rect>`; }).join("")}
+  </svg><div class="hlabels" style="grid-template-columns:repeat(${bars.length},minmax(0,1fr))">${bars.map((b) => `<span${b.now ? ' class="now"' : ""}>${esc(b.l)}</span>`).join("")}</div>`;
+  // canales
+  const byCh = {}; rows.forEach((r) => { const c = (byCh[r.ch] ||= { v: 0, n: 0 }); c.v += r.sold; c.n++; });
+  const chs = Object.entries(byCh).sort((a, b) => b[1].v - a[1].v);
+  // más vendidos (sin las opciones entre paréntesis)
+  const prod = {}; rows.forEach((r) => r.items.forEach((i) => { const k = String(i.n).replace(/\s*\(.*\)\s*$/, ""); const p = (prod[k] ||= { q: 0, v: 0 }); p.q += Number(i.q) || 0; p.v += i.v; }));
+  const top = Object.entries(prod).sort((a, b) => b[1].v - a[1].v).slice(0, 5);
+  const label = S.home === "hoy" ? "Hoy" : rangeLabel(f, t);
+  $("#view").innerHTML = `<div id="hroot" class="home">
+    <div class="hseg" role="tablist" aria-label="Periodo">${HOME_P.map(([k, l]) => `<button type="button" role="tab" data-home="${k}" aria-selected="${S.home === k}">${l}</button>`).join("")}</div>
+    <section class="hcard hmain">
+      <div class="hrow"><span class="hlabel">Vendido · ${esc(label)}</span>${delta(sold, pSold)}</div>
+      <div class="hbig tabnum">${mm(sold)}</div>
+      <div class="hsub">Te quedan <b>${mm(kept)}</b> después de comisiones${pSold ? ` · antes ${mm(pSold)}` : ""}</div>
+      ${svg}
+    </section>
+    <section class="hgrid">
+      <button type="button" class="hcard hmini" data-goto-tab="ventas"><span class="hlabel">Pedidos</span><b class="tabnum">${n}</b>${delta(n, pN)}</button>
+      <button type="button" class="hcard hmini" data-goto-tab="ventas"><span class="hlabel">Ticket promedio</span><b class="tabnum">${mm(n ? sold / n : 0)}</b>${delta(n ? sold / n : 0, pN ? pSold / pN : 0)}</button>
+    </section>
+    ${chs.length ? `<section class="hcard">
+      <div class="htitle">Por canal</div>
+      <div class="hstack">${chs.map(([k, c]) => `<span style="width:${(c.v / (sold || 1) * 100).toFixed(1)}%;background:${chInfo(k).c}"></span>`).join("")}</div>
+      <div class="hchs">${chs.map(([k, c]) => `<div><span><i style="background:${chInfo(k).c}"></i>${esc(chInfo(k).n)}</span><b class="tabnum">${m0(c.v)}</b> <small>· ${c.n}</small></div>`).join("")}</div>
+    </section>` : ""}
+    <section class="hcard">
+      <div class="hrow"><span class="htitle">Más vendidos</span><button type="button" class="hlink" data-goto-tab="ventas">Ver todo</button></div>
+      ${top.length ? top.map(([k, p], i) => `<div class="htop"><span class="hn">${i + 1}</span><span class="hname">${esc(k)}</span><small>${p.q} u.</small><b class="tabnum">${mm(p.v)}</b></div>`).join("") : `<p class="muted small" style="margin:8px 0">Todavía no hay ventas en este periodo.</p>`}
+    </section>
+  </div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-home]"); if (b) { S.home = b.dataset.home; inicio(); return; }
+  const g = e.target.closest("[data-goto-tab]"); if (g) { S.tab = g.dataset.gotoTab; if (S.tab === "ventas" && S.v) { S.v.preset = S.home === "anio" ? "anio" : S.home; } render(); window.scrollTo(0, 0); }
+});
 const sumBy = (rows, f) => rows.reduce((s, r) => s + f(r), 0);
 const m0 = (v) => "$" + (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("es-EC") : Math.round(v));
 const pctPill = (cur, prev, ok) => {

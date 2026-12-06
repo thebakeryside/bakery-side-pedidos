@@ -5,7 +5,8 @@ import { requireLogin, loginHTML } from "./auth.js";
 import { renderManual, manualIncoming } from "./manual.js?v=19";
 import { renderQuotes } from "./cotizaciones.js";
 import { renderRecipes } from "./recetas.js?v=1";
-import { mobileTables } from "./mtables.js?v=2";
+import { mobileTables } from "./mtables.js?v=4";
+import { themePref, setTheme } from "./theme.js?v=1";
 
 $("#loginSlot").innerHTML = loginHTML("Panel de cocina");
 
@@ -50,11 +51,17 @@ function mobileSetup() {
   if (!on) closeSheet();
 }
 MOBILE.addEventListener?.("change", () => { mobileSetup(); render(); });
+// Se recuerda la sección abierta (si se recarga la página) y dónde quedó cada lista
+const SCROLL = {};
+const saveTab = () => { try { sessionStorage.setItem("tbs_cocina_tab", S.tab); } catch {} };
+function restoreScroll(tab) { const y = SCROLL[tab] || 0; window.scrollTo(0, y); if (y) setTimeout(() => window.scrollTo(0, y), 250); }
+try { const t = sessionStorage.getItem("tbs_cocina_tab"); if (t && ["pedidos", "agenda", "historial", "motorizados", "menu", "recetas"].includes(t)) S.tab = t; } catch {}
 $$("#mnav [data-m]").forEach((b) => b.addEventListener("click", () => {
   const m = b.dataset.m;
+  if (m !== "mas") SCROLL[S.tab] = window.scrollY;
   if (m === "mas") { openSheet(); return; }
   if (m === S.tab && !S.detail) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
-  S.tab = m; S.editing = null; S.detail = null; closeSheet(); render(); window.scrollTo(0, 0);
+  S.tab = m; S.editing = null; S.detail = null; closeSheet(); render(); saveTab(); restoreScroll(m);
 }));
 function mobileNavState() {
   $$("#mnav [data-m]").forEach((b) => {
@@ -77,6 +84,7 @@ function openSheet() {
     <div class="msheet-list">${items.map(([t, n, d]) => `<button type="button" data-goto="${t}"${S.tab === t ? ' aria-current="page"' : ""}><span class="mi" aria-hidden="true">${SHEET_ICO[t]}</span><span class="mt"><b>${n}</b><small>${esc(d)}</small></span><span class="mchev" aria-hidden="true">›</span></button>`).join("")}
       ${!$("#toMaster").hidden ? `<a href="/master"><span class="mi" aria-hidden="true">📊</span><span class="mt"><b>Panel master</b><small>Ventas, gastos, menú y costos</small></span><span class="mchev" aria-hidden="true">›</span></a>` : ""}</div>
     ${$("#bell") || ($("#installApp") && !$("#installApp").hidden) ? `<div class="msheet-list">${$("#bell") ? `<button type="button" data-proxy="bell"><span class="mi" aria-hidden="true">🔔</span><span class="mt"><b>Avisos en el celular</b><small>${esc($("#bell").textContent.replace(/^🔔\s*/, ""))}</small></span><span class="mchev" aria-hidden="true">›</span></button>` : ""}${$("#installApp") && !$("#installApp").hidden ? `<button type="button" data-proxy="installApp"><span class="mi" aria-hidden="true">📲</span><span class="mt"><b>Instalar como app</b><small>Abre Cocina desde la pantalla de inicio</small></span><span class="mchev" aria-hidden="true">›</span></button>` : ""}</div>` : ""}
+    <div class="msheet-theme" role="radiogroup" aria-label="Tema"><span>Tema</span>${[["auto", "Automático"], ["claro", "Claro"], ["oscuro", "Oscuro"]].map(([k, l]) => `<button type="button" role="radio" data-theme="${k}" aria-checked="${themePref() === k}">${l}</button>`).join("")}</div>
     <div class="msheet-acct"><span class="mav" aria-hidden="true">${esc(($("#whoami").textContent || "?").trim()[0] || "?").toUpperCase()}</span><span class="mwho">${esc($("#whoami").textContent || "")}</span>
       ${!$("#setPass").hidden ? `<button type="button" class="btn small" data-proxy="setPass">Contraseña</button>` : ""}<button type="button" class="btn small ghost danger" data-proxy="logout">Salir</button></div>`;
   const sh = $("#msheet"); sh.hidden = false;
@@ -91,7 +99,9 @@ function closeSheet() {
 $("#msheet").addEventListener("click", (e) => {
   if (e.target.closest("[data-close]")) { closeSheet(); return; }
   const g = e.target.closest("[data-goto]");
-  if (g) { S.tab = g.dataset.goto; S.editing = null; S.detail = null; closeSheet(); render(); window.scrollTo(0, 0); return; }
+  if (g) { SCROLL[S.tab] = window.scrollY; S.tab = g.dataset.goto; S.editing = null; S.detail = null; closeSheet(); render(); saveTab(); restoreScroll(S.tab); return; }
+  const th = e.target.closest("[data-theme]");
+  if (th) { setTheme(th.dataset.theme); $$("#msheet [data-theme]").forEach((b) => b.setAttribute("aria-checked", b === th)); return; }
   const p = e.target.closest("[data-proxy]");
   if (p) { closeSheet(); $("#" + p.dataset.proxy).click(); if (p.dataset.proxy === "setPass") setTimeout(() => $("#passBox")?.scrollIntoView({ block: "center" }), 50); }
 });
