@@ -912,3 +912,30 @@ body.panel header.panel-top .btn.small { min-height: 28px; padding: 3px 10px; fo
   body.has-mnav .ocard .owhen { font-size: 22px; line-height: 1.15; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   body.has-mnav .ocard .oname { font-size: 17px; }
 }
+@media (max-width: 700px) {
+  .msheet .mbadge { font-style: normal; background: #B03A28; color: #fff; border-radius: 999px; min-width: 22px; padding: 2px 7px; font-size: 12px; font-weight: 700; text-align: center; }
+}
+/* Tablas como tarjetas en el celular */
+@media (max-width: 700px) {
+  body.has-mnav .tbl-wrap { overflow: visible; border: 0; background: none; box-shadow: none; }
+  body.has-mnav table.tbl.mcards, body.has-mnav table.tbl.mcards tbody { display: block; width: 100%; min-width: 0; border: 0; background: none; }
+  body.has-mnav table.tbl.mcards thead { display: none; }
+  body.has-mnav table.tbl.mcards tbody { display: grid; gap: 10px; }
+  body.has-mnav table.tbl.mcards tr { display: grid; grid-template-columns: minmax(0, 1fr); background: #fff; border: 1px solid #EBE6D9; border-radius: 16px; padding: 6px 12px; box-shadow: 0 1px 0 rgb(28 23 20 / .03); }
+  body.has-mnav table.tbl.mcards tr[hidden] { display: none; }
+  body.has-mnav table.tbl.mcards td { display: grid; grid-template-columns: 38% minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 0; border: 0; border-top: 1px solid #F0ECE1; min-width: 0; width: auto; text-align: left; white-space: normal; background: none; }
+  body.has-mnav table.tbl.mcards td:first-child { border-top: 0; }
+  body.has-mnav table.tbl.mcards td::before { content: attr(data-label); font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8b8378; }
+  body.has-mnav table.tbl.mcards td.mfull { grid-template-columns: minmax(0, 1fr); }
+  body.has-mnav table.tbl.mcards td.mfull::before { display: none; }
+  body.has-mnav table.tbl.mcards td:empty { display: none; }
+  body.has-mnav table.tbl.mcards td > * { min-width: 0; max-width: 100%; }
+  body.has-mnav table.tbl.mcards td .in, body.has-mnav table.tbl.mcards td input:not([type=checkbox]):not([type=radio]), body.has-mnav table.tbl.mcards td select, body.has-mnav table.tbl.mcards td textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+  body.has-mnav table.tbl.mcards td .ask { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  body.has-mnav table.tbl.mcards td.mstack { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  body.has-mnav table.tbl.mcards td.mstack > * { width: 100%; }
+  body.has-mnav table.tbl.mcards td.mstack :is(div, fieldset):has(> :is(input, fieldset, .in)) { flex-wrap: wrap; }
+  body.has-mnav table.tbl.mcards td.mfull:not(.mstack) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+}

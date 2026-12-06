@@ -5,6 +5,7 @@ import { requireLogin, loginHTML } from "./auth.js";
 import { renderManual, manualIncoming } from "./manual.js?v=17";
 import { renderQuotes } from "./cotizaciones.js";
 import { renderRecipes } from "./recetas.js?v=1";
+import { mobileTables } from "./mtables.js?v=2";
 
 $("#loginSlot").innerHTML = loginHTML("Panel de cocina");
 
@@ -38,6 +39,7 @@ requireLogin(async (user) => {
 
 $$(".tabs [data-tab]").forEach((b) => b.addEventListener("click", () => { S.tab = b.dataset.tab; S.editing = null; render(); }));
 
+mobileTables($("#view"));
 // ---------- celular: barra fija abajo + hoja "Más" (en la computadora se ven las pestañas de siempre) ----------
 const MOBILE = matchMedia("(max-width: 700px)");
 const MAS_TABS = ["historial", "recetas", "motorizados", "cotizaciones", "ajustes"];
