@@ -16,7 +16,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Bebas+Neue&display=swap">
 <link rel="stylesheet" href="/assets/app.css">
-<link rel="stylesheet" href="/assets/panel.css?v=18">
+<link rel="stylesheet" href="/assets/panel.css?v=19">
+<script>try{var t=localStorage.getItem("tbs_tema")||"auto";if(matchMedia("(max-width: 700px)").matches&&(t==="oscuro"||(t==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches)))document.documentElement.classList.add("tbs-dark")}catch(e){}</script>
 </head>
 <body class="light panel">
 <header class="topbar panel-top">
@@ -43,16 +44,16 @@
     <button role="tab" aria-selected="false" data-tab="horarios">Horarios</button>
     <button role="tab" aria-selected="false" data-tab="ajustes">Ajustes</button>
   </nav>
-  <section id="view"></section>
+  <section id="view"><div class="home" aria-label="Cargando"><div class="hskel"></div><div class="hskel short"></div><div class="hskel"></div></div></section>
 </main>
 <nav class="mnav" id="mnav" aria-label="Secciones" hidden>
+  <button type="button" data-m="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/></svg><span>Inicio</span></button>
   <button type="button" data-m="ventas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10 M10 20V4 M16 20v-7 M22 20H2"/></svg><span>Ventas</span></button>
-  <button type="button" data-m="gastos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6"/></svg><span>Gastos</span><i class="mcount" id="mCntExp" hidden></i></button>
   <button type="button" data-m="nuevo" class="mnew" aria-label="Nuevo pedido de WhatsApp"><b aria-hidden="true">＋</b><span>Nuevo</span></button>
-  <button type="button" data-m="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v10l-8 4-8-4z M4 8l8 4 8-4 M12 12v10"/></svg><span>Menú</span></button>
+  <button type="button" data-m="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v10l-8 4-8-4z M4 8l8 4 8-4 M12 12v10"/></svg><span>Productos</span></button>
   <button type="button" data-m="mas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16 M4 12h16 M4 17h16"/></svg><span>Más</span><i class="mcount" id="mCntMas" hidden></i></button>
 </nav>
 <div class="msheet" id="msheet" hidden><div class="msheet-bg" data-close></div><div class="msheet-in" role="dialog" aria-modal="true" aria-label="Más opciones"><span class="msheet-grab" aria-hidden="true"></span><div id="msheetBody"></div></div></div>
-<script type="module" src="/assets/master.js?v=34"></script>
+<script type="module" src="/assets/master.js?v=35"></script>
 </body>
 </html>

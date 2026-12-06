@@ -16,8 +16,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Bebas+Neue&display=swap">
 <link rel="stylesheet" href="/assets/app.css">
-<link rel="stylesheet" href="/assets/panel.css?v=18">
+<link rel="stylesheet" href="/assets/panel.css?v=19">
 <link rel="stylesheet" href="/assets/recetas.css?v=1">
+<script>try{var t=localStorage.getItem("tbs_tema")||"auto";if(matchMedia("(max-width: 700px)").matches&&(t==="oscuro"||(t==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches)))document.documentElement.classList.add("tbs-dark")}catch(e){}</script>
 </head>
 <body class="light panel">
 <header class="topbar panel-top">
@@ -39,7 +40,7 @@
     <button role="tab" aria-selected="false" data-tab="menu">Stock</button>
     <button role="tab" aria-selected="false" data-tab="ajustes">Tienda</button>
   </nav>
-  <section id="view"></section>
+  <section id="view"><div class="home" aria-label="Cargando"><div class="hskel short"></div><div class="hskel"></div><div class="hskel"></div></div></section>
 </main>
 <nav class="mnav" id="mnav" aria-label="Secciones" hidden>
   <button type="button" data-m="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5"/></svg><span>Pedidos</span><i class="mcount" id="mCntActive" hidden></i></button>
@@ -49,6 +50,6 @@
   <button type="button" data-m="mas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16 M4 12h16 M4 17h16"/></svg><span>Más</span></button>
 </nav>
 <div class="msheet" id="msheet" hidden><div class="msheet-bg" data-close></div><div class="msheet-in" role="dialog" aria-modal="true" aria-label="Más opciones"><span class="msheet-grab" aria-hidden="true"></span><div id="msheetBody"></div></div></div>
-<script type="module" src="/assets/cocina.js?v=32"></script>
+<script type="module" src="/assets/cocina.js?v=33"></script>
 </body>
 </html>
