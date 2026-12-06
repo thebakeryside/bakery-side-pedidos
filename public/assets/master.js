@@ -2,7 +2,7 @@ import { markTest } from "./funnel.js";
 markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, $, $$, money, esc, toast, parseBank, ALLERGENS, tableSearch, media, mediaPath } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
-import { renderManual } from "./manual.js?v=18";
+import { renderManual } from "./manual.js?v=19";
 import { costos } from "./costos.js";
 import { renderQuotes } from "./cotizaciones.js";
 import { renderGastos } from "./gastos.js?v=1";

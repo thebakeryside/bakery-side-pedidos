@@ -953,3 +953,47 @@ body.panel header.panel-top .hbell[data-warn="1"] i { opacity: 1; transform: non
   body.has-mnav .mbar #mBarImg { font-size: 14px; padding-inline: 12px; }
 }
 @media (max-width: 700px) { body.has-mnav .mbar [data-draft] { display: none; } }
+/* ===== Cocina celular: tarjetas compactas + detalle a pantalla completa ===== */
+@media (max-width: 700px) {
+  body.has-mnav:not(.in-detail) #view .ocard[data-oid] > details.more,
+  body.has-mnav:not(.in-detail) #view .ocard[data-oid] > .kicons { display: none; }
+  body.has-mnav:not(.in-detail) #view .ocard[data-oid] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  body.has-mnav:not(.in-detail) #view .ocard[data-oid] .ohead::after { content: "›"; margin-left: 8px; font-size: 22px; line-height: 1; color: #B5AC9C; }
+  body.has-mnav:not(.in-detail) #view .ocard[data-oid]:active { transform: scale(.99); }
+  body.in-detail .stats, body.in-detail .mstages, body.in-detail .mtodo { display: none; }
+  .mdet { display: grid; gap: 12px; padding-top: 4px; }
+  .mdet-back { justify-self: start; border: 0; background: none; font: 700 16px/1 var(--body); color: var(--tinta); padding: 10px 4px; cursor: pointer; }
+  .mdet-quick { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .mdet-quick .mq { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px; background: #fff; border: 1px solid #EBE6D9; text-decoration: none; color: var(--tinta); font: 600 13px/1.1 var(--body); }
+  .mdet-quick svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .mdet-quick .mq:nth-child(2) { color: #2E7247; }
+  .mdet .ocard { border-radius: 18px; padding-bottom: 84px; }
+  .mdet .ocard .owhen { font-size: 30px !important; }
+  .mdet .ocard .kitems li { font-size: 18px; }
+  .mdet .ocard > .acts.main { position: fixed; left: 12px; right: 12px; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); z-index: 30; margin: 0; padding: 8px; border-radius: 16px; background: rgb(255 255 255 / .96); box-shadow: 0 -4px 20px rgb(28 23 20 / .14); backdrop-filter: blur(6px); }
+  .mdet .ocard > .acts.main .btn.primary { min-height: 52px; font-size: 17px; }
+  .mdet .ocard > .kicons { justify-content: flex-start; }
+}
+@media (max-width: 700px) { body.in-detail .toast, body.in-detail .undo-bar { bottom: calc(160px + env(safe-area-inset-bottom, 0px)); } }
+/* deslizar para avanzar */
+@media (max-width: 700px) {
+  #view .ocard.swiping { transition: none; box-shadow: -8px 0 0 0 #7A9A5B, 0 8px 24px rgb(28 23 20 / .14); }
+  #view .ocard.swiping::before { content: "→ " attr(data-swipe); position: absolute; left: -210px; top: 50%; transform: translateY(-50%); width: 200px; font: 700 14px/1.2 var(--body); color: #3F5A2A; text-align: right; }
+  #view .ocard.swipe-go { box-shadow: -8px 0 0 0 #3E7A34, 0 8px 24px rgb(28 23 20 / .18); }
+  #view .ocard { transition: transform .18s ease-out; position: relative; }
+  #view .cards { overflow: visible; }
+}
+.mpastebtn { width: 100%; min-height: 50px; margin-top: 8px; font-size: 16px; }
+/* Pedido WhatsApp por pasos en el celular */
+.mnext { display: none; }
+@media (max-width: 700px) {
+  #mForm.mwiz .mstep:not(.on) { display: none; }
+  #mForm.mwiz .mnext { display: flex; justify-content: center; width: 100%; min-height: 54px; margin-top: 16px; font-size: 17px; }
+  body.has-mnav .msteps { position: sticky; top: 0; z-index: 15; background: var(--bg, #fff); }
+  body.has-mnav .msteps button[aria-current="step"] { background: var(--tinta); color: var(--crema); border-radius: 12px; }
+  body.has-mnav .msteps button[aria-current="step"] small { color: #E8C9A6; }
+  body.has-mnav .msteps button[aria-current="step"] i { background: var(--tostado); color: var(--tinta); }
+}
+@media (max-width: 700px) {
+  body.has-mnav .msteps, body.has-mnav .mdays { top: calc(42px + env(safe-area-inset-top, 0px)); }
+}

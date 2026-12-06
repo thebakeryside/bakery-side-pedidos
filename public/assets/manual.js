@@ -195,9 +195,22 @@ function drawSteps() {
     b.querySelector("span").innerHTML = `<b>${esc(t)}</b>${v ? `<small>${esc(v)}</small>` : ""}`;
   }
 }
+// Celular: un paso a la vez (Cliente → Productos → Entrega → Pago), con "Siguiente" grande abajo
+const WIZ = matchMedia("(max-width: 700px)");
+function wizSet(n) {
+  const f = $("#mForm"); if (!f) return;
+  const on = WIZ.matches;
+  f.classList.toggle("mwiz", on);
+  st.step = n;
+  for (let i = 1; i <= 4; i++) $(`#mStep${i}`)?.classList.toggle("on", i === n);
+  if (on && n === 3) setTimeout(() => st.map?.resize?.(), 60); // el mapa estaba escondido
+  $$("#mSteps [data-step]").forEach((b) => b.setAttribute("aria-current", +b.dataset.step === n ? "step" : "false"));
+}
 function goStep(n) {
   const sec = $(`#mStep${n}`); if (!sec) return;
-  sec.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  wizSet(n);
+  if (WIZ.matches) window.scrollTo({ top: Math.max(0, $("#mForm").getBoundingClientRect().top + scrollY - 120), behavior: "auto" });
+  else sec.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
   // el primer campo vacío del paso, para seguir escribiendo
   const target = n === 1 ? (!$("#mName").value.trim() ? $("#mName") : !phoneOk() ? $("#mPhone") : null)
     : n === 2 ? $("#mSearch") : n === 3 && !isPickup() ? (!st.loc ? $("#mPaste") : !$("#mAddr").value.trim() ? $("#mAddr") : null) : null;
@@ -306,12 +319,14 @@ export async function renderManual(view, draft = null) {
           <div><label class="f" for="mEmail">Correo <span class="hint">(opcional)</span></label><input class="in" id="mEmail" type="email" inputmode="email" autocomplete="off"></div>
         </div>
         <p class="muted small" id="mCustNote" hidden style="margin:8px 0 0"></p>
+        <button type="button" class="btn primary big mnext" data-next="2">Siguiente: productos →</button>
       </section>
 
       <section class="panel mstep" id="mStep2">
         <h2 class="mtitle"><span>2</span> Productos</h2>
         <input class="in" id="mSearch" type="search" placeholder="Buscar producto" style="margin:8px 0 10px">
         <div id="mProds" class="mprods"></div>
+        <button type="button" class="btn primary big mnext" data-next="3">Siguiente: entrega →</button>
       </section>
 
       <section class="panel mstep" id="mStep3">
@@ -326,6 +341,7 @@ export async function renderManual(view, draft = null) {
         <div id="mLocEdit">
         <label class="f" for="mPaste">Ubicación <span class="hint">(enlace de Maps o de WhatsApp)</span></label>
         <div class="row-btns"><input class="in" id="mPaste" placeholder="https://maps.app.goo.gl/… o -2.17, -79.90" style="flex:1;min-width:200px"><button class="btn" type="button" id="mFind">Ubicar</button></div>
+        <button class="btn primary mpastebtn" type="button" id="mPasteGo" hidden>📋 Pegar ubicación de WhatsApp</button>
         <p class="muted small" style="margin:8px 0">O busca la zona y mueve el mapa hasta el punto exacto.</p>
         <div class="search" id="mSearchSlot"></div>
         <div class="map-wrap" style="margin-top:8px"><div id="mMap" class="map"></div><div class="pin" aria-hidden="true"><span></span></div></div>
@@ -366,6 +382,7 @@ export async function renderManual(view, draft = null) {
           <div><label class="f" for="mFrom">De parte de <span class="hint">(firma de la tarjeta)</span></label><input class="in" id="mFrom" maxlength="80" placeholder="Si se deja vacío, el nombre del cliente"></div>
           <div style="grid-column:1/-1"><label class="f" for="mMsg">Mensaje para la tarjeta <span class="hint">(opcional)</span></label><textarea class="in" id="mMsg" maxlength="300"></textarea></div>
         </div>
+        <button type="button" class="btn primary big mnext" data-next="4">Siguiente: pago →</button>
       </section>
       </div>
 
@@ -393,6 +410,16 @@ export async function renderManual(view, draft = null) {
     <div class="mbar" id="mBar" hidden><span class="tabnum" id="mBarTot"></span><button class="btn small primary" type="button" id="mBarImg" title="Mandar al cliente una foto con el envío o el total">📸 Foto</button><button class="btn small" type="button" id="mBarCopy" hidden title="Copiar el resumen para WhatsApp">Copiar</button><button class="btn small" type="button" data-draft>Guardar</button><button class="btn small" type="button" id="mBarGo">Registrar</button></div>
     <div id="mDone"></div>`;
   $("#mBarGo").onclick = () => $("#mGo").click();
+  // Celular: un toque pega el enlace de ubicación copiado en WhatsApp y calcula el envío
+  if (navigator.clipboard?.readText && matchMedia("(pointer: coarse)").matches) {
+    $("#mPasteGo").hidden = false;
+    $("#mPasteGo").onclick = async () => {
+      let t = "";
+      try { t = (await navigator.clipboard.readText()).trim(); } catch { return toast("No pudimos leer lo copiado. Mantenga presionado el campo y elija Pegar."); }
+      if (!t) return toast("No hay nada copiado. En WhatsApp mantenga presionada la ubicación y toque Copiar.");
+      $("#mPaste").value = t.slice(0, 500); findPasted();
+    };
+  }
   // Foto para el cliente: con productos, la cuenta completa (envío "por confirmar" si aún no hay ubicación); sin productos, solo el envío
   $("#mBarImg").onclick = async () => {
     const b = $("#mBarImg");
@@ -410,6 +437,9 @@ export async function renderManual(view, draft = null) {
   // al escribir o pegar el número aparecen los botones para enviar directo
   $("#mPhone").addEventListener("input", () => { drawCopy(); barCopyLabel(); });
   $("#mSteps").onclick = (e) => { const b = e.target.closest("[data-step]"); if (b) goStep(+b.dataset.step); };
+  $("#mForm").addEventListener("click", (e) => { const b = e.target.closest("[data-next]"); if (b) goStep(+b.dataset.next); });
+  wizSet(1);
+  WIZ.addEventListener?.("change", () => wizSet(st.step || 1));
   $("#mLocCard").onclick = (e) => { if (e.target.closest("[data-locedit]")) openLocEdit(); };
   $("#mLocDone").onclick = () => closeLocEdit();
   watchSteps();
@@ -825,7 +855,7 @@ function fillTimes() { $("#mTime").innerHTML = timesFor($("#mDate").value).map((
 async function submit(e) {
   e.preventDefault();
   const err = $("#mErr"); err.textContent = "";
-  const bad = (m, el) => { err.textContent = m; toast(m, 3500); if (el) { if (el.closest("[hidden]")) el = null; } if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } else err.scrollIntoView({ block: "center" }); };
+  const bad = (m, el) => { err.textContent = m; toast(m, 3500); if (el && WIZ.matches) { const sec = el.closest(".mstep"); if (sec) wizSet(+sec.id.replace("mStep", "")); } if (el) { if (el.closest("[hidden]")) el = null; } if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); } else err.scrollIntoView({ block: "center" }); };
   if (!$("#mName").value.trim()) return bad("Escribe el nombre del cliente.", $("#mName"));
   if (!phoneOk()) return bad("El WhatsApp debe tener 10 dígitos, o déjalo vacío si no lo tienes.", $("#mPhone"));
   if ($("#mEmail").value.trim() && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test($("#mEmail").value.trim())) return bad("Revisa el correo o déjalo vacío.", $("#mEmail"));

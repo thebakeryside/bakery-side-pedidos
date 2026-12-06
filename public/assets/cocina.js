@@ -2,7 +2,7 @@ import { markTest } from "./funnel.js";
 markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, api, $, $$, money, esc, hhmm, when, dayLabel, orderRange, toast, waLink, waAttrs, waMode, setWaMode, waAuto, setWaAuto, openWa, fold, STATUS, todayLocal , tableSearch, localToISO } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
-import { renderManual, manualIncoming } from "./manual.js?v=18";
+import { renderManual, manualIncoming } from "./manual.js?v=19";
 import { renderQuotes } from "./cotizaciones.js";
 import { renderRecipes } from "./recetas.js?v=1";
 import { mobileTables } from "./mtables.js?v=2";
@@ -53,8 +53,8 @@ MOBILE.addEventListener?.("change", () => { mobileSetup(); render(); });
 $$("#mnav [data-m]").forEach((b) => b.addEventListener("click", () => {
   const m = b.dataset.m;
   if (m === "mas") { openSheet(); return; }
-  if (m === S.tab) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
-  S.tab = m; S.editing = null; closeSheet(); render(); window.scrollTo(0, 0);
+  if (m === S.tab && !S.detail) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+  S.tab = m; S.editing = null; S.detail = null; closeSheet(); render(); window.scrollTo(0, 0);
 }));
 function mobileNavState() {
   $$("#mnav [data-m]").forEach((b) => {
@@ -91,7 +91,7 @@ function closeSheet() {
 $("#msheet").addEventListener("click", (e) => {
   if (e.target.closest("[data-close]")) { closeSheet(); return; }
   const g = e.target.closest("[data-goto]");
-  if (g) { S.tab = g.dataset.goto; S.editing = null; closeSheet(); render(); window.scrollTo(0, 0); return; }
+  if (g) { S.tab = g.dataset.goto; S.editing = null; S.detail = null; closeSheet(); render(); window.scrollTo(0, 0); return; }
   const p = e.target.closest("[data-proxy]");
   if (p) { closeSheet(); $("#" + p.dataset.proxy).click(); if (p.dataset.proxy === "setPass") setTimeout(() => $("#passBox")?.scrollIntoView({ block: "center" }), 50); }
 });
@@ -213,6 +213,7 @@ function flashTitle(msg) {
 }
 // Aviso de Uber: distinto al de pedido nuevo (bocina grave de dos tonos, tres veces)
 function beepUber() {
+  try { navigator.vibrate?.([200, 120, 200]); } catch {}
   if (!S.sound) return false;
   if (!audioReady()) { unlockAudio(); if (!audioReady()) return false; }
   [[0, 523], [0.22, 392], [0.6, 523], [0.82, 392], [1.2, 523], [1.42, 392]].forEach(([t, f]) => {
@@ -237,6 +238,7 @@ function chime() {
 }
 const ring = { until: 0 };
 function startRing() {
+  try { navigator.vibrate?.([400, 200, 400, 200, 400]); } catch {} // Android: vibra aunque esté en silencio
   const now = Date.now(), from = Math.max(now, ring.until);
   ring.until = from + RING_SECONDS * 1000;
   for (let t = 0; t < RING_SECONDS * 1000; t += 1250) setTimeout(chime, from - now + t);
@@ -285,6 +287,11 @@ function render(force = false) {
   if (S.tab === "recetas") { if (v.dataset.on !== "recetas") { v.dataset.on = "recetas"; renderRecipes(v); } return; }
   v.dataset.on = S.tab;
   document.body.classList.toggle("is-board", S.tab === "pedidos" && boardOn()); // el tablero usa todo el ancho
+  // celular: detalle del pedido a pantalla completa
+  const det = MOBILE.matches && S.detail && ["pedidos", "agenda", "historial"].includes(S.tab) ? S.orders.find((x) => String(x.id) === String(S.detail)) : null;
+  document.body.classList.toggle("in-detail", Boolean(det));
+  if (S.detail && !det) S.detail = null;
+  if (det) { v.innerHTML = detailHTML(det); return; }
   if (S.tab === "pedidos") {
     const today = new Date().toLocaleDateString("es-EC", { timeZone: "America/Guayaquil" });
     const isToday = (d) => d && new Date(d).toLocaleDateString("es-EC", { timeZone: "America/Guayaquil" }) === today;
@@ -333,6 +340,67 @@ document.addEventListener("click", (e) => {
   try { localStorage.setItem("tbs_cocina_vista", b.dataset.view); } catch {}
   render();
 });
+// ---------- celular: detalle a pantalla completa (toca una tarjeta) ----------
+const TAB_NAME = { pedidos: "Pedidos", agenda: "Agenda", historial: "Historial" };
+function detailHTML(o) {
+  const ph = o.recipient_phone || o.customer_phone;
+  const quick = `<div class="mdet-quick">
+    ${ph ? `<a class="mq" href="tel:${esc(ph)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Llamar</a>` : ""}
+    ${o.customer_phone ? `<a class="mq" ${waAttrs(o.customer_phone, waText(o))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/></svg>WhatsApp</a>` : ""}
+    ${o.fulfillment !== "pickup" && o.lat != null ? `<a class="mq" href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Mapa</a>` : ""}
+  </div>`;
+  return `<div class="mdet">
+    <button type="button" class="mdet-back" data-detback>‹ ${TAB_NAME[S.tab] || "Volver"}</button>
+    ${quick}
+    ${card(o).replace('<details class="more"', '<details class="more" open')}
+  </div>`;
+}
+function openDetail(id) {
+  S.detail = id; S.editing = null;
+  try { history.pushState({ tbsDetail: id }, ""); } catch {}
+  render(); window.scrollTo(0, 0);
+}
+function closeDetail(fromPop = false) {
+  if (!S.detail) return;
+  S.detail = null; render();
+  if (!fromPop && history.state?.tbsDetail) { try { history.back(); } catch {} }
+}
+addEventListener("popstate", () => { if (S.detail) closeDetail(true); });
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-detback]")) { closeDetail(); return; }
+  if (!MOBILE.matches || S.detail) return;
+  const c = e.target.closest(".ocard[data-oid]");
+  if (!c || e.target.closest("a, button, select, input, textarea, label, details, summary, .confirm-row, .editbox, .ubar")) return;
+  openDetail(c.dataset.oid);
+});
+// ---------- celular: deslizar la tarjeta a la derecha = botón principal (Empezar, Listo, Entregado…) ----------
+// No aplica a confirmar pagos (hay que mirar el comprobante). Después queda el "Deshacer" de siempre.
+const SWIPE_OK = ["prep", "ready", "pickedUp", "sent", "sentAsk", "delivered"];
+{
+  let sw = null;
+  document.addEventListener("touchstart", (e) => {
+    if (!MOBILE.matches || S.detail || e.touches.length !== 1) return;
+    const c = e.target.closest("#view .ocard[data-oid]");
+    if (!c || e.target.closest("input, select, textarea, .mtodo-row, .mstages")) return;
+    const btn = c.querySelector(".acts.main .btn.primary");
+    if (!btn || !SWIPE_OK.includes(btn.dataset.act)) return;
+    sw = { c, btn, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, on: false };
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (!sw) return;
+    const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+    if (!sw.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; } if (dx < 14) return; sw.on = true; sw.c.classList.add("swiping"); sw.c.dataset.swipe = sw.btn.textContent.trim(); }
+    sw.dx = Math.max(0, dx);
+    sw.c.style.transform = `translateX(${Math.min(sw.dx, 220)}px)`;
+    sw.c.classList.toggle("swipe-go", sw.dx > 120);
+  }, { passive: true });
+  document.addEventListener("touchend", () => {
+    if (!sw) return;
+    const { c, btn, dx, on } = sw; sw = null;
+    c.style.transform = ""; c.classList.remove("swiping", "swipe-go");
+    if (on && dx > 120) { try { navigator.vibrate?.(30); } catch {} btn.click(); }
+  });
+}
 const group = (title, list) => list.length ? `<h2 class="group-title">${esc(title)}</h2><div class="cards">${bundle(list).map(card).join("")}</div>` : "";
 
 // ---------- ventas de Mom (/mama): sus pedidos del mismo día y estado van juntos en una sola tarjeta ----------
@@ -579,7 +647,7 @@ function card(o) {
   const canCancel = !["entregado", "cancelado"].includes(o.status);
   const canForce = ["listo", "en_camino"].includes(o.status);
   const delivered = o.status === "entregado" ? kv("Entregado", `${hhmm(o.delivered_at)}${o.delivered_by === "moto" ? " · confirmado por el motorizado" : ""}${o.delivery_note ? ` (${esc(o.delivery_note)})` : ""}`) : "";
-  return `<article class="ocard" data-s="${o.status}"${timeState(o) ? ` data-t="${timeState(o)}"` : ""}>
+  return `<article class="ocard" data-oid="${o.id}" data-s="${o.status}"${timeState(o) ? ` data-t="${timeState(o)}"` : ""}>
     <div class="ohead"><span class="oid">${esc(o.code)}${o.channel === "whatsapp" || /WhatsApp/.test(o.payment_ref || "") ? ` <span class="wa-tag">WhatsApp</span>` : ""}</span><span class="st st-${o.status}">${STATUS[o.status]}</span></div>
     <div class="owhen tabnum">${esc(t)} ${relTime(o)}</div>
     <div class="oname">${o.recipient_name ? `Para: <b>${esc(o.recipient_name)}</b><span>regalo de ${esc(o.gift_from || o.customer_name)}</span>` : `<b>${esc(o.customer_name)}</b>`}</div>
