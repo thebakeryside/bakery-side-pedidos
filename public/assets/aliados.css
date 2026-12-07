@@ -1,0 +1,181 @@
+/* Portal /aliados: tiendas y cafeterías que venden TBS. Celular primero: letras y botones grandes. */
+:root { --tinta: #1C1714; --cacao: #554741; --crema: #F6F7DE; --tostado: #C68A4E; --tostado-2: #F2C27F; --fondo: #FBFBF3;
+  --ok: #2F7D4F; --ok-bg: #E3F1E6; --warn: #9A5B00; --warn-bg: #FCEFD9; --bad: #A33A2A; --bad-bg: #F8E3DF; --line: #E4E1D0; --gris: #7A6F68; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 17px/1.4 "Archivo", system-ui, sans-serif; color: var(--tinta); background: var(--fondo); padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+.muted { color: var(--gris); }
+.small { font-size: 14px; }
+.center { text-align: center; }
+.pad { padding: 30px 16px; }
+.tabnum { font-variant-numeric: tabular-nums; }
+.bebas { font-family: "Bebas Neue", sans-serif; letter-spacing: .5px; font-weight: 400; }
+
+.top { position: sticky; top: 0; z-index: 5; display: flex; gap: 12px; align-items: center; background: var(--tinta); color: var(--crema); padding: calc(12px + env(safe-area-inset-top)) 16px 12px; }
+.top .tt { flex: 1; min-width: 0; }
+.top b { font: 26px/1 "Bebas Neue", sans-serif; letter-spacing: .5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top span { font-size: 13px; opacity: .8; }
+.top .role { flex: none; font-size: 12px; font-weight: 700; background: var(--tostado); color: var(--tinta); border-radius: 999px; padding: 4px 10px; opacity: 1; }
+main { max-width: 600px; margin: 0 auto; padding: 14px 14px 0; }
+
+/* barra de pestañas */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; background: #fff; border-top: 1px solid var(--line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+.tabs button { flex: 1; border: 0; background: none; padding: 6px 2px; border-radius: 12px; font-size: 12px; font-weight: 600; color: var(--gris); display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+.tabs button svg { width: 24px; height: 24px; }
+.tabs button[aria-current="page"] { color: var(--tinta); background: var(--crema); }
+.tabs .dot { position: absolute; top: 4px; right: calc(50% - 18px); width: 10px; height: 10px; border-radius: 50%; background: var(--bad); border: 2px solid #fff; }
+
+/* tarjetas */
+.card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 12px; box-shadow: 0 2px 6px rgb(0 0 0 / .04); }
+.card h2 { font: 24px/1.05 "Bebas Neue", sans-serif; letter-spacing: .5px; margin: 0 0 4px; }
+.card h3 { font-size: 15px; margin: 14px 0 6px; }
+.card p { margin: 6px 0; }
+.dark { background: var(--tinta); color: var(--crema); border: 0; }
+.dark .muted { color: rgb(246 247 222 / .72); }
+.sep { height: 1px; background: var(--line); margin: 12px 0; border: 0; }
+
+/* aviso de cierre / recordatorios */
+.alert { display: flex; gap: 12px; align-items: flex-start; border-radius: 16px; padding: 14px; margin-bottom: 12px; font-size: 15px; }
+.alert b { display: block; font-size: 17px; }
+.alert .ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; }
+.alert.warn { background: var(--warn-bg); color: #5B3700; } .alert.warn .ic { background: #F6D8A8; }
+.alert.bad { background: var(--bad-bg); color: #6E2116; } .alert.bad .ic { background: #F1C3BA; }
+.alert.ok { background: var(--ok-bg); color: #1F5535; } .alert.ok .ic { background: #C5E3CE; }
+.alert.info { background: var(--crema); color: var(--tinta); } .alert.info .ic { background: #E9EAC6; }
+.alert .go { margin-top: 8px; }
+
+/* números grandes */
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.kpis b { display: block; font: 32px/1 "Bebas Neue", sans-serif; letter-spacing: .5px; }
+.kpis span { font-size: 12px; opacity: .8; }
+.delta { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 7px; display: inline-block; margin-top: 4px; }
+.delta.up { background: #2F7D4F; color: #fff; } .delta.down { background: #B0533F; color: #fff; } .delta.eq { background: rgb(246 247 222 / .2); }
+
+/* chips de día */
+.days { display: flex; gap: 8px; margin: 0 0 12px; }
+.chip { flex: 1; border: 2px solid var(--line); background: #fff; border-radius: 999px; padding: 10px 8px; font-weight: 600; white-space: nowrap; font-size: 15px; }
+.chip[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: var(--crema); }
+.chip small { display: block; font-weight: 400; font-size: 11px; opacity: .75; }
+
+/* producto con contador */
+.prod { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.prod:first-of-type { border-top: 0; }
+.prod img, .prod .ph { width: 48px; height: 48px; border-radius: 12px; object-fit: cover; background: var(--crema); flex: none; }
+.prod .pn { flex: 1; min-width: 0; }
+.prod .pn b { display: block; font-size: 16px; line-height: 1.2; }
+.prod .pn small { display: block; color: var(--gris); font-size: 13px; }
+.step { display: flex; align-items: center; gap: 4px; flex: none; }
+.step button { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--line); background: #fff; font-size: 22px; font-weight: 700; line-height: 1; }
+.step button.plus { background: var(--tinta); border-color: var(--tinta); color: var(--crema); }
+.step button:disabled { opacity: .35; }
+.step input { width: 38px; text-align: center; font-weight: 700; font-size: 20px; border: 0; background: transparent; padding: 0; -moz-appearance: textfield; }
+.step input::-webkit-outer-spin-button, .step input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.waste { flex-basis: 100%; margin: -4px 0 0 60px; }
+.waste .wrow { display: flex; justify-content: space-between; align-items: center; padding: 4px 0 2px; }
+.prod .reco { flex-basis: 100%; margin: -2px 0 0 60px; }
+.waste summary { font-size: 13px; color: var(--cacao); font-weight: 600; padding: 6px 0; }
+
+/* inventario */
+.inv { padding: 12px 0; border-top: 1px solid var(--line); }
+.inv:first-of-type { border-top: 0; }
+.inv .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.inv .left { font: 30px/1 "Bebas Neue", sans-serif; letter-spacing: .5px; }
+.inv .left small { font: 600 13px "Archivo", sans-serif; color: var(--gris); letter-spacing: 0; }
+.bar { height: 10px; border-radius: 999px; background: var(--crema); overflow: hidden; margin: 8px 0 6px; }
+.bar span { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
+.bar.mid span { background: var(--tostado); } .bar.low span { background: var(--bad); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+.tag { border-radius: 999px; padding: 3px 9px; background: var(--crema); font-weight: 600; }
+.tag.warn { background: var(--warn-bg); color: var(--warn); } .tag.bad { background: var(--bad-bg); color: var(--bad); } .tag.ok { background: var(--ok-bg); color: var(--ok); }
+
+/* gráfico de la semana */
+.chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 140px; margin: 10px 0 2px; }
+.chart .c { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.chart .c i { display: block; width: 100%; max-width: 34px; border-radius: 8px 8px 3px 3px; background: var(--tostado); min-height: 3px; }
+.chart .c i.prev { background: none; border: 2px dashed #CFC9B4; position: absolute; }
+.chart .c i.none { background: repeating-linear-gradient(45deg, #EEE9D6, #EEE9D6 4px, #F7F4E7 4px, #F7F4E7 8px); }
+.chart .c.today i { background: var(--tinta); }
+.chart .c b { font-size: 12px; }
+.chart-x { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font-size: 12px; color: var(--gris); }
+
+/* pedido */
+.reco { font-size: 13px; color: var(--cacao); background: var(--crema); border-radius: 10px; padding: 6px 9px; margin-top: 6px; }
+.minbar { margin: 10px 0 2px; }
+.sumrow { display: flex; justify-content: space-between; font-size: 15px; padding: 2px 0; }
+.sumrow.total { font-weight: 700; font-size: 17px; }
+.ord { border-top: 1px solid var(--line); padding: 12px 0; }
+.ord:first-of-type { border-top: 0; }
+.ord .row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.st { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.st-recibido { background: var(--warn-bg); color: var(--warn); } .st-confirmado { background: #E6EEF9; color: #2B5394; }
+.st-entregado { background: var(--ok-bg); color: var(--ok); } .st-cancelado { background: #EEE; color: #666; }
+
+/* botones */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 12px 16px; font-weight: 700; text-decoration: none; }
+.btn.primary { background: var(--tostado); border-color: var(--tostado); color: var(--tinta); }
+.btn.dark { background: var(--tinta); border-color: var(--tinta); color: var(--crema); }
+.btn.ghost { background: transparent; }
+.btn.danger { border-color: #E6C3BC; color: var(--bad); }
+.btn.block { width: 100%; }
+.btn.big { font: 24px/1 "Bebas Neue", sans-serif; letter-spacing: .6px; padding: 16px 20px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.row-btns .btn { flex: 1; }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--cacao); font-weight: 600; text-decoration: underline; }
+
+/* barra fija inferior (guardar / pedir) */
+.actionbar { position: fixed; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 5; background: #fff; border-top: 1px solid var(--line); padding: 10px 14px; box-shadow: 0 -6px 16px rgb(0 0 0 / .06); }
+.actionbar .in2 { max-width: 600px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
+.actionbar .t { flex: 1; font-size: 13px; color: var(--gris); line-height: 1.25; }
+.actionbar .t b { display: block; font: 26px/1 "Bebas Neue", sans-serif; color: var(--tinta); letter-spacing: .5px; }
+body.has-bar { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+
+/* formularios */
+.lbl { display: block; font-weight: 700; margin: 14px 0 6px; font-size: 15px; }
+.lbl small { font-weight: 400; color: var(--gris); }
+.in { width: 100%; border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 13px 14px; font-size: 17px; }
+.in:focus { outline: none; border-color: var(--tostado); }
+.in[aria-invalid="true"] { border-color: var(--bad); }
+textarea.in { min-height: 76px; resize: vertical; }
+.hint { font-size: 13px; color: var(--gris); margin: 4px 0 0; }
+.err { color: var(--bad); font-weight: 600; min-height: 1.4em; margin: 10px 0 0; font-size: 15px; }
+.check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; font-size: 15px; }
+.check input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: var(--tinta); }
+.file { display: flex; align-items: center; gap: 10px; border: 2px dashed var(--line); border-radius: 14px; padding: 14px; background: #fff; }
+.file b { display: block; }
+.steps-h { display: flex; gap: 6px; margin: 4px 0 14px; }
+.steps-h span { flex: 1; height: 5px; border-radius: 9px; background: var(--line); }
+.steps-h span.on { background: var(--tostado); }
+
+/* lista de verificación del registro */
+.todo { list-style: none; padding: 0; margin: 8px 0 0; }
+.todo li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.todo li:first-child { border-top: 0; }
+.todo .ck { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 700; border: 2px solid var(--line); }
+.todo .ck.on { background: var(--ok); border-color: var(--ok); color: #fff; }
+.todo .ck.wait { border-color: var(--tostado); color: var(--tostado); }
+
+/* hoja (PIN, confirmaciones) */
+.sheet { position: fixed; inset: 0; z-index: 20; background: rgb(28 23 20 / .55); display: flex; align-items: flex-end; justify-content: center; }
+.sheet .panel { background: var(--fondo); width: 100%; max-width: 480px; border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 92vh; overflow-y: auto; }
+.sheet h2 { font: 28px/1 "Bebas Neue", sans-serif; letter-spacing: .5px; margin: 0 0 6px; }
+.pin-dots { display: flex; justify-content: center; gap: 14px; margin: 18px 0 8px; }
+.pin-dots i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--tinta); }
+.pin-dots i.on { background: var(--tinta); }
+.pad-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.pad-keys button { height: 62px; border-radius: 16px; border: 0; background: #fff; box-shadow: 0 1px 0 var(--line); font: 30px/1 "Bebas Neue", sans-serif; }
+.pad-keys button.fn { background: transparent; box-shadow: none; font: 600 15px "Archivo", sans-serif; }
+.shake { animation: shake .35s; }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(150px + env(safe-area-inset-bottom)); z-index: 30; background: var(--tinta); color: var(--crema); padding: 12px 18px; border-radius: 12px; font-weight: 600; max-width: 90vw; text-align: center; }
+.hero { text-align: center; padding: 26px 8px 8px; }
+.hero h1 { font: 44px/.95 "Bebas Neue", sans-serif; letter-spacing: .5px; margin: 0 0 10px; }
+.feat { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.feat li { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; }
+.feat li i { flex: none; width: 36px; height: 36px; border-radius: 12px; background: var(--crema); display: grid; place-items: center; font-style: normal; font-size: 18px; }
+.legal { font-size: 13px; color: var(--gris); text-align: center; margin: 18px 0 30px; }
