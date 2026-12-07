@@ -803,3 +803,6 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 #checkout .fresh-note { align-items: center; white-space: nowrap; }
 #checkout .fresh-note #freshTxt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .co-pay .step-title { margin-bottom: 10px; }
+/* Lanzamiento con video (Cracked Franuí, dic 2026): el video ocupa lo mismo que la foto */
+.bf-ph video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bfp-a .bfp-ph video { display: block; width: 100%; height: 100%; object-fit: cover; }
