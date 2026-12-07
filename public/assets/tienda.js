@@ -104,6 +104,7 @@ async function init() {
   renderWelcomeBar();
   mountSocial(c.whatsapp);
   try { JSON.parse(localStorage.getItem(CART_KEY) || "[]").forEach(([k, q]) => { k = String(k); if (state.products.some((p) => p.id === keyId(k)) && validKey(k)) state.cart.set(k, q); }); } catch {}
+  await loadLaunch();
   renderCats(); renderMenu(); renderCart(); renderBFBar(); renderBFPortada(); setBfTop();
   milRefresh();
   // estrellas de cada producto (llegan después para no frenar el menú)
@@ -252,7 +253,7 @@ function renderCats() {
   const cy = !bfOn() && cyberOn() && CYBER.left != null;
   const bf = bfOn() || cy;
   const fav = favs().length > 0;
-  $("#cats").innerHTML = (bfOn() ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="bf">🔥 Black Friday</button>` : cy ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="cy">🔥 Cyber Monday</button>` : "")
+  $("#cats").innerHTML = (bfOn() ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="bf">🔥 ${isL() ? "Lanzamiento" : "Black Friday"}</button>` : cy ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="cy">🔥 Cyber Monday</button>` : "")
     + (fav ? `<button type="button" aria-pressed="${!bf}" data-cat="fav">★ Favoritos</button>` : "")
     + state.cats.map((c, i) => `<button type="button" aria-pressed="${!bf && !fav && i === 0}" data-cat="${c.id}">${esc(c.name)}</button>`).join("");
 }
@@ -387,7 +388,7 @@ function itemCard(p) {
   const lead = p.lead_hours ? `<span class="tag">${p.lead_hours < 24 ? "¡Agenda para mañana!" : `Pedir con ${p.lead_hours} h de anticipación`}</span>` : "";
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
   const hint = opts ? `<span class="optnote">Eliges ${groupsOf(p.id).map((g) => (pickN(g) ? "tus sabores" : g.name.toLowerCase())).join(" y ")} al agregar</span>` : "";
-  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${wasPrice(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
+  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${wasPrice(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${p.id === lnPid() ? `<span class="hot-tag">✨ ¡Nuevo!</span>` : topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
 const byName = (a, b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
@@ -396,7 +397,8 @@ const baseOrder = (c) => (/dulces enteros/i.test(c.name) ? (a, b) => Number(b.pr
 // Combos: siempre por precio, de mayor a menor (también los navideños)
 const byPriceDesc = (a, b) => Number(b.price) - Number(a.price) || byName(a, b);
 const bySales = (a, b) => sold(b) - sold(a) || byName(a, b);
-const menuOrder = (c) => /^combos/i.test(c.name) ? byPriceDesc : /^cans?$/i.test(c.name) ? bySales : (a, b) => (b.seasonal ? 1 : 0) - (a.seasonal ? 1 : 0) || (a.seasonal && b.seasonal ? (a.sort ?? 0) - (b.sort ?? 0) : baseOrder(c)(a, b));
+const lnFirst = (f) => (a, b) => (b.id === lnPid() ? 1 : 0) - (a.id === lnPid() ? 1 : 0) || f(a, b);
+const menuOrder = (c) => /^combos/i.test(c.name) ? byPriceDesc : /^cans?$/i.test(c.name) ? lnFirst(bySales) : (a, b) => (b.seasonal ? 1 : 0) - (a.seasonal ? 1 : 0) || (a.seasonal && b.seasonal ? (a.sort ?? 0) - (b.sort ?? 0) : baseOrder(c)(a, b));
 // ---------- Black Friday (viernes 27 nov 2026, hora de Guayaquil) ----------
 // La lata nueva sale en grande arriba del menú, con contador hasta la medianoche y las latas que quedan.
 // Viernes 27: 50 latas. Sábado 28: "segunda oportunidad" con 10 latas. Se apaga sola el domingo 00:00.
@@ -423,14 +425,38 @@ const cyberWas = (p) => (cyberOn() && CYBER.was[p.id] && Number(p.price) < CYBER
 // Descuento normal (Master → Menú → "Antes $"): precio de antes tachado y cinta con el %
 const wasPrice = (p) => cyberWas(p) || (Number(p.price_before) > Number(p.price) ? Number(p.price_before) : null);
 const offPct = (p) => { const w = wasPrice(p); return w ? Math.round((1 - Number(p.price) / w) * 100) : 0; };
-const BF = { pid: 63, start: Date.parse("2026-11-27T00:00:00-05:00"), sat: Date.parse("2026-11-28T00:00:00-05:00"), end: Date.parse("2026-11-29T00:00:00-05:00"), was: 4.25 };
+const BF = { pid: 63, start: Date.parse("2026-11-27T00:00:00-05:00"), sat: Date.parse("2026-11-28T00:00:00-05:00"), end: Date.parse("2026-11-29T00:00:00-05:00"), was: 4.25, mode: "bf", cap: 10 };
+// ---------- Lanzamiento de una lata nueva (tabla launches; 1.º: Cracked Franuí, dic 2026) ----------
+// Usa la misma franja y tarjeta grande del Black Friday: las primeras N latas a precio de lanzamiento, sin reloj.
+// La base cuenta las vendidas; al llegar a N cambia sola al precio normal y la franja queda 7 días como «Nuevo».
+const LN = { d: null };
+const isL = () => BF.mode === "launch";
+const lnPid = () => LN.d?.product_id;
+async function loadLaunch() {
+  try {
+    const { data } = await sb.from("launches").select("*").not("start_at", "is", null).order("start_at", { ascending: false }).limit(1);
+    LN.d = data?.[0] || null;
+  } catch { LN.d = null; }
+  const d = LN.d;
+  if (d && Date.parse(d.start_at) <= Date.now() && !d.promo_ended_at) {
+    Object.assign(BF, { mode: "launch", pid: d.product_id, start: Date.parse(d.start_at), sat: Infinity, end: Infinity, was: Number(d.regular_price), cap: Number(d.promo_qty) || 10 });
+  }
+}
+// Después de las N latas: la franja sigue unos días como «Nuevo» (precio normal)
+const lnNuevo = () => { const d = LN.d, p = d && state.products.find((x) => x.id === d.product_id); return Boolean(p && !bfOn() && Date.parse(d.start_at) <= Date.now() && Date.now() < Date.parse(d.nuevo_until || d.start_at) + (d.nuevo_until ? 0 : 7 * 864e5)) ? p : null; };
+// Foto o video (si el lanzamiento trae video, se reproduce solo y en silencio)
+function lnMedia(p, alt, pri) {
+  const v = LN.d?.product_id === p.id && LN.d?.video_url;
+  if (v) return `<video src="${esc(media(v))}" ${p.image_url ? `poster="${esc(media(p.image_url))}"` : ""} autoplay muted loop playsinline preload="metadata" aria-label="${esc(alt)}"></video>`;
+  return p.image_url ? `<img src="${esc(media(p.image_url))}" alt="${esc(alt)}"${pri ? ' fetchpriority="high"' : ""}>` : "";
+}
 const bfQ = new URLSearchParams(location.search).get("bf");
 if (bfQ === "1" || bfQ === "sab") { BF.start = 0; BF.end = Math.max(BF.end, Date.now() + 9 * 3600000); if (bfQ === "sab") BF.sat = 0; } // vista previa (?bf=sab: la del sábado)
 const bfSat = () => Date.now() >= BF.sat; // segunda oportunidad
-Object.defineProperty(BF, "total", { get: () => (bfSat() ? 10 : 50) });
+Object.defineProperty(BF, "total", { get: () => (isL() ? BF.cap : bfSat() ? 10 : 50) });
 const bfDayEnd = () => (bfSat() ? BF.end : BF.sat);
 const bfProduct = () => state.products.find((p) => p.id === BF.pid);
-const bfOn = () => Date.now() >= BF.start && Date.now() < BF.end && Boolean(bfProduct());
+const bfOn = () => Date.now() >= BF.start && Date.now() < BF.end && Boolean(bfProduct()) && (!isL() || Number(bfProduct().price) < BF.was);
 const two = (n) => String(n).padStart(2, "0");
 function bfClock() {
   const ms = Math.max(0, (bfQ ? BF.end : bfDayEnd()) - Date.now()), t = Math.floor(ms / 1000);
@@ -441,7 +467,9 @@ let bfShown = null, bfAnim = 0;
 function bfStockHtml(n) {
   const sold = Math.max(0, BF.total - n), pct = Math.round((sold / BF.total) * 100);
   const big = n === 0 ? `<b class="bf-big">Agotadas</b>` : `<b class="bf-big">Quedan <span class="bf-n tabnum">${n}</span></b>`;
-  const sub = n === 0 ? `Se vendieron las ${BF.total}. ¡Gracias, bakers!` : n <= 10 ? `¡Últimas latas! Cuando se acaban, se acabó` : sold ? `Ya se llevaron ${sold} · cuando se acaban, se acabó` : `Cuando se acaban, se acabó`;
+  const sub = isL()
+    ? (n === 0 ? `¡Se fueron las ${BF.total}! Gracias, bakers 🤍` : n <= 3 ? `¡Últimas a este precio! Después vuelve a ${moneyEs(BF.was)}` : sold ? `Ya se llevaron ${sold} · después vuelve a ${moneyEs(BF.was)}` : `Solo las primeras ${BF.total} a este precio`)
+    : n === 0 ? `Se vendieron las ${BF.total}. ¡Gracias, bakers!` : n <= 10 ? `¡Últimas latas! Cuando se acaban, se acabó` : sold ? `Ya se llevaron ${sold} · cuando se acaban, se acabó` : `Cuando se acaban, se acabó`;
   return `<div class="bf-stock-top"><span class="bf-limit">⚠️ Stock limitado</span>${big}</div><div class="bf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${BF.total}" aria-valuenow="${sold}" aria-label="Latas vendidas"><span style="width:${Math.max(pct, 4)}%"></span></div><p>${sub}</p>`;
 }
 function bfTick(target) {
@@ -468,17 +496,17 @@ function bfLive() {
 }
 function bfSection() {
   const p = bfProduct(), c = bfClock();
-  const img = p.image_url ? `<img src="${esc(media(p.image_url))}" alt="${esc(p.name)} en lata, Black Friday" fetchpriority="high">` : "";
+  const img = isL() ? lnMedia(p, `${p.name} en lata`, true) : p.image_url ? `<img src="${esc(media(p.image_url))}" alt="${esc(p.name)} en lata, Black Friday" fetchpriority="high">` : "";
   const off = Math.round((1 - Number(p.price) / BF.was) * 100);
-  return `<h3 class="cat-title bf-title" id="cat-bf">Black Friday <span class="bf-pill">Solo hoy</span></h3>
+  return `<h3 class="cat-title bf-title" id="cat-bf">${isL() ? `Lanzamiento <span class="bf-pill">Solo ${BF.total} latas</span>` : `Black Friday <span class="bf-pill">Solo hoy</span>`}</h3>
   <article class="bf-hero${leftToday(p) === 0 ? " soldout" : ""}" data-pid="${p.id}" data-bf>
     <div class="bf-ph"><span class="bf-new">¡Nuevo!</span><span class="bf-off">-${off}%</span>${img}</div>
     <div class="bf-body">
-      <div class="bf-head"><p class="bf-eyebrow"><span class="bf-dot"></span>${bfSat() ? "Segunda oportunidad · solo 10 latas" : "Solo hoy · precio de lanzamiento"}</p>
+      <div class="bf-head"><p class="bf-eyebrow"><span class="bf-dot"></span>${isL() ? `Nuevo sabor · precio de lanzamiento` : bfSat() ? "Segunda oportunidad · solo 10 latas" : "Solo hoy · precio de lanzamiento"}</p>
       <h4 class="bf-name">${esc(p.name)}</h4>
       <div class="bf-price"><b>${moneyEs(p.price)}</b><s>${moneyEs(BF.was)}</s><span>Ahorras ${moneyEs(BF.was - Number(p.price))}</span></div></div>
-      <p class="bf-desc">${bfSat() ? "Para quienes no alcanzaron a probarla: la lata nueva vuelve a precio de Black Friday, solo este sábado y solo 10 latas." : "Trozos de alfajor de maicena con capas generosas de dulce de leche. La lata nueva, a precio de Black Friday solo este viernes."}</p>
-      <div class="bf-clock" aria-label="Tiempo que queda de Black Friday"><span class="bf-lbl">Termina en</span><div class="bf-units"><div><b data-bf="h">${c.h}</b><small>horas</small></div><i>:</i><div><b data-bf="m">${c.m}</b><small>min</small></div><i>:</i><div><b data-bf="s">${c.s}</b><small>seg</small></div></div></div>
+      <p class="bf-desc">${isL() ? esc(p.description || "") : bfSat() ? "Para quienes no alcanzaron a probarla: la lata nueva vuelve a precio de Black Friday, solo este sábado y solo 10 latas." : "Trozos de alfajor de maicena con capas generosas de dulce de leche. La lata nueva, a precio de Black Friday solo este viernes."}</p>
+      ${isL() ? "" : `<div class="bf-clock" aria-label="Tiempo que queda de Black Friday"><span class="bf-lbl">Termina en</span><div class="bf-units"><div><b data-bf="h">${c.h}</b><small>horas</small></div><i>:</i><div><b data-bf="m">${c.m}</b><small>min</small></div><i>:</i><div><b data-bf="s">${c.s}</b><small>seg</small></div></div></div>`}
       <div class="bf-live">${bfLive()}</div>
     </div>
   </article>`;
@@ -504,8 +532,37 @@ function renderCyPortada() {
 }
 function renderBFPortada() {
   const old = $(".hero-b"); let el = $("#bfPortada");
-  if (!bfOn()) { if (el) el.remove(); if (old && !$("#cyPortada")) old.hidden = false; renderCyPortada(); return; }
+  if (!bfOn()) {
+    if (el && !el.dataset.nuevo) { el.remove(); el = null; }
+    const np = lnNuevo();
+    if (np) {
+      if (el) return;
+      el = document.createElement("section"); el.id = "bfPortada"; el.className = "bf-portada bfp-a"; el.dataset.nuevo = "1";
+      el.innerHTML = `<div class="bfp-txt"><p class="bfp-eyebrow">Nuevo sabor</p>
+          <h1 class="bfp-h">${esc(np.name)}</h1>
+          <p class="bfp-lead">${esc(np.description || "")} <b>${moneyEs(np.price)}</b></p></div>
+        <button type="button" class="bfp-ph" id="bfPortadaGo" aria-label="Ver ${esc(np.name)} en el menú">${lnMedia(np, `Lata de ${np.name}`, true)}<span class="bfp-tag">Nuevo</span></button>`;
+      old?.before(el); if (old) old.hidden = true;
+      $("#bfPortadaGo").onclick = () => { const c = document.querySelector(`#menu [data-pid="${np.id}"]`); if (c) scrollTo({ top: c.getBoundingClientRect().top + scrollY - stickyTop() - 8, behavior: "smooth" }); };
+      return;
+    }
+    if (el) el.remove();
+    if (old && !$("#cyPortada")) old.hidden = false; renderCyPortada(); return;
+  }
+  if (el && el.dataset.nuevo) { el.remove(); el = null; }
   if (el) return;
+  if (isL()) {
+    const p = bfProduct(), off = Math.round((1 - Number(p.price) / BF.was) * 100);
+    el = document.createElement("section"); el.id = "bfPortada"; el.className = "bf-portada bfp-a";
+    el.innerHTML = `<div class="bfp-txt"><p class="bfp-eyebrow">Lanzamiento</p>
+        <h1 class="bfp-h">Nueva latita a <em>${moneyEs(p.price)}</em></h1>
+        <p class="bfp-lead">${esc(p.name)} a <b>${moneyEs(p.price)}</b> <s>${moneyEs(BF.was)}</s> · solo las primeras ${BF.total}</p></div>
+      <button type="button" class="bfp-ph" id="bfPortadaGo" aria-label="Ver el lanzamiento">${lnMedia(p, `Lata de ${p.name}`, true)}<span class="bfp-tag">Nuevo</span><span class="bfp-off">-${off}%</span></button>`;
+    old?.before(el);
+    $("#bfPortadaGo").onclick = bfScroll;
+    if (old) old.hidden = true;
+    return;
+  }
   const p = bfProduct(), off = Math.round((1 - Number(p.price) / BF.was) * 100);
   el = document.createElement("section"); el.id = "bfPortada"; el.className = "bf-portada bfp-a";
   el.innerHTML = `<div class="bfp-txt"><p class="bfp-eyebrow">${bfSat() ? "Segunda oportunidad · solo hoy" : "Solo hoy"}</p>
@@ -533,6 +590,7 @@ function milCart() {
   let n = 0;
   for (const [k, q] of state.cart) {
     const p = product(keyId(k)); if (!p) continue;
+    if (p.id === lnPid() && bfOn() && isL()) continue; // las de precio de lanzamiento no suman a Mil latitas
     if (p.category_id === 1 || p.id === 59) { n += q; continue; }
     n += q * keyOpts(k).filter((c) => cans.has(cName(choiceOf(c)).toLowerCase())).length;
   }
@@ -706,12 +764,13 @@ function renderBFBar() {
   const p = bfProduct(), left = leftToday(p) ?? BF.total, c = bfClock();
   bar.hidden = false;
   const n = bfShown ?? left;
+  if (isL()) { $("#bfBarTxt").innerHTML = `<b>Nuevo · ${esc(p.name)}</b> a <b>${moneyEs(p.price)}</b> · Quedan <b class="tabnum">${n}</b> a este precio`; return; }
   $("#bfBarTxt").innerHTML = left === 0 ? `<b>${bfSat() ? "Segunda oportunidad" : "Black Friday"}</b> · ¡Se vendieron todas las latas!` : `<b>${bfSat() ? "Segunda oportunidad" : "Black Friday"}</b> · Lata nueva a <b>${moneyEs(p.price)}</b> · Quedan <b class="tabnum">${n}</b> · Termina en <span class="tabnum">${c.h}:${c.m}:${c.s}</span>`;
 }
 // Cada segundo: el contador. Cada 30 s: cuántas latas quedan (la base cuenta las vendidas).
 setInterval(() => {
   if (!state.products.length) return;
-  if (document.querySelector("#menu [data-bf]") && !bfOn()) { renderCats(); renderMenu(); renderBFBar(); renderBFPortada(); return; }
+  if (document.querySelector("#menu [data-bf]") && !bfOn()) { if (isL()) loadLaunch().then(renderBFPortada); renderCats(); renderMenu(); renderBFBar(); renderBFPortada(); return; }
   if (!bfOn()) { if (cyberOn() || !$("#bfBar")?.hidden) renderBFBar(); if (CYBER.end <= Date.now() && !CYBER.limpio) { CYBER.limpio = true; if (document.querySelector("#menu [data-cy], #menu .cy-rib")) renderMenu(); } return; } // una sola vez al terminar el Cyber (los descuentos normales también usan .cy-rib)
   const c = bfClock();
   for (const k of ["h", "m", "s"]) { const b = document.querySelector(`#menu [data-bf="${k}"]`); if (b && b.textContent !== c[k]) b.textContent = c[k]; }
@@ -719,7 +778,7 @@ setInterval(() => {
 }, 1000);
 async function bfRefresh() {
   if (!bfOn() || document.hidden) return;
-  const { data } = await sb.from("products").select("id,price,stock_left,stock_day,sold_out_day,active").eq("id", BF.pid).maybeSingle();
+  const { data } = await sb.from("products").select("id,price,price_before,description,stock_left,stock_day,sold_out_day,active").eq("id", BF.pid).maybeSingle();
   const p = bfProduct(); if (!data || !p) return;
   if (!data.active) { state.products = state.products.filter((x) => x.id !== BF.pid); renderCats(); renderMenu(); renderBFBar(); return; }
   const before = leftToday(p); Object.assign(p, data);
@@ -800,7 +859,7 @@ $("#menu").addEventListener("click", (e) => {
   if (a === "pick") { if (expanded === id) { expanded = null; clearTimeout(expTimer); updateCard(id); } return openPicker(product(id)); }
   if (a === "expand") { setExpanded(id); return; }
   if (a === "bfcart") { openCart(); return; }
-  if (a === "+" && id === BF.pid && !qtyOf(id) && bfOn()) setTimeout(() => qtyOf(id) && toast("🔥 ¡Tu lata de Black Friday ya está en tu pedido!"), 0);
+  if (a === "+" && id === BF.pid && !qtyOf(id) && bfOn()) setTimeout(() => qtyOf(id) && toast(isL() ? `✨ ¡Tu ${bfProduct().name} a ${moneyEs(bfProduct().price)} ya está en tu pedido!` : "🔥 ¡Tu lata de Black Friday ya está en tu pedido!"), 0);
   if (a === "+" && qtyOf(id) > 0) expanded = id; // sigue mostrando − y + mientras ajusta
   // con opciones (endulzante): el − quita la última que agregó de ese producto
   const key = a === "-" && groupsOf(id).length ? lastKeyOf(id) : String(id);
