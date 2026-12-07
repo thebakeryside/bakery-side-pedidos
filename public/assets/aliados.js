@@ -61,6 +61,7 @@ async function start() {
   S.user = data.session?.user || null;
   try {
     S.me = S.user ? await rpc("partner_me") : null;
+    if (S.me && !S.me.setup_done) { if (S.me.created_by_tbs && S.regStep === 0) S.regStep = -1; return renderRegister(); }
     if (S.me && S.me.status === "pendiente") return renderPending();
     if (S.me && S.me.status === "rechazado") return renderMsg("Tu registro no fue aprobado", "Si crees que es un error, escríbenos por WhatsApp.");
     if (S.me || key) { await load(); return render(); }
@@ -147,6 +148,20 @@ function renderRegister() {
     owner_name: m.owner_name || S.user?.user_metadata?.full_name || "", owner_id_number: m.owner_id_number || "", owner_phone: m.owner_phone || "",
     address: m.address || "", reference: m.reference || "", lat: m.lat ?? null, lng: m.lng ?? null, pin: "", pin2: "", accept: false, file: null };
   const r = S.reg, st = S.regStep;
+  if (st === -1) {
+    $("#app").innerHTML = `<div class="card dark"><h2 style="font-size:30px">¡Hola, ${esc((r.owner_name || "").split(" ")[0])}! 🤍</h2>
+        <p class="muted">Qué alegría que seas parte de TBS. Ya preparamos tu espacio; solo faltan 2 cosas y toman 3 minutos.</p></div>
+      <div class="card"><h2>Revisa tus datos</h2><p class="small muted">Esto es lo que nos pasaste. Si algo está mal, corrígelo.</p>
+        <p class="small"><b>${esc(r.trade_name)}</b><br>${esc(r.legal_name)} · RUC ${esc(r.ruc)}<br>${esc(r.address)}${r.reference ? ` · ${esc(r.reference)}` : ""}<br>${esc(r.owner_name)} · ${esc(r.owner_phone)}</p>
+        <div class="row-btns"><button class="btn" id="fix" type="button">Corregir algo</button><button class="btn primary" id="okData" type="button">Están bien</button></div></div>
+      <div class="card"><ul class="todo"><li><span class="ck">1</span><div><b>Crea tu PIN</b><br><span class="muted small">Solo tú lo sabes. Con él confirmas los pedidos.</span></div></li>
+        <li><span class="ck">2</span><div><b>Acepta los términos y sube el acuerdo firmado</b><br><span class="muted small">Si aún no lo firmas, puedes subirlo después.</span></div></li></ul></div>
+      <p class="legal">Sesión: ${esc(S.user?.email || "")} · <button class="linkbtn" id="out">Salir</button></p>`;
+    $("#fix").onclick = () => { S.regStep = 0; renderRegister(); };
+    $("#okData").onclick = () => { S.regStep = 3; renderRegister(); };
+    $("#out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+    return;
+  }
   const bar = `<div class="steps-h">${REG_STEPS.map((_, i) => `<span class="${i <= st ? "on" : ""}"></span>`).join("")}</div>`;
   const f = (id, label, v, extra = "") => `<label class="lbl" for="${id}">${label}</label><input class="in" id="${id}" value="${esc(v)}" ${extra}>`;
   const body = [
@@ -163,7 +178,7 @@ function renderRegister() {
       <button class="btn block" type="button" id="geo" style="margin-top:12px">📍 ${r.lat ? "Ubicación guardada ✓ (tocar para actualizar)" : "Usar mi ubicación actual (estando en el local)"}</button>
       <p class="hint">Las entregas son semanales, en un día y una franja fijos que acordamos contigo.</p>`,
     () => `<p>El PIN es lo que <b>solo tú</b> escribes para confirmar o cancelar un pedido. Tu equipo podrá anotar las ventas, pero no pedir sin él.</p>
-      ${S.me ? `<p class="hint">Si no quieres cambiar tu PIN, deja estos campos vacíos.</p>` : ""}
+      ${S.me?.setup_done ? `<p class="hint">Si no quieres cambiar tu PIN, deja estos campos vacíos.</p>` : ""}
       <label class="lbl" for="pin">Crea tu PIN <small>(4 a 6 números)</small></label><input class="in tabnum" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" value="${esc(r.pin)}">
       <label class="lbl" for="pin2">Repite tu PIN</label><input class="in tabnum" id="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" value="${esc(r.pin2)}">
       <p class="hint">No uses tu fecha de nacimiento ni 1234. No se lo des a nadie: todo pedido hecho con tu PIN se considera hecho por ti.</p>`,
@@ -176,11 +191,11 @@ function renderRegister() {
   $("#app").innerHTML = `<div class="card">${bar}<p class="muted small">Paso ${st + 1} de ${REG_STEPS.length}</p><h2>${REG_STEPS[st]}</h2>${body}
     <p class="err" id="regErr"></p>
     <div class="row-btns" style="margin-top:8px">${st ? `<button class="btn" id="back" type="button">Atrás</button>` : ""}
-      <button class="btn primary" id="next" type="button">${st === REG_STEPS.length - 1 ? (S.me ? "Guardar cambios" : "Enviar registro") : "Siguiente"}</button></div></div>
+      <button class="btn primary" id="next" type="button">${st === REG_STEPS.length - 1 ? (S.me?.setup_done ? "Guardar cambios" : "Listo, enviar") : "Siguiente"}</button></div></div>
     <p class="legal">Sesión: ${esc(S.user?.email || "")} · <button class="linkbtn" id="out">Salir</button></p>`;
   const grab = () => { for (const k of ["trade_name", "legal_name", "ruc", "invoice_email", "owner_name", "owner_id_number", "owner_phone", "address", "reference", "pin", "pin2"]) { const el = document.getElementById(k); if (el) r[k] = el.value.trim(); } const a = $("#accept"); if (a) r.accept = a.checked; };
   $("#out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
-  if ($("#back")) $("#back").onclick = () => { grab(); S.regStep--; renderRegister(); };
+  if ($("#back")) $("#back").onclick = () => { grab(); S.regStep = S.me?.created_by_tbs && S.regStep === 3 ? -1 : S.regStep - 1; renderRegister(); };
   if ($("#geo")) $("#geo").onclick = () => {
     if (!navigator.geolocation) return toast("Tu celular no permite compartir la ubicación.");
     navigator.geolocation.getCurrentPosition((p) => { grab(); r.lat = p.coords.latitude; r.lng = p.coords.longitude; renderRegister(); toast("Ubicación guardada"); },
@@ -201,7 +216,7 @@ function renderRegister() {
       () => !r.owner_name.includes(" ") ? err("Escribe nombre y apellido.") : r.owner_id_number && !/^\d{10}$/.test(r.owner_id_number) ? err("La cédula tiene 10 números.")
         : waNum(r.owner_phone).length < 11 ? err("Revisa el número de WhatsApp.") : true,
       () => r.address.length < 8 ? err("Escribe la dirección completa.") : true,
-      () => (S.me && !r.pin && !r.pin2) ? true : !/^\d{4,6}$/.test(r.pin) ? err("El PIN debe tener de 4 a 6 números.")
+      () => (S.me?.setup_done && !r.pin && !r.pin2) ? true : !/^\d{4,6}$/.test(r.pin) ? err("El PIN debe tener de 4 a 6 números.")
         : /^(\d)\1+$/.test(r.pin) || ["1234", "12345", "123456", "4321", "654321"].includes(r.pin) ? err("Ese PIN es muy fácil de adivinar.")
         : r.pin !== r.pin2 ? err("Los dos PIN no coinciden.") : true,
       () => !r.accept ? err("Para continuar debes aceptar los Términos para aliados.") : true,
@@ -215,7 +230,8 @@ function renderRegister() {
         pin: r.pin || null, accept_terms: r.accept, terms_version: TERMS_VERSION, ua: navigator.userAgent } });
       if (r.file) await uploadAgreement(r.file);
       S.reg = null; S.regStep = 0; S.me = await rpc("partner_me");
-      toast("¡Registro enviado!"); renderPending();
+      if (S.me.status === "activo") { toast(`¡Listo, ${(S.me.owner_name || "").split(" ")[0]}! Bienvenida 🤍`, 4000); await load(); S.tab = "cuenta"; return render(); }
+      toast("¡Registro enviado! 🤍"); renderPending();
     } catch (x) { $("#regErr").textContent = x.message; btn.disabled = false; btn.textContent = "Enviar registro"; }
   };
 }
@@ -369,7 +385,14 @@ function viewHoy() {
   const by = Object.values(rec)[0]?.by;
   const chips = [0, -1, -2].map((n) => { const d = addDays(t, n); return `<button class="chip" data-day="${d}" aria-pressed="${d === day}">${n === 0 ? "Hoy" : n === -1 ? "Ayer" : "Anteayer"}<small>${m[d] ? "✓ anotado" : dShort(d)}</small></button>`; }).join("");
   const exp = expiryDay();
-  $("#app").innerHTML = `${reminderBanner()}
+  const who = store.get(WHO_NAME);
+  const hello = H.role === "duena" ? `¡Hola, ${esc(H.partner.owner_first)}! 🤍` : who ? `¡Hola, ${esc(who)}! 🤍` : "¡Hola! 🤍";
+  const welcome = H.role !== "duena" && !store.get("tbs_aliado_bienvenida") ? `<div class="card dark"><h2 style="font-size:28px">¡Te damos la bienvenida al equipo TBS! 🤍</h2>
+      <p class="muted" style="margin-bottom:10px">Gracias por vender nuestros postres. Esto es todo lo que tienes que hacer:</p>
+      <ol style="margin:0 0 12px;padding-left:20px;line-height:1.6"><li><b>Cada noche</b>, antes de cerrar, anota cuántas latas se vendieron de cada sabor.</li>
+        <li>Si alguna se venció o se dañó, anótala en <b>«¿Se botó alguna?»</b>.</li><li>Revisa en <b>Semana</b> cuánto queda y vende primero las más antiguas.</li></ol>
+      <button class="btn primary" id="gotIt" type="button">¡Entendido!</button></div>` : "";
+  $("#app").innerHTML = `${welcome}<p class="hello">${hello} <span class="muted">${cap(dName(t))}, ${dShort(t)}</span></p>${reminderBanner()}
     ${miss.length ? `<div class="alert warn"><span class="ic">!</span><div><b>Falta anotar ${miss.map(dName).join(" y ")}</b>Anótalo ahora para que la recomendación salga bien.</div></div>` : ""}
     <div class="days">${chips}</div>
     <div class="card"><h2>¿Cuánto se vendió ${dName(day)}?</h2>
@@ -387,6 +410,7 @@ function viewHoy() {
   bindSteppers((id, v) => { const [k, iid] = id.split("-"); dr[iid][k === "s" ? "sold" : "waste"] = v; upd(); });
   upd(); bindGo();
   document.querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => { S.day = b.dataset.day; viewHoy(); }));
+  if ($("#gotIt")) $("#gotIt").onclick = () => { store.set("tbs_aliado_bienvenida", "1"); viewHoy(); };
   $("#save").onclick = async () => {
     const who = $("#who").value.trim();
     if (!who) { $("#who").setAttribute("aria-invalid", "true"); $("#who").focus(); return toast("Escribe tu nombre para saber quién anotó."); }
@@ -396,7 +420,7 @@ function viewHoy() {
     const btn = $("#save"); btn.disabled = true;
     try {
       await rpc("partner_save_sales", { p_key: key || null, p_day: day, p_items: H.items.map((i) => ({ item_id: i.id, ...dr[i.id] })), p_by: who });
-      await load(); delete S.draft[day]; toast(`¡Listo! Venta de ${dName(day)} guardada`); viewHoy();
+      await load(); delete S.draft[day]; toast(`¡Gracias, ${who.split(" ")[0]}! Venta de ${dName(day)} guardada 🤍`, 3500); viewHoy();
     } catch (x) { toast(x.message, 4000); btn.disabled = false; }
   };
 }
@@ -513,11 +537,21 @@ function viewPedir() {
     openPin({ title: "Confirmar pedido", sub: `${lines}<br>Entrega ${dName(P.next_delivery)} · <b>${$("#actionbar b").textContent}</b> con IVA`, action: "Confirmar pedido",
       run: (pin) => rpc("partner_place_order", { p_key: key || null, p_pin: pin, p_deliver_on: P.next_delivery, p_note: S.note || null,
         p_items: H.items.filter((it) => c[it.id] > 0).map((it) => ({ item_id: it.id, qty: c[it.id] })) }),
-      done: async (r) => { await load(); S.cart = null; S.note = ""; toast(`¡Pedido ${r.code} enviado!`, 4000); render(); } });
+      done: async (r) => { await load(); S.cart = null; S.note = ""; render(); thanks(r); } });
   };
   bindSteppers((id, v) => { c[id.split("-")[1]] = v; totals(); });
   $("#useRec").onclick = () => { S.cart = { ...rec }; viewPedir(); toast("Cargamos la recomendación"); };
   totals();
+}
+
+function thanks(r) {
+  const P = S.H.partner, sh = $("#sheet");
+  sh.innerHTML = `<div class="panel center"><div style="font-size:46px">🧁</div><h2>¡Gracias, ${esc(P.owner_first)}!</h2>
+    <p>Recibimos tu pedido <b>${esc(r.code)}</b> por <b>${money(r.total)}</b>.<br>Lo llevamos ${dName(P.next_delivery)} a las ${P.delivery_time.replace(":", "h")}.</p>
+    <p class="muted small">Te llega la confirmación a tu correo. Si necesitas cambiarlo, puedes cancelarlo con tu PIN hasta el cierre.</p>
+    <p class="small" style="margin-top:14px">Con cariño,<br><b>Boris y Ale</b> 🤍</p>
+    <button class="btn big dark block" id="thx" style="margin-top:10px">Listo</button></div>`;
+  sh.hidden = false; $("#thx").onclick = () => { sh.hidden = true; };
 }
 
 // Teclado de PIN (el PIN nunca se guarda en el celular)
@@ -556,7 +590,7 @@ function viewCuenta() {
       <li><i>📦</i><div>Al recibir el pedido, cuenten y revisen. Si falta algo o llegó dañado, avisen por WhatsApp con fotos en las siguientes 24 h.</div></li>
       <li><i>🔒</i><div>Pedidos: entrega ${DOW[P.delivery_weekday]} a las ${P.delivery_time.replace(":", "h")}, cierre 48 h antes. Solo la dueña confirma con su PIN.</div></li></ul>
       <p><a class="btn block" href="https://wa.me/${WA_TBS}" target="_blank" rel="noopener">Escribir a TBS por WhatsApp</a></p></div>
-    <p class="legal"><a href="/terminos-aliados" target="_blank">Términos para aliados</a></p>`;
+    <p class="legal">Hecho con cariño por <b>Boris y Ale</b> · The Bakery Side 🤍<br><a href="/terminos-aliados" target="_blank">Términos para aliados</a></p>`;
   if (!owner) {
     $("#app").innerHTML = help;
   } else {

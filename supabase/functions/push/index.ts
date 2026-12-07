@@ -1,4 +1,4 @@
-// The Bakery Side — avisos en el celular (Web Push) para cocina, moto y master, y correos al cliente en cada paso
+// The Bakery Side — avisos en el celular (Web Push) para cocina, moto y master, correos al cliente en cada paso y avisos de aliados
 // Acciones:
 //   key     → llave pública para suscribirse (se crea la primera vez)
 //   notify  → la base de datos avisa un evento de un pedido (requiere x-hook-secret)
@@ -225,6 +225,132 @@ async function dateReminders() {
   return { sent };
 }
 
+
+// ---------- aliados (tiendas que venden TBS) ----------
+// Correos a la dueña (de «usted», cercanos y firmados) y avisos al celular de TBS.
+const DOW = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const gyeNow = () => new Date(Date.now() - 5 * 3600000);
+const addD = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const longDay = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+function partnerNext(p: any) {
+  const today = gyeNow().toISOString().slice(0, 10);
+  for (let i = 0; i < 15; i++) {
+    const d = addD(today, i);
+    if (new Date(d + "T12:00:00Z").getUTCDay() !== p.delivery_weekday) continue;
+    const cut = new Date(`${d}T${String(p.delivery_time).slice(0, 5)}:00-05:00`).getTime() - p.lead_hours * 3600000;
+    if (cut > Date.now()) return { day: d, cutoff: cut };
+  }
+  return null;
+}
+function partnerMail(p: any, m: { title: string; body: string; cta?: string; ctaUrl?: string; foot?: string }) {
+  const first = escH(String(p.owner_name || "").split(" ")[0]);
+  return `<!doctype html><html lang="es"><body style="margin:0;background:#F4F1EA;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">
+  <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border-radius:18px;padding:28px 24px;border:1px solid #E6E1D3">
+    <div style="font-size:12px;letter-spacing:3px;color:#C68A4E;font-weight:bold">THE BAKERY SIDE · ALIADOS</div>
+    <div style="font-size:13px;color:#8a7f76;margin-top:2px">${escH(p.trade_name)}</div>
+    <h1 style="margin:14px 0 8px;font-size:25px;line-height:1.2;color:#1C1714">${m.title}</h1>
+    <p style="margin:0;font-size:15px;line-height:1.6;color:#554741">Hola, ${first}:</p>
+    <div style="font-size:15px;line-height:1.6;color:#554741">${m.body}</div>
+    ${m.cta ? `<div style="text-align:center;margin-top:22px"><a href="${m.ctaUrl ?? SITE + "/aliados"}" style="display:inline-block;background:#1C1714;color:#FFFFFF;text-decoration:none;font-weight:bold;padding:13px 26px;border-radius:12px;font-size:15px">${m.cta}</a></div>` : ""}
+    <p style="margin:24px 0 0;font-size:15px;color:#1C1714">Con cariño,<br><b>Boris y Ale</b> · The Bakery Side 🤍</p>
+    <p style="margin:18px 0 0;font-size:12px;color:#a39a90">${m.foot ?? "Recibe este correo porque su negocio es aliado de The Bakery Side. ¿Dudas? Respóndanos aquí o escríbanos por WhatsApp al 0980726717."}</p>
+  </div></body></html>`;
+}
+async function sendPartnerMail(p: any, subject: string, html: string, key: string, tag: string) {
+  if (!RESEND_KEY || !p.owner_email) return false;
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${RESEND_KEY}`, "Content-Type": "application/json", "Idempotency-Key": key },
+    body: JSON.stringify({ from: MAIL_FROM, to: [p.owner_email], subject, html, tags: [{ name: "evento", value: tag }] }),
+  });
+  if (!r.ok) { console.error("correo aliado", r.status, await r.text()); return false; }
+  return true;
+}
+async function partnerEvent(eventId: number) {
+  const { data: e } = await db.from("partner_events").select("*, partners(*)").eq("id", eventId).maybeSingle();
+  if (!e?.partners) return { sent: 0 };
+  const p = e.partners, d = e.detail || {};
+  let sent = 0;
+  const staff = async (title: string, body: string) => { sent += await send(await staffSubs(false), { title, body, url: "/master", tag: `al-${p.id}` }); };
+  if (e.action === "pedido") {
+    const { data: o } = await db.from("partner_orders").select("*, partner_order_items(name,qty,price)").eq("code", d.code).maybeSingle();
+    if (!o) return { sent };
+    const items = (o.partner_order_items ?? []).map((i: any) => `${i.qty} ${i.name}`).join(", ");
+    sent += await send(await staffSubs(true), { title: `🤝 ${p.trade_name} pidió ${o.code} · ${money(o.total)}`, body: `${short(items, 90)} — entrega ${longDay(o.deliver_on)}`, url: "/master", tag: `al-${o.code}` });
+    const rows = (o.partner_order_items ?? []).map((i: any) => `<tr><td style="padding:4px 0;font-size:14px;color:#1C1714">${i.qty} × ${escH(i.name)}</td><td align="right" style="padding:4px 0;font-size:14px;color:#554741">${money(i.qty * i.price)}</td></tr>`).join("");
+    const cut = new Date(new Date(`${o.deliver_on}T${String(p.delivery_time).slice(0, 5)}:00-05:00`).getTime() - p.lead_hours * 3600000).toISOString();
+    await sendPartnerMail(p, `🧁 Recibimos su pedido ${o.code}`, partnerMail(p, {
+      title: "¡Recibimos su pedido!",
+      body: `<p>Gracias por su pedido <b>${escH(o.code)}</b>. Ya está en nuestra agenda para el <b>${escH(longDay(o.deliver_on))}</b> a las ${escH(String(p.delivery_time).slice(0, 5).replace(":", "h"))}.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:8px;border-top:1px solid #EDE8DA;padding-top:8px">${rows}
+        <tr><td style="padding:4px 0;font-size:14px;color:#554741">Subtotal</td><td align="right" style="font-size:14px;color:#554741">${money(o.subtotal)}</td></tr>
+        <tr><td style="padding:4px 0;font-size:14px;color:#554741">IVA</td><td align="right" style="font-size:14px;color:#554741">${money(o.iva)}</td></tr>
+        <tr><td style="padding:8px 0 0;font-size:16px;font-weight:bold;color:#1C1714">Total</td><td align="right" style="padding:8px 0 0;font-size:16px;font-weight:bold;color:#1C1714">${money(o.total)}</td></tr></table>
+        <p style="font-size:13px;color:#8a7f76">Si necesita cambiarlo, puede cancelarlo con su PIN en el portal hasta el ${escH(dayHm(cut))}. Desde ese momento empezamos a prepararlo.</p>`,
+      cta: "Ver mi pedido",
+    }), `al-pedido-${o.id}`, "aliado_pedido");
+  } else if (e.action === "cancelar_pedido") {
+    await staff(`✖️ ${p.trade_name} canceló ${d.code}`, "Lo canceló la dueña con su PIN, antes del cierre.");
+    await sendPartnerMail(p, `Cancelamos su pedido ${d.code}`, partnerMail(p, {
+      title: "Su pedido quedó cancelado",
+      body: `<p>Tal como lo pidió, cancelamos el pedido <b>${escH(d.code)}</b>. No tiene ningún costo.</p><p>Cuando quiera, puede hacer uno nuevo antes del cierre. Si fue un error, escríbanos y lo vemos juntos.</p>`,
+      cta: "Ir al portal",
+    }), `al-cancel-${e.id}`, "aliado_cancelado");
+  } else if (e.action === "registro" || e.action === "editar_registro") {
+    await staff(`🤝 ${p.trade_name} completó su registro`, `${p.owner_name} creó su PIN y aceptó los términos.${p.agreement_path ? "" : " Falta el acuerdo firmado."}`);
+  } else if (e.action === "subio_acuerdo") {
+    await staff(`📄 ${p.trade_name} subió el acuerdo firmado`, "Revísalo en Master → Aliados y activa la cuenta.");
+  } else if (e.action === "primer_ingreso") {
+    await staff(`👋 ${p.owner_name} entró al portal`, `${p.trade_name} está completando su registro.`);
+  }
+  return { sent };
+}
+// Cada hora (pg_cron): cierre 24 h y 3 h antes si no hay pedido; a las 10h00, venta de ayer sin anotar.
+async function partnerReminders() {
+  const { data: ps } = await db.from("partners").select("*").eq("status", "activo").not("pin_hash", "is", null);
+  const now = gyeNow(), todayS = now.toISOString().slice(0, 10), hour = now.getUTCHours();
+  let mailed = 0;
+  for (const p of ps ?? []) {
+    const n = partnerNext(p);
+    if (n) {
+      const { count } = await db.from("partner_orders").select("id", { count: "exact", head: true }).eq("partner_id", p.id).eq("deliver_on", n.day).neq("status", "cancelado");
+      const h = (n.cutoff - Date.now()) / 3600000;
+      const kind = h > 20 && h <= 26 ? "24h" : h > 1.5 && h <= 4 ? "3h" : null;
+      if (!count && kind) {
+        const { count: done } = await db.from("partner_events").select("id", { count: "exact", head: true }).eq("partner_id", p.id).eq("action", "aviso_cierre").contains("detail", { day: n.day, kind });
+        if (!done) {
+          const cutTxt = dayHm(new Date(n.cutoff).toISOString());
+          const ok = await sendPartnerMail(p, kind === "24h" ? `⏰ Mañana cierra el pedido de ${p.trade_name}` : `⏰ Quedan pocas horas para pedir`, partnerMail(p, {
+            title: kind === "24h" ? "Mañana cierra su pedido de la semana" : "Su pedido cierra en unas horas",
+            body: `<p>Le recordamos con cariño que el pedido para la entrega del <b>${escH(longDay(n.day))}</b> se recibe hasta el <b>${escH(cutTxt)}</b>.</p>
+              <p>En el portal ya le dejamos una <b>recomendación</b> según lo que su equipo anotó esta semana, para que no le falte ni le sobre. Solo revísela y confírmela con su PIN.</p>`,
+            cta: "Ver la recomendación",
+          }), `al-cierre-${p.id}-${n.day}-${kind}`, "aliado_cierre");
+          if (ok) { mailed++; await db.from("partner_events").insert({ partner_id: p.id, actor: "tbs", action: "aviso_cierre", detail: { day: n.day, kind } }); }
+        }
+      }
+    }
+    if (hour === 10) {
+      const y = addD(todayS, -1);
+      const { count: deliv } = await db.from("partner_orders").select("id", { count: "exact", head: true }).eq("partner_id", p.id).eq("status", "entregado");
+      const { count: rec } = await db.from("partner_sales").select("day", { count: "exact", head: true }).eq("partner_id", p.id).eq("day", y);
+      if (deliv && !rec) {
+        const { count: done } = await db.from("partner_events").select("id", { count: "exact", head: true }).eq("partner_id", p.id).eq("action", "aviso_ventas").contains("detail", { day: y });
+        if (!done) {
+          const ok = await sendPartnerMail(p, `📝 Falta anotar la venta de ayer en ${p.trade_name}`, partnerMail(p, {
+            title: "¿Nos ayuda con la venta de ayer?",
+            body: `<p>Notamos que la venta del <b>${escH(longDay(y))}</b> aún no está anotada. ¿Le recuerda al equipo? Les toma un minuto y se puede anotar hasta dos días después.</p>
+              <p>Con esos datos le recomendamos qué pedir cada semana, así no le falta ni le sobra.</p>`,
+            cta: "Anotar la venta",
+          }), `al-ventas-${p.id}-${y}`, "aliado_ventas");
+          if (ok) { mailed++; await db.from("partner_events").insert({ partner_id: p.id, actor: "tbs", action: "aviso_ventas", detail: { day: y } }); }
+        }
+      }
+    }
+  }
+  return { mailed };
+}
+
 async function notify(orderId: string, event: string) {
   const { data: o } = await db.from("orders").select("*, order_items(name,quantity,line_total), riders(full_name)").eq("id", orderId).maybeSingle();
   if (!o) return { sent: 0 };
@@ -273,6 +399,11 @@ Deno.serve(async (req) => {
       const hook = await secret("push_hook");
       if (!hook || req.headers.get("x-hook-secret") !== hook) return json({ error: "No autorizado" }, 401);
       return json(await notify(String(b.order_id), String(b.event)));
+    }
+    if (b.action === "aliado_evento" || b.action === "aliados_recordatorios") {
+      const hook = await secret("push_hook");
+      if (!hook || req.headers.get("x-hook-secret") !== hook) return json({ error: "No autorizado" }, 401);
+      return json(b.action === "aliado_evento" ? await partnerEvent(Number(b.event_id)) : await partnerReminders());
     }
     if (b.action === "recordatorios") {
       const hook = await secret("push_hook");

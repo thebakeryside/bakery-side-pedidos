@@ -179,3 +179,5 @@ textarea.in { min-height: 76px; resize: vertical; }
 .feat li { display: flex; gap: 12px; align-items: flex-start; font-size: 15px; }
 .feat li i { flex: none; width: 36px; height: 36px; border-radius: 12px; background: var(--crema); display: grid; place-items: center; font-style: normal; font-size: 18px; }
 .legal { font-size: 13px; color: var(--gris); text-align: center; margin: 18px 0 30px; }
+.hello { font-size: 20px; font-weight: 700; margin: 2px 2px 12px; }
+.hello .muted { font-size: 14px; font-weight: 400; display: block; }

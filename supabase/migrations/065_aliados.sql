@@ -1,6 +1,7 @@
 -- The Bakery Side · Aliados (clientes grandes: tiendas, cafeterías)
 -- Portal /aliados:
---   · La dueña se registra (RUC, dirección, acuerdo firmado, PIN) y es la ÚNICA que puede pedir: cada pedido pide su PIN.
+--   · TBS registra al cliente en Master (o la dueña se registra sola). La dueña entra con su correo, completa su PIN,
+--     acepta los términos y sube el acuerdo firmado. Es la ÚNICA que puede pedir: cada pedido pide su PIN.
 --   · El equipo de la tienda entra con un enlace propio (/aliados?k=<clave>) y anota cada día cuánto vendió.
 --   · Todo es semanal: un día fijo de entrega, cierre de pedidos 48 h antes, mínimo por entrega.
 --   · Cada acción queda en partner_events (respaldo de quién hizo qué y cuándo).
@@ -16,13 +17,13 @@ create table if not exists public.partners (
   owner_name text not null,
   owner_id_number text,                     -- cédula de la representante
   owner_phone text not null,
-  owner_email text not null,
+  owner_email text not null,                -- con este correo entra la dueña (si TBS la registró, al entrar se enlaza sola)
   invoice_email text,
   address text not null,
   reference text,
   lat double precision, lng double precision,
   employee_key uuid not null unique default gen_random_uuid(),
-  pin_hash text not null,
+  pin_hash text,                            -- NULL hasta que la dueña crea su PIN
   pin_fails int not null default 0,
   pin_locked_until timestamptz,
   delivery_weekday int not null default 5 check (delivery_weekday between 0 and 6), -- 0 = domingo … 5 = viernes
@@ -33,17 +34,20 @@ create table if not exists public.partners (
   pilot_until date,
   shelf_days int not null default 8,
   iva_rate numeric(5,4) not null default 0.15,
-  terms_version text not null,
-  terms_accepted_at timestamptz not null,
+  terms_version text,                       -- NULL hasta que la dueña acepta los términos
+  terms_accepted_at timestamptz,
   agreement_path text,                       -- PDF/foto del acuerdo firmado (bucket privado 'aliados')
   agreement_uploaded_at timestamptz,
   agreement_checked_at timestamptz,          -- TBS revisó que esté firmado
   notes text,
+  created_by_tbs boolean not null default false,   -- lo registró TBS desde Master
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 -- Catálogo y precios de cada aliado (presentaciones propias, p. ej. lata mini)
+create unique index if not exists partners_owner_email on public.partners (lower(owner_email));
+
 create table if not exists public.partner_items (
   id bigint generated always as identity primary key,
   partner_id uuid not null references public.partners(id) on delete cascade,
@@ -188,6 +192,8 @@ begin
       'next_delivery', nd,
       'cutoff', ((nd + p.delivery_time) - make_interval(hours => p.lead_hours)) at time zone 'America/Guayaquil',
       'locked', p.pin_locked_until is not null and p.pin_locked_until > now(),
+      'owner_first', split_part(p.owner_name, ' ', 1),
+      'setup_done', p.pin_hash is not null and p.terms_accepted_at is not null,
       'agreement', p.agreement_path is not null, 'agreement_checked', p.agreement_checked_at is not null,
       'employee_key', case when c.role = 'duena' then p.employee_key end,
       'owner', case when c.role = 'duena' then json_build_object('name', p.owner_name, 'email', p.owner_email, 'phone', p.owner_phone,
@@ -241,6 +247,7 @@ begin
   if p.pin_locked_until is not null and p.pin_locked_until > now() then
     return format('PIN bloqueado por intentos fallidos. Intenta después de las %s.', to_char(p.pin_locked_until at time zone 'America/Guayaquil', 'HH24:MI'));
   end if;
+  if p.pin_hash is null then return 'Primero crea tu PIN en el registro.'; end if;
   if p_pin is null or crypt(p_pin, p.pin_hash) <> p.pin_hash then
     update public.partners set pin_fails = pin_fails + 1,
       pin_locked_until = case when pin_fails + 1 >= 5 then now() + interval '15 minutes' end where id = p_pid;
@@ -262,6 +269,7 @@ begin
   select * into c from private.partner_ctx(p_key);
   select * into p from public.partners where id = c.pid;
   if p.status <> 'activo' then raise exception 'La cuenta aún no está activa: TBS está revisando sus datos y el acuerdo firmado.'; end if;
+  if p.pin_hash is null then raise exception 'La dueña todavía no crea su PIN. Debe entrar con su correo y completar el registro.'; end if;
   v_err := private.partner_check_pin(p.id, p_pin, case when c.role = 'duena' then 'dueña' else 'equipo (pidió con PIN)' end);
   if v_err is not null then return json_build_object('error', v_err); end if;
   v_cut := ((p_deliver_on + p.delivery_time) - make_interval(hours => p.lead_hours)) at time zone 'America/Guayaquil';
@@ -324,8 +332,10 @@ begin
     raise exception 'Completa todos los datos obligatorios.';
   end if;
   select * into cur from public.partners where owner_user_id = uid;
-  if cur.id is not null and cur.status <> 'pendiente' then raise exception 'Tu cuenta ya fue revisada. Para cambiar datos escríbenos por WhatsApp.'; end if;
-  if cur.id is null and v_pin is null then raise exception 'Crea tu PIN de dueña.'; end if;
+  if cur.id is not null and cur.status <> 'pendiente' and cur.pin_hash is not null and cur.terms_accepted_at is not null then
+    raise exception 'Tu cuenta ya fue revisada. Para cambiar datos escríbenos por WhatsApp.';
+  end if;
+  if (cur.id is null or cur.pin_hash is null) and v_pin is null then raise exception 'Crea tu PIN de dueña.'; end if;
   if exists (select 1 from public.partners where ruc = v_ruc and owner_user_id is distinct from uid) then
     raise exception 'Ese RUC ya está registrado. Si es tu negocio, escríbenos por WhatsApp.';
   end if;
@@ -343,6 +353,7 @@ begin
       pin_hash = case when v_pin is not null then crypt(v_pin, gen_salt('bf')) else pin_hash end,
       terms_version = p->>'terms_version', terms_accepted_at = now(), updated_at = now()
     where id = cur.id returning id into v_id;
+    -- si TBS ya la había activado, sigue activa (solo completó su PIN y aceptó los términos)
   end if;
   insert into public.partner_events(partner_id, actor, action, detail)
   values (v_id, 'dueña', case when cur.id is null then 'registro' else 'editar_registro' end,
@@ -392,15 +403,27 @@ begin
   return json_build_object('employee_key', v_key);
 end $$;
 
--- ¿La persona con sesión ya tiene registro? (para la pantalla de inicio)
+-- ¿La persona con sesión ya tiene registro? Si TBS la registró con su correo, la cuenta se enlaza sola aquí.
 create or replace function public.partner_me()
-returns json language sql stable security definer set search_path = public as $$
-  select case when auth.uid() is null then null else (
-    select json_build_object('status', status, 'trade_name', trade_name, 'legal_name', legal_name, 'ruc', ruc, 'owner_name', owner_name,
-      'owner_id_number', owner_id_number, 'owner_phone', owner_phone, 'invoice_email', invoice_email, 'address', address, 'reference', reference,
-      'lat', lat, 'lng', lng, 'agreement', agreement_path is not null)
-    from public.partners where owner_user_id = auth.uid()) end;
-$$;
+returns json language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid(); v_mail text; p public.partners;
+begin
+  if uid is null then return null; end if;
+  select * into p from public.partners where owner_user_id = uid;
+  if p.id is null then
+    select email into v_mail from auth.users where id = uid;
+    update public.partners set owner_user_id = uid, updated_at = now()
+    where lower(owner_email) = lower(v_mail) and owner_user_id is null returning * into p;
+    if p.id is not null then
+      insert into public.partner_events(partner_id, actor, action, detail) values (p.id, 'dueña', 'primer_ingreso', jsonb_build_object('email', v_mail));
+    end if;
+  end if;
+  if p.id is null then return null; end if;
+  return json_build_object('status', p.status, 'trade_name', p.trade_name, 'legal_name', p.legal_name, 'ruc', p.ruc, 'owner_name', p.owner_name,
+    'owner_id_number', p.owner_id_number, 'owner_phone', p.owner_phone, 'invoice_email', p.invoice_email, 'address', p.address, 'reference', p.reference,
+    'lat', p.lat, 'lng', p.lng, 'agreement', p.agreement_path is not null,
+    'setup_done', p.pin_hash is not null and p.terms_accepted_at is not null, 'created_by_tbs', p.created_by_tbs);
+end $$;
 
 revoke all on function private.partner_ctx(text) from public, anon, authenticated;
 grant execute on function public.partner_home(text), public.partner_save_sales(text, date, jsonb, text),
@@ -410,3 +433,50 @@ grant execute on function public.partner_register(jsonb), public.partner_set_agr
 revoke execute on function public.partner_register(jsonb), public.partner_set_agreement(text), public.partner_change_pin(text, text),
   public.partner_reset_employee_link(text), public.partner_me() from public, anon;
 revoke execute on function private.partner_next_delivery(public.partners) from public, anon, authenticated;
+
+-- ---------- avisos ----------
+-- Cada evento importante (pedido, cancelación, registro, acuerdo) avisa a TBS al celular y, si toca, un correo a la dueña.
+create or replace function private.partner_event_push() returns trigger
+language plpgsql security definer set search_path = public, extensions as $$
+declare sec text;
+begin
+  if new.action not in ('pedido', 'cancelar_pedido', 'registro', 'editar_registro', 'subio_acuerdo', 'primer_ingreso') then return new; end if;
+  select value into sec from public.app_secrets where key = 'push_hook';
+  if sec is null then return new; end if;
+  perform net.http_post(url := 'https://btwuncihlkecnkjrgfhz.supabase.co/functions/v1/push',
+    body := jsonb_build_object('action', 'aliado_evento', 'event_id', new.id),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook-secret', sec));
+  return new;
+end $$;
+revoke execute on function private.partner_event_push() from public, anon, authenticated;
+drop trigger if exists partner_events_push on public.partner_events;
+create trigger partner_events_push after insert on public.partner_events for each row execute function private.partner_event_push();
+
+-- Lo que TBS cambia en un pedido (confirmar, entregar, pagar, factura) también queda en la bitácora
+create or replace function private.partner_order_log() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status is distinct from old.status or new.paid_at is distinct from old.paid_at or new.invoice_no is distinct from old.invoice_no then
+    insert into public.partner_events(partner_id, actor, action, detail)
+    values (new.partner_id, case when new.status = 'cancelado' and old.status <> 'cancelado' and new.cancel_reason like 'Cancelado por la dueña%' then 'dueña (PIN)' else 'tbs' end,
+      'pedido_' || new.status, jsonb_build_object('code', new.code, 'antes', old.status, 'pagado', new.paid_at is not null, 'factura', new.invoice_no, 'recibio', new.received_by));
+  end if;
+  return new;
+end $$;
+revoke execute on function private.partner_order_log() from public, anon, authenticated;
+drop trigger if exists partner_orders_log on public.partner_orders;
+create trigger partner_orders_log after update on public.partner_orders for each row execute function private.partner_order_log();
+
+-- Cada hora: recordatorio de cierre (24 h y 3 h antes) y venta sin anotar (a las 10h00)
+create or replace function private.partner_reminders() returns void language plpgsql security definer set search_path = public, extensions as $$
+declare sec text;
+begin
+  select value into sec from public.app_secrets where key = 'push_hook';
+  if sec is null or not exists (select 1 from public.partners where status = 'activo') then return; end if;
+  perform net.http_post(url := 'https://btwuncihlkecnkjrgfhz.supabase.co/functions/v1/push',
+    body := jsonb_build_object('action', 'aliados_recordatorios'),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook-secret', sec));
+end $$;
+revoke execute on function private.partner_reminders() from public, anon, authenticated;
+select cron.unschedule('aliados-recordatorios') where exists (select 1 from cron.job where jobname = 'aliados-recordatorios');
+select cron.schedule('aliados-recordatorios', '7 * * * *', $$select private.partner_reminders()$$);
