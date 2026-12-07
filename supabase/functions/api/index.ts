@@ -242,6 +242,31 @@ async function priceCart(items: Item[], addonMin = 0) {
     const name = picked.length ? `${p!.name} (${picked.map((x) => x.choice).join(", ")})` : p!.name;
     return { product_id: p!.id, name, unit_price: unit, quantity: q, line_total: line, ...(picked.length ? { options: picked } : {}) };
   });
+  // Lanzamiento (tabla launches): solo las latas que quedan a precio de lanzamiento van con ese precio;
+  // las demás del mismo pedido van a precio normal, en otra línea (la base cuenta solo las de precio de lanzamiento).
+  const { data: launches } = await db.from("launches").select("product_id,regular_price")
+    .in("product_id", ids).not("start_at", "is", null).lte("start_at", new Date().toISOString()).is("promo_ended_at", null);
+  for (const L of launches ?? []) {
+    const p = prods!.find((x) => x.id === L.product_id);
+    if (!p) continue;
+    let left = p.stock_day === localDay(new Date()) && p.stock_left !== null ? Math.max(0, Number(p.stock_left)) : 0;
+    const up = Math.round((Number(L.regular_price) - Number(p.price)) * 100) / 100;
+    if (!(up > 0)) continue;
+    for (let i = 0; i < lines.length; i++) {
+      const l: any = lines[i];
+      if (l.product_id !== p.id || l._launch) continue;
+      const promo = Math.min(l.quantity, left), extra = l.quantity - promo;
+      left -= promo;
+      l._launch = true;
+      if (!extra) continue;
+      const unit = Math.round((l.unit_price + up) * 100) / 100;
+      const reg: any = { ...l, unit_price: unit, quantity: extra, line_total: Math.round(unit * extra * 100) / 100 };
+      subtotal += Math.round(up * extra * 100) / 100;
+      if (promo) { l.quantity = promo; l.line_total = Math.round(l.unit_price * promo * 100) / 100; lines.splice(i + 1, 0, reg); i++; }
+      else lines[i] = reg;
+    }
+  }
+  for (const l of lines as any[]) delete l._launch;
   if (addonMin > 0) {
     let best = -1, save = 0;
     lines.forEach((l: any, i) => {

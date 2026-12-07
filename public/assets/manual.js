@@ -281,6 +281,9 @@ export async function renderManual(view, draft = null) {
       .then((r) => r.error ? sb.from("product_option_groups").select("product_id, option_groups(id,name,required,sort,option_choices(id,name,price_delta,sort,active))") : r),
     sb.from("settings").select("bank_info").single(),
   ]);
+  // lanzamientos activos: solo las latas que quedan van a precio de lanzamiento, el resto a precio normal (igual que la API)
+  const lr = await sb.from("launches").select("product_id,regular_price").not("start_at", "is", null).lte("start_at", new Date().toISOString()).is("promo_ended_at", null);
+  st.launch = new Map((lr.error ? [] : lr.data || []).map((l) => [l.product_id, Number(l.regular_price)]));
   st.bank = parseBank(sets?.data?.bank_info);
   st.cfg = cfg; st.cats = cats.data || []; st.prods = prods.data || [];
   // opciones (endulzante, etc.): cada opción se muestra como su propia fila
@@ -649,7 +652,23 @@ const choice = (cid) => { for (const gs of Object.values(st.opts)) for (const g 
 const optLabel = (ids, find) => { const m = new Map(); ids.forEach((c) => m.set(c, (m.get(c) || 0) + 1)); return [...m].map(([c, q]) => { const ch = find(c); if (!ch) return null; const nm = String(ch.name).split(" · ")[0]; return q > 1 || ch._pick ? `${q} ${nm}` : nm; }).filter(Boolean); };
 const lName = (k) => { const n = optLabel(kOpts(k), choice); return st.prods.find((p) => p.id === kId(k)).name + (n.length ? ` (${n.join(", ")})` : ""); };
 const lPrice = (k) => Number(st.prods.find((p) => p.id === kId(k))?.price || 0) + kOpts(k).reduce((s, c) => s + Number(choice(c)?.price_delta || 0), 0);
-const rawSub = () => [...st.cart].reduce((s, [k, q]) => s + lPrice(k) * q, 0);
+// Lanzamiento: { promo, extra, up } = cuántas van a precio de lanzamiento, cuántas a precio normal y cuánto sube cada una
+function launchSplit(k, q) {
+  const pid = kId(k), reg = st.launch?.get(pid);
+  const p = st.prods.find((x) => x.id === pid);
+  if (reg == null || !p) return null;
+  const up = Math.round((reg - Number(p.price)) * 100) / 100;
+  if (!(up > 0)) return null;
+  let left = p.stock_day === todayStr() && p.stock_left != null ? Math.max(0, Number(p.stock_left)) : 0;
+  for (const [k2, q2] of st.cart) {
+    if (kId(k2) !== pid) continue;
+    const promo = Math.min(q2, left); left -= promo;
+    if (k2 === k) return { promo, extra: q - promo, up, reg };
+  }
+  return null;
+}
+const launchUp = (k, q) => { const L = launchSplit(k, q); return L ? Math.round(L.up * L.extra * 100) / 100 : 0; };
+const rawSub = () => [...st.cart].reduce((s, [k, q]) => s + lPrice(k) * q + launchUp(k, q), 0);
 // Complemento a precio especial (misma regla que la API y la tienda): si el resto del pedido suma al menos addon_min,
 // UNA unidad de un producto con addon_price sale a ese precio (la de mayor ahorro)
 function addonDeal() {
@@ -664,12 +683,14 @@ function addonDeal() {
   }
   return best;
 }
-const lTotal = (k, q) => { const d = addonDeal(); return Math.round((lPrice(k) * q - (d && d.k === k ? d.save : 0)) * 100) / 100; };
+const lTotal = (k, q) => { const d = addonDeal(); return Math.round((lPrice(k) * q + launchUp(k, q) - (d && d.k === k ? d.save : 0)) * 100) / 100; };
+// texto "4 a $2.99 + 6 a $4.99" cuando parte de la cantidad ya no entra en el precio de lanzamiento
+const launchNote = (k, q) => { const L = launchSplit(k, q); return L && L.extra ? (L.promo ? `${L.promo} a ${money(lPrice(k))} + ${L.extra} a ${money(lPrice(k) + L.up)}` : `precio normal, ya no quedan de lanzamiento`) : ""; };
 const subtotal = () => Math.round((rawSub() - (addonDeal()?.save || 0)) * 100) / 100;
 const items = () => [...st.cart].map(([k, quantity]) => ({ product_id: kId(k), quantity, options: kOpts(k) }));
 
 function drawSum() {
-  const lines = [...st.cart].map(([k, q]) => `<div class="line"><span>${q} × ${esc(lName(k))}${lTotal(k, q) < lPrice(k) * q - 1e-9 ? ' <span class="muted small">(precio especial)</span>' : ""}</span><span class="tabnum">${lTotal(k, q) < lPrice(k) * q - 1e-9 ? `<s class="muted">${money(lPrice(k) * q)}</s> ` : ""}${money(lTotal(k, q))}</span></div>`);
+  const lines = [...st.cart].map(([k, q]) => `<div class="line"><span>${q} × ${esc(lName(k))}${lTotal(k, q) < lPrice(k) * q - 1e-9 ? ' <span class="muted small">(precio especial)</span>' : ""}${launchNote(k, q) ? ` <span class="muted small">(${esc(launchNote(k, q))})</span>` : ""}</span><span class="tabnum">${lTotal(k, q) < lPrice(k) * q - 1e-9 ? `<s class="muted">${money(lPrice(k) * q)}</s> ` : ""}${money(lTotal(k, q))}</span></div>`);
   const fee = feeNow();
   const ov = feeOverride();
   if ($("#mFeeBox") && ov != null) $("#mFeeBox").open = true;
@@ -709,7 +730,7 @@ function drawSum() {
 const payAmount = () => (isDeposit() ? depNow() : subtotal() + (feeNow() || 0));
 function summaryText() {
   const fee = feeNow();
-  const lines = [...st.cart].map(([k, q]) => `${q} × ${lName(k)} · ${money(lTotal(k, q))}`).join("\n");
+  const lines = [...st.cart].map(([k, q]) => `${q} × ${lName(k)}${launchNote(k, q) ? ` (${launchNote(k, q)})` : ""} · ${money(lTotal(k, q))}`).join("\n");
   const was = shipWas(fee), saved = was ? ` (antes ${money(was)}, le regalamos ${money(was - (fee || 0))} 🎁)` : "";
   const ship = isPickup() ? "Retira en nuestra cocina" : (freeShip() || feeOverride() === 0) && !(fee > 0) ? `Envío: ¡gratis! 🎁${was ? ` (antes ${money(was)})` : ""}` : `Envío: ${money(fee || 0)}${saved}`;
   const dep = isDeposit() ? `\nAnticipo para reservar: ${money(depNow())}\nSaldo el día del evento: ${money(Math.max(subtotal() + (fee || 0) - depNow(), 0))}` : "";
@@ -731,6 +752,8 @@ function ticketData(extra = {}) {
   const lines = [...st.cart].map(([k, q]) => {
     const p = st.prods.find((x) => x.id === kId(k)) || {}, tot = lTotal(k, q), full = lPrice(k) * q;
     const before = Number(p.price_before) > Number(p.price) ? Number(p.price_before) : 0;
+    const L = launchSplit(k, q);
+    if (L && L.extra) return L.promo ? { q, name: lName(k), price: tot, note: `${L.promo} a precio de lanzamiento`, was: L.reg * q } : { q, name: lName(k), price: tot };
     if (tot < full - 1e-9) return { q, name: lName(k), price: tot, note: "Precio especial", was: full };
     if (before && !kOpts(k).length) return { q, name: lName(k), price: tot, note: `${Math.round((1 - Number(p.price) / before) * 100)} % de descuento`, was: before * q };
     return { q, name: lName(k), price: tot };
