@@ -1506,13 +1506,16 @@ function requestQuote() {
       if (my !== quoteSeq) return;
       state.quote = q;
       track("ubicacion");
-      track("envio", { value: shipFee(q, netNow(), true).fee, data: { km: q.distance_km, sub: rawSubtotal() } });
+      // zona aproximada (3 decimales ≈ 100 m, no la casa exacta) para ver hacia dónde están los que no terminan el pedido
+      const zona = (n) => Math.round(n * 1000) / 1000;
+      track("envio", { value: shipFee(q, netNow(), true).fee, data: { km: q.distance_km, sub: rawSubtotal(), lat: zona(state.loc.lat), lng: zona(state.loc.lng) } });
       renderQuote(); fillDates(); // las franjas dependen del trayecto real
     } catch (e) {
       if (my !== quoteSeq) return;
       state.quote = null; $("#quoteBox").innerHTML = `<span class="err">${esc(e.message)}</span>`;
       if (!OPEN.addr) { OPEN.addr = true; renderRows(); setupMap(); }
-      track("error", { data: { msg: `envío: ${String(e.message).slice(0, 120)}` } });
+      const zona2 = (n) => Math.round(n * 1000) / 1000;
+      track("error", { data: { msg: `envío: ${String(e.message).slice(0, 120)}`, lat: zona2(state.loc.lat), lng: zona2(state.loc.lng) } });
     }
     renderSummary();
   }, 350);
