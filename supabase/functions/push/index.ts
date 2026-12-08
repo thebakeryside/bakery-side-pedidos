@@ -227,7 +227,7 @@ async function dateReminders() {
 
 
 // ---------- aliados (tiendas que venden TBS) ----------
-// Correos a la dueña (de «usted», cercanos y firmados) y avisos al celular de TBS.
+// Correos a la persona titular (de «usted», cercanos y firmados) y avisos al celular de TBS.
 const DOW = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const gyeNow = () => new Date(Date.now() - 5 * 3600000);
 const addD = (d: string, n: number) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -290,7 +290,7 @@ async function partnerEvent(eventId: number) {
       cta: "Ver mi pedido",
     }), `al-pedido-${o.id}`, "aliado_pedido");
   } else if (e.action === "cancelar_pedido") {
-    await staff(`✖️ ${p.trade_name} canceló ${d.code}`, "Lo canceló la dueña con su PIN, antes del cierre.");
+    await staff(`✖️ ${p.trade_name} canceló ${d.code}`, "Lo canceló la persona titular con su PIN, antes del cierre.");
     await sendPartnerMail(p, `Cancelamos su pedido ${d.code}`, partnerMail(p, {
       title: "Su pedido quedó cancelado",
       body: `<p>Tal como lo pidió, cancelamos el pedido <b>${escH(d.code)}</b>. No tiene ningún costo.</p><p>Cuando quiera, puede hacer uno nuevo antes del cierre. Si fue un error, escríbanos y lo vemos juntos.</p>`,

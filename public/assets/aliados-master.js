@@ -91,7 +91,7 @@ function info(p) {
   const setup = !!p.pin_hash && !!p.terms_accepted_at;
   const steps = [
     ["Datos del negocio", true],
-    ["La dueña entró y creó su PIN", setup],
+    ["La persona titular entró y creó su PIN", setup],
     ["Acuerdo firmado subido", !!p.agreement_path],
     ["Acuerdo revisado por TBS", !!p.agreement_checked_at],
     ["Productos y precios", items.some((i) => i.active)],
@@ -116,7 +116,7 @@ function list(view) {
   view.innerHTML = `
     <div class="panel"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 class="display" style="margin:0;flex:1">Aliados</h2>
       <button class="btn primary" type="button" id="aNew">＋ Registrar cliente</button></div>
-      <p class="muted small" style="margin:6px 0 0">Tiendas y cafeterías que venden TBS. Su equipo anota la venta diaria en <b>/aliados</b> y la dueña pide cada semana con su PIN.</p>
+      <p class="muted small" style="margin:6px 0 0">Tiendas y cafeterías que venden TBS. Su equipo anota la venta diaria en <b>/aliados</b> y la persona titular pide cada semana con su PIN.</p>
       <div id="aForm"></div></div>
     ${up.length ? `<div class="panel"><h3 class="group-title" style="margin-top:0">Para producir y entregar</h3>${up.map((o) => orderRow(A.list.find((p) => p.id === o.partner_id), o, true)).join("")}</div>` : ""}
     ${unpaid.length ? `<div class="panel"><h3 class="group-title" style="margin-top:0">Entregados sin pago registrado</h3>${unpaid.map((o) => orderRow(A.list.find((p) => p.id === o.partner_id), o, true)).join("")}</div>` : ""}
@@ -197,11 +197,11 @@ function newForm(box) {
   const cans = A.products.filter((p) => p.active && /alfajor de nutella|amaretto|caramel brownie/i.test(p.name));
   box.innerHTML = `<div class="panel" style="background:var(--surface-2);margin:14px 0 0">
     <h3 class="group-title" style="margin-top:0">Registrar cliente</h3>
-    <p class="small muted" style="margin-top:0">Tú llenas los datos y los precios. Después le mandas la invitación por WhatsApp: la dueña entra con su correo, crea su PIN, acepta los términos y sube el acuerdo firmado.</p>
+    <p class="small muted" style="margin-top:0">Tú llenas los datos y los precios. Después le mandas la invitación por WhatsApp: la persona titular entra con su correo, crea su PIN, acepta los términos y sube el acuerdo firmado.</p>
     <div class="form-grid">
       ${fld("nTrade", "Nombre del local", "", "Tienda Dima's Fuel")}${fld("nLegal", "Razón social", "", "Como sale en el RUC")}
       ${fld("nRuc", "RUC", "", "13 números", 'inputmode="numeric" maxlength="13"')}${fld("nInv", "Correo para facturas <span class=\"hint\">(opcional)</span>", "", "")}
-      ${fld("nOwner", "Nombre de la dueña o representante", "", "Nombre y apellido")}${fld("nMail", "Su correo (con este entra)", "", "correo@ejemplo.com", 'type="email"')}
+      ${fld("nOwner", "Nombre de la persona titular o representante", "", "Nombre y apellido")}${fld("nMail", "Su correo (con este entra)", "", "correo@ejemplo.com", 'type="email"')}
       ${fld("nPhone", "Su WhatsApp", "", "0991234567", 'type="tel"')}${fld("nRef", "Referencia <span class=\"hint\">(opcional)</span>", "", "Junto a…")}
       <div style="grid-column:1/-1"><label class="f" for="nAddr">Dirección de entrega</label><input class="in" id="nAddr" placeholder="Calle, número, sector, local"></div>
       <div><label class="f" for="nDay">Día de entrega</label><select class="in" id="nDay">${DOW.map((d, i) => `<option value="${i}" ${i === 5 ? "selected" : ""}>${d}</option>`).join("")}</select></div>
@@ -225,8 +225,8 @@ function newForm(box) {
     const ruc = v("nRuc").replace(/\D/g, "");
     if (!v("nTrade") || !v("nLegal")) return err("Pon el nombre del local y la razón social.");
     if (!/^\d{13}$/.test(ruc)) return err("El RUC debe tener 13 números.");
-    if (!v("nOwner") || !/^\S+@\S+\.\S+$/.test(v("nMail"))) return err("Pon el nombre y el correo de la dueña (con ese correo entra al portal).");
-    if (v("nPhone").replace(/\D/g, "").length < 9) return err("Pon el WhatsApp de la dueña.");
+    if (!v("nOwner") || !/^\S+@\S+\.\S+$/.test(v("nMail"))) return err("Pon el nombre y el correo de la persona titular (con ese correo entra al portal).");
+    if (v("nPhone").replace(/\D/g, "").length < 9) return err("Pon el WhatsApp de la persona titular.");
     if (v("nAddr").length < 6) return err("Pon la dirección de entrega.");
     const rows = $$("[data-np]", box).map((r, i) => ({ product_id: +r.dataset.np, name: r.querySelector("[data-name]").value.trim(), price: Number(r.querySelector("[data-price]").value), pvp: Number(r.querySelector("[data-pvp]").value) || null, image_url: r.dataset.img || null, sort: i }));
     if (!rows.length || rows.some((r) => !r.name || !(r.price > 0))) return err("Revisa los productos: cada uno necesita nombre y precio.");
@@ -273,7 +273,7 @@ async function detail(view, p) {
     <div class="panel"><h3 class="group-title" style="margin-top:0">Mensajes por WhatsApp</h3>
       <p class="small muted" style="margin-top:0">Listos para enviar, de «usted» y firmados por ustedes. Puedes editarlos antes de mandarlos.</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${waBtn(p, MSG.invitar(p), "📩 Invitación al portal")}${waBtn(p, MSG.cierre(p), "⏰ Recordar el cierre")}${waBtn(p, MSG.ventas(p, I.last), "📝 Recordar anotar ventas")}${waBtn(p, MSG.gracias(p), "🤍 Agradecer")}</div>
-      <p class="small muted" style="margin:10px 0 0">Además, el portal le manda solo un correo a la dueña 24 h y 3 h antes del cierre si aún no pide, y a las 10h00 si ayer no se anotó la venta. A ti te llega un aviso al celular con cada pedido.</p></div>
+      <p class="small muted" style="margin:10px 0 0">Además, el portal le manda solo un correo a la persona titular 24 h y 3 h antes del cierre si aún no pide, y a las 10h00 si ayer no se anotó la venta. A ti te llega un aviso al celular con cada pedido.</p></div>
 
     <div class="panel"><h3 class="group-title" style="margin-top:0">Pedidos</h3>
       <p class="small" style="margin-top:0">Próxima entrega: <b>${dLong(I.n.day)} ${hm(p.delivery_time)}</b> · cierre ${I.n.cutoff ? when(I.n.cutoff) : "—"} · mínimo ${money(minFor(p, I.n.day))} + IVA</p>
@@ -296,7 +296,7 @@ async function detail(view, p) {
       <div class="form-grid">
         ${fld("eTrade", "Nombre del local", p.trade_name, "")}${fld("eLegal", "Razón social", p.legal_name, "")}
         ${fld("eRuc", "RUC", p.ruc, "", 'inputmode="numeric" maxlength="13"')}${fld("eInv", "Correo de facturas", p.invoice_email || "", "")}
-        ${fld("eOwner", "Dueña o representante", p.owner_name, "")}${fld("eMail", "Correo de la dueña (con este entra)", p.owner_email, "", `type="email" ${p.owner_user_id ? "disabled title=\"Ya entró con este correo\"" : ""}`)}
+        ${fld("eOwner", "Titular o representante", p.owner_name, "")}${fld("eMail", "Correo de la persona titular (con este entra)", p.owner_email, "", `type="email" ${p.owner_user_id ? "disabled title=\"Ya entró con este correo\"" : ""}`)}
         ${fld("ePhone", "WhatsApp", p.owner_phone, "")}${fld("eRef", "Referencia", p.reference || "", "")}
         <div style="grid-column:1/-1"><label class="f" for="eAddr">Dirección de entrega</label><input class="in" id="eAddr" value="${esc(p.address)}"></div>
         <div><label class="f" for="eDay">Día de entrega</label><select class="in" id="eDay">${DOW.map((d, i) => `<option value="${i}" ${i === p.delivery_weekday ? "selected" : ""}>${d}</option>`).join("")}</select></div>

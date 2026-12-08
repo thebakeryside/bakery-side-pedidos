@@ -1,6 +1,6 @@
 // Portal /aliados: tiendas y cafeterías que venden TBS (primero: Tienda Dima's Fuel).
-// · Equipo: entra con el enlace de la dueña (/aliados?k=<clave>), anota cada día lo vendido y ve el stock.
-// · Dueña: entra con su cuenta, se registra (RUC, dirección, acuerdo firmado) y es la ÚNICA que pide: cada pedido pide su PIN.
+// · Equipo: entra con el enlace de la persona titular (/aliados?k=<clave>), anota cada día lo vendido y ve el stock.
+// · Titular: entra con su cuenta, se registra (RUC, dirección, acuerdo firmado) y es la ÚNICA que pide: cada pedido pide su PIN.
 // · Todo es semanal: un día fijo de entrega, cierre 48 h antes, pedido mínimo. Recomendación según lo que se vende.
 // Todo pasa por las funciones partner_* de la base de datos (migración 065).
 import { sb, $, esc, money, toast, waNum } from "./common.js";
@@ -97,10 +97,10 @@ function renderLanding() {
       <li><i>📦</i><div><b>Ves cuánto te queda por vender</b><br><span class="muted">Stock, ritmo de venta y fechas de vencimiento.</span></div></li>
       <li><i>⏰</i><div><b>Te avisamos cuándo pedir</b><br><span class="muted">El cierre es 48 h antes de tu entrega semanal.</span></div></li>
       <li><i>💡</i><div><b>Te recomendamos qué pedir</b><br><span class="muted">Según lo que vendiste, para no quedarte corta ni botar producto.</span></div></li>
-      <li><i>🔒</i><div><b>Solo la dueña pide</b><br><span class="muted">Cada pedido se confirma con su PIN.</span></div></li>
+      <li><i>🔒</i><div><b>Solo la persona titular pide</b><br><span class="muted">Cada pedido se confirma con su PIN.</span></div></li>
     </ul></div>
-    <div class="card"><h2>Soy la dueña</h2><p class="muted">Ingresa o regístrate con tu correo.</p>${loginBox()}</div>
-    <div class="card"><h2>Soy del equipo</h2><p class="muted">Abre el enlace que te mandó la dueña por WhatsApp. Ese enlace te deja anotar las ventas, pero no pedir.</p></div>
+    <div class="card"><h2>Soy titular de la cuenta</h2><p class="muted">Ingresa o regístrate con tu correo.</p>${loginBox()}</div>
+    <div class="card"><h2>Soy del equipo</h2><p class="muted">Abre el enlace que te mandó la persona titular por WhatsApp. Ese enlace te deja anotar las ventas, pero no pedir.</p></div>
     <p class="legal">Al registrarte aceptas los <a href="/terminos-aliados" target="_blank">Términos para aliados</a>.</p>`;
   bindLogin();
 }
@@ -138,7 +138,7 @@ function bindLogin() {
   };
 }
 
-// ---------- registro de la dueña ----------
+// ---------- registro de la persona titular ----------
 const REG_STEPS = ["Tu negocio", "Quién firma", "Entrega", "Tu PIN", "Acuerdo"];
 function renderRegister() {
   header("Registro", "Portal de aliados TBS");
@@ -169,7 +169,7 @@ function renderRegister() {
       ${f("legal_name", "Razón social <small>(como sale en el RUC)</small>", r.legal_name, 'placeholder="Nombre o empresa del RUC"')}
       ${f("ruc", "RUC", r.ruc, 'inputmode="numeric" maxlength="13" placeholder="13 números, termina en 001"')}
       ${f("invoice_email", "Correo para las facturas", r.invoice_email, 'type="email" inputmode="email"')}`,
-    () => `${f("owner_name", "Nombre completo de la dueña o representante", r.owner_name, 'autocomplete="name"')}
+    () => `${f("owner_name", "Nombre completo de la persona titular o representante", r.owner_name, 'autocomplete="name"')}
       ${f("owner_id_number", "Cédula <small>(opcional)</small>", r.owner_id_number, 'inputmode="numeric" maxlength="10"')}
       ${f("owner_phone", "WhatsApp", r.owner_phone, 'type="tel" inputmode="tel" autocomplete="tel" placeholder="0991234567"')}
       <p class="hint">Aquí te avisamos del cierre de pedidos y de cada entrega.</p>`,
@@ -230,7 +230,7 @@ function renderRegister() {
         pin: r.pin || null, accept_terms: r.accept, terms_version: TERMS_VERSION, ua: navigator.userAgent } });
       if (r.file) await uploadAgreement(r.file);
       S.reg = null; S.regStep = 0; S.me = await rpc("partner_me");
-      if (S.me.status === "activo") { toast(`¡Listo, ${(S.me.owner_name || "").split(" ")[0]}! Bienvenida 🤍`, 4000); await load(); S.tab = "cuenta"; return render(); }
+      if (S.me.status === "activo") { toast(`¡Listo, ${(S.me.owner_name || "").split(" ")[0]}! Te damos la bienvenida 🤍`, 4000); await load(); S.tab = "cuenta"; return render(); }
       toast("¡Registro enviado! 🤍"); renderPending();
     } catch (x) { $("#regErr").textContent = x.message; btn.disabled = false; btn.textContent = "Enviar registro"; }
   };
@@ -350,7 +350,7 @@ const short = (name) => { const p = prefix(); return p && name.startsWith(p + " 
 // ---------- vista principal ----------
 function render() {
   const H = S.H, P = H.partner, owner = H.role === "duena";
-  header(P.trade_name, owner ? "Dueña · pedidos con tu PIN" : "Equipo · anota la venta del día");
+  header(P.trade_name, owner ? "Titular · pedidos con tu PIN" : "Equipo · anota la venta del día");
   if (P.status !== "activo") {
     $("#tabs").hidden = true;
     return ($("#app").innerHTML = `<div class="card center pad"><h2>Cuenta ${P.status === "pausado" ? "pausada" : "en revisión"}</h2><p class="muted">${P.status === "pausado" ? "Los despachos están en pausa. Escríbenos por WhatsApp para reactivarla." : "Cuando TBS active la cuenta podrás anotar ventas y pedir."}</p></div>`);
@@ -370,7 +370,7 @@ function reminderBanner() {
   if (o) return `<div class="alert ok"><span class="ic">✓</span><div><b>Pedido ${esc(o.code)} listo para ${dName(P.next_delivery)}</b>${plural(o.items?.reduce((a, i) => a + i.qty, 0) || 0, "unidad", "unidades")} · ${money(o.total)}. Se puede cambiar hasta ${dName(localDay(P.cutoff))} a las ${hm(P.cutoff)}.</div></div>`;
   const cls = ms < 24 * 3600000 ? "bad" : ms < 72 * 3600000 ? "warn" : "info";
   return `<div class="alert ${cls}"><span class="ic">⏰</span><div><b>${ms < 24 * 3600000 ? `¡Quedan ${left(P.cutoff)} para pedir!` : `Pide antes del ${DOW[dow(localDay(P.cutoff))]} ${hm(P.cutoff)}`}</b>
-    Entrega ${dName(P.next_delivery)} a las ${P.delivery_time.replace(":", "h")}. Cierre 48 h antes.${owner ? "" : " Avísale a la dueña: solo ella confirma con su PIN."}
+    Entrega ${dName(P.next_delivery)} a las ${P.delivery_time.replace(":", "h")}. Cierre 48 h antes.${owner ? "" : " Avísale a la persona titular: solo esa persona confirma con su PIN."}
     <div class="go"><button class="btn ${cls === "info" ? "" : "dark"}" data-tab-go="pedir">Ver recomendación</button></div></div></div>`;
 }
 function bindGo() { document.querySelectorAll("[data-tab-go]").forEach((b) => (b.onclick = () => { S.tab = b.dataset.tabGo; render(); scrollTo(0, 0); })); }
@@ -403,7 +403,7 @@ function viewHoy() {
           ${stepper(`s-${it.id}`, d.sold)}
           <details class="waste" ${d.waste ? "open" : ""}><summary>${d.waste ? `Se botaron ${d.waste}` : "¿Se botó alguna? (vencida o dañada)"}</summary><div class="wrow"><span class="muted small">Botadas</span>${stepper(`w-${it.id}`, d.waste)}</div></details></div>`; }).join("")}
       ${exp && diffDays(exp, t) <= 2 && st.some((s) => s.stock > 0) ? `<div class="alert ${diffDays(exp, t) <= 0 ? "bad" : "warn"}" style="margin:12px 0 0"><span class="ic">⌛</span><div><b>${diffDays(exp, t) < 0 ? "Hay latas vencidas" : `Las latas del último pedido vencen ${dName(exp)}`}</b>${diffDays(exp, t) < 0 ? "Retíralas de la nevera y anótalas en «Se botaron». No se pueden vender." : "Véndelas primero (ponlas adelante en la nevera)."}</div></div>` : ""}
-      <label class="lbl" for="who">¿Quién anota?</label><input class="in" id="who" value="${esc(store.get(WHO_NAME) || (H.role === "duena" ? "Dueña" : ""))}" placeholder="Tu nombre" autocomplete="given-name">
+      <label class="lbl" for="who">¿Quién anota?</label><input class="in" id="who" value="${esc(store.get(WHO_NAME) || (H.role === "duena" ? "Titular" : ""))}" placeholder="Tu nombre" autocomplete="given-name">
     </div>`;
   bar(`<div class="t">Total ${dName(day)}<b id="tot">0 vendidas</b></div><button class="btn big primary" id="save">${saved ? "Guardar cambios" : "Guardar venta"}</button>`);
   const upd = () => { const tot = Object.values(dr).reduce((a, x) => a + x.sold, 0); $("#tot").textContent = plural(tot, "vendida", "vendidas"); };
@@ -510,7 +510,7 @@ function viewPedir() {
   $("#app").innerHTML = `
     <div class="card dark"><p class="muted small" style="margin:0">Próxima entrega</p><h2 style="font-size:34px;margin:4px 0">${cap(dName(P.next_delivery))} · ${P.delivery_time.replace(":", "h")}</h2>
       <p class="muted" style="margin:0">Cierre: <b style="color:var(--tostado-2)">${cutTxt}</b> (quedan ${left(P.cutoff)}).<br>Mínimo ${money(P.min_order)} + IVA por entrega.${P.pilot_until && P.min_order_after ? ` Desde el ${dShort(addDays(P.pilot_until, 1))}: ${money(P.min_order_after)}.` : ""}</p></div>
-    ${!owner ? `<div class="alert info"><span class="ic">🔒</span><div><b>Solo la dueña confirma el pedido</b>Puedes dejarlo armado; ella escribe su PIN para enviarlo.</div></div>` : ""}
+    ${!owner ? `<div class="alert info"><span class="ic">🔒</span><div><b>Solo la persona titular confirma el pedido</b>Puedes dejarlo armado; esa persona escribe su PIN para enviarlo.</div></div>` : ""}
     ${risk ? `<div class="alert warn"><span class="ic">⌛</span><div><b>Ojo: podrían sobrar ~${risk} antes de vencer</b>Con el ritmo actual, el pedido mínimo es más de lo que se vende en ${P.shelf_days} días. Pon las latas a la vista, junto a la caja o con el café, para vender más.</div></div>` : ""}
     <div class="card"><div class="row-btns" style="align-items:center"><h2 style="flex:1;margin:0">Recomendado para ti</h2><button class="btn" id="useRec" type="button">Usar recomendación</button></div>
       <p class="muted small">${hasData ? `Según lo que anotaron en los últimos ${Math.max(...st.map((s) => s.span))} días. Es una sugerencia: tú decides.` : "Cuando tu equipo anote las ventas, la recomendación se ajusta a lo que de verdad se vende."}</p>
@@ -558,7 +558,7 @@ function thanks(r) {
 function openPin({ title, sub, action, run, done }) {
   const sh = $("#sheet"); let pin = "";
   sh.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="small">${sub}</p>
-    <p class="muted small center" style="margin:14px 0 0">PIN de la dueña</p><div class="pin-dots" id="dots">${"<i></i>".repeat(6)}</div>
+    <p class="muted small center" style="margin:14px 0 0">PIN de titular</p><div class="pin-dots" id="dots">${"<i></i>".repeat(6)}</div>
     <p class="err center" id="pinErr"></p>
     <div class="pad-keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" class="fn" data-k="x">Cancelar</button><button type="button" data-k="0">0</button><button type="button" class="fn" data-k="b">Borrar</button></div>
     <button class="btn big dark block" id="pinGo" style="margin-top:12px" disabled>${esc(action)}</button></div>`;
@@ -576,7 +576,7 @@ function openPin({ title, sub, action, run, done }) {
   };
 }
 
-// CUENTA (dueña) / AYUDA (equipo)
+// CUENTA (titular) / AYUDA (equipo)
 function viewCuenta() {
   hideBar();
   const H = S.H, P = H.partner, owner = H.role === "duena", O = P.owner || {};
@@ -588,7 +588,7 @@ function viewCuenta() {
       <li><i>⌛</i><div>Las latas duran ${P.shelf_days} días desde que se hacen. Vendan primero las más antiguas y nunca vendan vencidas.</div></li>
       <li><i>❄️</i><div>Siempre en la nevera, a 4 °C o menos.</div></li>
       <li><i>📦</i><div>Al recibir el pedido, cuenten y revisen. Si falta algo o llegó dañado, avisen por WhatsApp con fotos en las siguientes 24 h.</div></li>
-      <li><i>🔒</i><div>Pedidos: entrega ${DOW[P.delivery_weekday]} a las ${P.delivery_time.replace(":", "h")}, cierre 48 h antes. Solo la dueña confirma con su PIN.</div></li></ul>
+      <li><i>🔒</i><div>Pedidos: entrega ${DOW[P.delivery_weekday]} a las ${P.delivery_time.replace(":", "h")}, cierre 48 h antes. Solo la persona titular confirma con su PIN.</div></li></ul>
       <p><a class="btn block" href="https://wa.me/${WA_TBS}" target="_blank" rel="noopener">Escribir a TBS por WhatsApp</a></p></div>
     <p class="legal">Hecho con cariño por <b>Boris y Ale</b> · The Bakery Side 🤍<br><a href="/terminos-aliados" target="_blank">Términos para aliados</a></p>`;
   if (!owner) {
