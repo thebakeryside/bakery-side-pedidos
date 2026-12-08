@@ -6,6 +6,7 @@ import { renderManual } from "./manual.js?v=20";
 import { costos } from "./costos.js";
 import { renderQuotes } from "./cotizaciones.js";
 import { renderGastos } from "./gastos.js?v=1";
+import { renderAliados } from "./aliados-master.js?v=1";
 import { renderMuro } from "./muro.js?v=2";
 import { mobileTables } from "./mtables.js?v=4";
 import { themePref, setTheme } from "./theme.js?v=2";
@@ -60,8 +61,8 @@ new MutationObserver(() => { if (S.tab === "menu") requestAnimationFrame(menuRow
 // ---------- celular: barra fija abajo + hoja "Más" (en la computadora, las pestañas de siempre) ----------
 const MOBILE = matchMedia("(max-width: 700px)");
 const MAIN_TABS = ["inicio", "ventas", "nuevo", "menu"];
-const MAS_ICO = { gastos: "🧾", cotizaciones: "📝", costos: "🧮", motorizados: "🛵", accesos: "🔑", clientes: "⭐", mil: "🥫", muro: "📸", resenas: "💬", horarios: "🕘", ajustes: "⚙️" };
-const MAS_SUB = { gastos: "Facturas, Uber y resultado del mes", cotizaciones: "Eventos y pedidos grandes", costos: "Recetas, insumos y márgenes", motorizados: "Pagos y entregas", accesos: "Quién entra a cocina", clientes: "Cuentas y sellos", mil: "Pedidos de latas", muro: "Fotos de clientes", resenas: "Aprobar reseñas", horarios: "Días, horas y feriados", ajustes: "Tienda, envíos y pagos" };
+const MAS_ICO = { aliados: "🤝", gastos: "🧾", cotizaciones: "📝", costos: "🧮", motorizados: "🛵", accesos: "🔑", clientes: "⭐", mil: "🥫", muro: "📸", resenas: "💬", horarios: "🕘", ajustes: "⚙️" };
+const MAS_SUB = { aliados: "Tiendas que venden TBS: pedidos y ventas", gastos: "Facturas, Uber y resultado del mes", cotizaciones: "Eventos y pedidos grandes", costos: "Recetas, insumos y márgenes", motorizados: "Pagos y entregas", accesos: "Quién entra a cocina", clientes: "Cuentas y sellos", mil: "Pedidos de latas", muro: "Fotos de clientes", resenas: "Aprobar reseñas", horarios: "Días, horas y feriados", ajustes: "Tienda, envíos y pagos" };
 function mobileSetup() {
   const on = MOBILE.matches && !$("#app").hidden && !$(".tabs").hidden;
   document.body.classList.toggle("has-mnav", on);
@@ -123,7 +124,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet
 function render() {
   $$(".tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
   mobileSetup();
-  ({ inicio, ventas, nuevo: () => renderManual($("#view")), cotizaciones: () => renderQuotes($("#view")), costos, gastos: () => renderGastos($("#view"), { loadSales, presetRange, prevRange, rangeLabel, todayGye, nDays, cap }), motorizados, accesos, menu, clientes, resenas, mil, muro: () => renderMuro($("#view")), horarios, ajustes })[S.tab]();
+  ({ inicio, ventas, nuevo: () => renderManual($("#view")), cotizaciones: () => renderQuotes($("#view")), aliados: () => renderAliados($("#view")), costos, gastos: () => renderGastos($("#view"), { loadSales, presetRange, prevRange, rangeLabel, todayGye, nDays, cap }), motorizados, accesos, menu, clientes, resenas, mil, muro: () => renderMuro($("#view")), horarios, ajustes })[S.tab]();
 }
 
 // Confirmación dentro de la página (el navegador no muestra ventanas de confirmar aquí)
