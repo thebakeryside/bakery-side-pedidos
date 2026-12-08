@@ -10,7 +10,7 @@ import { themePref, setTheme } from "./theme.js?v=2";
 
 $("#loginSlot").innerHTML = loginHTML("Panel de cocina");
 
-const S = { tab: "pedidos", orders: [], riders: [], products: [], cats: [], settings: null, sound: false, seen: new Set(), pins: new Map(), uberAlerted: new Map() };
+const S = { tab: "pedidos", al: [], orders: [], riders: [], products: [], cats: [], settings: null, sound: false, seen: new Set(), pins: new Map(), uberAlerted: new Map() };
 const ACTIVE = ["por_confirmar", "confirmado", "preparando", "listo", "en_camino"];
 const AGENDA_HOURS = 3; // los agendados aparecen en "Pedidos" desde 3 horas antes
 
@@ -24,7 +24,7 @@ requireLogin(async (user) => {
     $("#view").innerHTML = `<div class="panel"><h2 class="display" style="font-size:32px">Sin acceso a cocina</h2><p class="muted">Tu correo ${esc(user.email)} no está autorizado como administrador. Si eres motorizado, entra en <a href="/moto">/moto</a>.</p></div>`;
     $(".tabs").hidden = true; return;
   }
-  await Promise.all([loadOrders(), loadRiders(), loadMenu(), loadSettings()]);
+  await Promise.all([loadOrders(), loadRiders(), loadMenu(), loadSettings(), loadPartners()]);
   render();
   sb.channel("cocina").on("postgres_changes", { event: "*", schema: "public", table: "orders" }, async (p) => {
     const o = p.new;
@@ -37,6 +37,13 @@ requireLogin(async (user) => {
   if (S.incoming) { const u = S.incoming; S.incoming = null; openIncoming(u); }
   uberAlerts();
   setInterval(() => { uberAlerts(); if (S.tab === "pedidos") render(); }, 30000); // refresca tiempos y avisa cuándo pedir el Uber
+  // pedidos de aliados (AL-…): no llegan en vivo; se revisan cada 2 minutos y al volver a la pestaña
+  const alRefresh = async () => { const before = new Set(S.al.map((a) => a.id + a.status)); await loadPartners();
+    const nuevo = S.al.find((a) => a.status === "recibido" && !before.has(a.id + a.status));
+    if (nuevo && before.size) { toast(`🤝 ${nuevo.trade_name} pidió ${nuevo.code}`); flashTitle(`🤝 Pedido ${nuevo.code}`); }
+    if (["pedidos", "agenda", "historial"].includes(S.tab)) render(); };
+  setInterval(alRefresh, 120000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) alRefresh(); });
 });
 
 $$(".tabs [data-tab]").forEach((b) => b.addEventListener("click", () => { S.tab = b.dataset.tab; S.editing = null; render(); }));
@@ -277,6 +284,48 @@ document.addEventListener("toggle", (e) => {
     document.querySelectorAll(`details[data-more="${CSS.escape(k)}"]`).forEach((x) => (x.open = false));
   }, MORE_SECONDS * 1000);
 }, true);
+// ---------- aliados (tiendas que venden TBS): pedidos AL-… ----------
+async function loadPartners() {
+  const { data, error } = await sb.rpc("kitchen_partner_orders");
+  if (!error) S.al = data || [];
+}
+const alOpen = (a) => ["recibido", "confirmado"].includes(a.status);
+const alAsOrder = (a) => ({ order_items: (a.items || []).map((i) => ({ name: i.name, quantity: i.qty })) }); // para «Producir»
+const AL_ST = { recibido: "Nuevo · por confirmar", confirmado: "Confirmado", entregado: "Entregado" };
+function alCard(a) {
+  const dia = new Date(`${a.deliver_on}T12:00:00-05:00`).toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Guayaquil" });
+  const late = alOpen(a) && a.deliver_on < todayLocal();
+  const main = a.status === "recibido" ? `<button class="btn primary" data-al="confirmar" data-id="${a.id}">Confirmar pedido</button>`
+    : a.status === "confirmado" ? `<button class="btn primary" data-al="entregarAsk" data-id="${a.id}">Entregado</button>` : "";
+  return `<article class="ocard" data-s="${a.status === "recibido" ? "por_confirmar" : a.status}">
+    <div class="ohead"><span class="oid">${esc(a.code)} <span class="wa-tag">Aliado</span></span><span class="st st-${a.status === "recibido" ? "por_confirmar" : a.status}">${AL_ST[a.status] || esc(a.status)}</span></div>
+    <div class="owhen tabnum">${late ? "⚠️ Atrasado · " : ""}Entrega ${esc(dia)} · ${esc(a.delivery_time)}</div>
+    <div class="oname"><b>${esc(a.trade_name)}</b><span>${esc(a.owner_name || "")}</span></div>
+    <ul class="kitems">${(a.items || []).map((i) => `<li><b>${i.qty}</b> ${esc(i.name)}</li>`).join("")}</ul>
+    ${a.note ? `<div class="small" style="margin:6px 0">📝 ${esc(a.note)}</div>` : ""}
+    <details class="more"><summary>Datos de entrega</summary><dl class="meta kv">
+      ${kv("Dirección", esc(a.address || "—"))}${a.lat && a.lng ? kv("Ubicación", `<a href="https://www.google.com/maps/search/?api=1&query=${a.lat},${a.lng}" target="_blank" rel="noopener">Ver en el mapa</a>`) : ""}
+      ${a.reference ? kv("Referencia", esc(a.reference)) : ""}${kv("Total", `<b>${money(a.total)}</b> <span class="muted">· ${money(a.subtotal)} + IVA ${money(a.iva)}</span>`)}
+      ${a.status === "entregado" ? kv("Entregado", `${hhmm(a.delivered_at)}${a.received_by ? ` · recibió ${esc(a.received_by)}` : ""}`) : ""}
+    </dl></details>
+    ${main ? `<div class="acts main">${main}${a.owner_phone ? ` <a class="btn small" ${waAttrs(a.owner_phone, `Hola ${String(a.owner_name || "").split(" ")[0]}, le escribimos de The Bakery Side por su pedido ${a.code}.`)}>WhatsApp</a>` : ""}</div>` : ""}
+    <div class="confirm-row" data-alrec="${a.id}" hidden><input class="in" placeholder="¿Quién recibió? (opcional)" data-alname="${a.id}" style="flex:1;min-width:160px"><button class="btn small primary" data-al="entregar" data-id="${a.id}">Confirmar entregado</button></div>
+  </article>`;
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-al]"); if (!b) return;
+  const id = b.dataset.id, act = b.dataset.al;
+  if (act === "entregarAsk") { const r = document.querySelector(`[data-alrec="${id}"]`); if (r) r.hidden = !r.hidden; return; }
+  const name = act === "entregar" ? (document.querySelector(`[data-alname="${id}"]`)?.value || "") : null;
+  b.disabled = true;
+  const { error } = await sb.rpc("kitchen_partner_order_set", { p_id: id, p_status: act === "confirmar" ? "confirmado" : "entregado", p_received_by: name });
+  b.disabled = false;
+  if (error) return toast(error.message);
+  const a = S.al.find((x) => x.id === id);
+  toast(act === "confirmar" ? `${a?.code || "Pedido"} confirmado. Avísale por WhatsApp 🤍` : `${a?.code || "Pedido"} entregado. Ya cuenta en su stock.`);
+  await loadPartners(); render(true);
+});
+
 function render(force = false) {
   // mientras se edita un pedido no se redibuja la lista (se perdería lo que se está escribiendo)
   if (S.editing && !force && ["pedidos", "agenda", "historial"].includes(S.tab)) { S.pendingRender = true; return; }
@@ -285,8 +334,10 @@ function render(force = false) {
   const isAgenda = (o) => o.scheduled_for && new Date(o.scheduled_for).getTime() > soon && ["confirmado", "por_confirmar"].includes(o.status);
   const active = S.orders.filter((o) => ACTIVE.includes(o.status) && !isAgenda(o));
   const agenda = S.orders.filter((o) => isAgenda(o) || (o.scheduled_for && o.status === "pendiente_pago" && new Date(o.scheduled_for) > new Date()));
-  const ca = $("#cntActive"); ca.hidden = !active.length; ca.textContent = active.length;
-  const cg = $("#cntAgenda"); const agPaid = agenda.filter((o) => o.status !== "pendiente_pago").length; cg.hidden = !agPaid; cg.textContent = agPaid;
+  const todayS = todayLocal();
+  const alToday = S.al.filter((a) => alOpen(a) && a.deliver_on <= todayS), alFut = S.al.filter((a) => alOpen(a) && a.deliver_on > todayS);
+  const ca = $("#cntActive"); ca.hidden = !(active.length + alToday.length); ca.textContent = active.length + alToday.length;
+  const cg = $("#cntAgenda"); const agPaid = agenda.filter((o) => o.status !== "pendiente_pago").length + alFut.length; cg.hidden = !agPaid; cg.textContent = agPaid;
   mobileSetup(); mobileNavState();
 
   const v = $("#view");
@@ -323,21 +374,24 @@ function render(force = false) {
       ${show("prep") ? group("Confirmados · por preparar", by(["confirmado"])) : ""}
       ${show("horno") ? group("En preparación", by(["preparando"])) : ""}
       ${show("salida") ? group("Listos y en camino", by(["listo", "en_camino"])) : ""}`}
-      ${!active.length ? `<div class="panel"><p class="muted">No hay pedidos en curso. Cuando entre uno, aparecerá aquí y sonará.</p></div>` : ""}
+      ${alToday.length ? `<h2 class="group-title">🤝 Aliados · entregar hoy</h2>${todoStrip(alToday.map(alAsOrder), "Producir para aliados")}<div class="cards">${alToday.map(alCard).join("")}</div>` : ""}
+      ${!active.length && !alToday.length ? `<div class="panel"><p class="muted">No hay pedidos en curso. Cuando entre uno, aparecerá aquí y sonará.</p></div>` : ""}
       ${unpaid.length ? `<details style="margin-top:18px" data-more="unpaid"${isOpenMore("unpaid") ? " open" : ""}><summary class="muted">Pedidos sin pagar en las últimas 2 horas (${unpaid.length})</summary><div class="cards" style="margin-top:10px">${unpaid.map(card).join("")}</div></details>` : ""}`;
   } else if (S.tab === "agenda") {
-    const list = agenda.sort((a, b) => new Date(a.scheduled_for) - new Date(b.scheduled_for));
+    // pedidos de clientes y de aliados, juntos por día
+    const ents = [...agenda.map((o) => ({ t: new Date(o.scheduled_for).getTime(), o })), ...alFut.map((a) => ({ t: new Date(`${a.deliver_on}T${a.delivery_time}:00-05:00`).getTime(), a }))].sort((x, y) => x.t - y.t);
     const days = {};
-    list.forEach((o) => { const k = new Date(o.scheduled_for).toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Guayaquil" }); (days[k] ||= []).push(o); });
+    ents.forEach((x) => { const k = new Date(x.t).toLocaleDateString("es-EC", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Guayaquil" }); const d = (days[k] ||= { t: x.t, os: [], al: [] }); x.o ? d.os.push(x.o) : d.al.push(x.a); });
     const dk = Object.keys(days);
-    const short = (os) => new Date(os[0].scheduled_for).toLocaleDateString("es-EC", { weekday: "short", day: "numeric", timeZone: "America/Guayaquil" });
+    const short = (d) => new Date(d.t).toLocaleDateString("es-EC", { weekday: "short", day: "numeric", timeZone: "America/Guayaquil" });
     v.innerHTML = dk.length
-      ? `<div class="mdays" aria-label="Días con entregas">${dk.map((d, n) => `<a href="#dia-${n}"><span>${esc(short(days[d]))}</span><b>${days[d].length}</b></a>`).join("")}</div>`
-        + Object.entries(days).map(([d, os], n) => `<div class="agday" id="dia-${n}"><h2 class="group-title">${esc(d)}</h2>${todoStrip(os.filter((o) => o.status !== "pendiente_pago"), "Producir")}<div class="cards">${bundle(os).map(card).join("")}</div></div>`).join("")
+      ? `<div class="mdays" aria-label="Días con entregas">${dk.map((d, n) => `<a href="#dia-${n}"><span>${esc(short(days[d]))}</span><b>${days[d].os.length + days[d].al.length}</b></a>`).join("")}</div>`
+        + Object.entries(days).map(([d, { os, al }], n) => `<div class="agday" id="dia-${n}"><h2 class="group-title">${esc(d)}</h2>${todoStrip(os.filter((o) => o.status !== "pendiente_pago").concat(al.map(alAsOrder)), "Producir")}<div class="cards">${bundle(os).map(card).join("")}${al.map(alCard).join("")}</div></div>`).join("")
       : `<div class="panel"><p class="muted">No hay entregas agendadas para más adelante. Los pedidos agendados pasan a «Pedidos» ${AGENDA_HOURS} horas antes de su hora.</p></div>`;
   } else if (S.tab === "historial") {
     const list = S.orders.filter((o) => ["entregado", "cancelado"].includes(o.status));
-    v.innerHTML = list.length ? `<div class="cards">${bundle(list).map(card).join("")}</div>` : `<div class="panel"><p class="muted">Aquí verás los pedidos entregados y cancelados de los últimos 3 días.</p></div>`;
+    const alDone = S.al.filter((a) => a.status === "entregado");
+    v.innerHTML = list.length || alDone.length ? `<div class="cards">${bundle(list).map(card).join("")}${alDone.map(alCard).join("")}</div>` : `<div class="panel"><p class="muted">Aquí verás los pedidos entregados y cancelados de los últimos 3 días.</p></div>`;
   } else if (S.tab === "motorizados") renderRiders();
   else if (S.tab === "menu") renderMenu();
   else if (S.tab === "ajustes") renderSettings();
