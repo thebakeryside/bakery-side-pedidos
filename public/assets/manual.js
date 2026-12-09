@@ -1,6 +1,7 @@
 // Pedido por WhatsApp: cocina o master lo registran con lo mínimo y le mandan al cliente el enlace de pago
 import { sb, api, $, $$, money, esc, hhmm, when, toast, waLink, waAttrs, openWa, normPhoneEC, fold, localToISO, todayLocal, parseBank } from "./common.js";
 import { createMap } from "./mapa.js";
+import { openUberTo } from "./uber.js?v=1";
 import { ticketBlob, shareTicket, envioBlob } from "./ticket.js?v=3";
 
 const SITE = "https://thebakeryside.com";
@@ -258,7 +259,7 @@ function drawLoc() {
   const ship = q ? `<span class="mloc-fee">Envío <b>${fee === 0 || freeShip() ? "gratis" : money(fee ?? q.delivery_fee)}</b> · ${q.distance_km.toFixed(1)} km</span>` : `<span class="mloc-fee muted">Calculando envío…</span>`;
   const isCust = st.cust?.loc && st.cust.loc.lat === st.loc.lat && st.cust.loc.lng === st.loc.lng;
   const sub = [isCust ? `Última ubicación del cliente (${shortDay(st.cust.loc.at)})` : "", q?.eta_if_now && !isDone() ? `Si sale ahora llega ${hhmm(q.eta_if_now)}` : ""].filter(Boolean).map(esc).join(" · ");
-  card.innerHTML = `<span class="mloc-pin" aria-hidden="true">📍</span><div>${ship}<b>${esc(where)}</b>${sub ? `<span class="muted small">${sub}</span>` : ""}</div><button type="button" class="btn small" data-locedit>Cambiar</button>`;
+  card.innerHTML = `<span class="mloc-pin" aria-hidden="true">📍</span><div>${ship}<b>${esc(where)}</b>${sub ? `<span class="muted small">${sub}</span>` : ""}</div><div style="display:flex;flex-direction:column;gap:6px">${!isPickup() && st.cfg?.kitchen?.lat != null ? `<button type="button" class="btn small" data-uber title="Abre Uber con la cocina y este punto para ver cuánto cobra">🛵 Ver precio en Uber</button>` : ""}<button type="button" class="btn small" data-locedit>Cambiar</button></div>`;
 }
 function openLocEdit() {
   st.locEditing = true; drawLoc();
@@ -443,7 +444,10 @@ export async function renderManual(view, draft = null) {
   $("#mForm").addEventListener("click", (e) => { const b = e.target.closest("[data-next]"); if (b) goStep(+b.dataset.next); });
   wizSet(1);
   WIZ.addEventListener?.("change", () => wizSet(st.step || 1));
-  $("#mLocCard").onclick = (e) => { if (e.target.closest("[data-locedit]")) openLocEdit(); };
+  $("#mLocCard").onclick = (e) => {
+    if (e.target.closest("[data-locedit]")) return openLocEdit();
+    if (e.target.closest("[data-uber]") && st.loc) openUberTo(st.cfg.kitchen, { lat: st.loc.lat, lng: st.loc.lng, name: $("#mName").value.trim() || "Cliente", address: st.locLabel || $("#mAddr").value.trim() });
+  };
   $("#mLocDone").onclick = () => closeLocEdit();
   watchSteps();
   $$("[data-draft]", view).forEach((b) => (b.onclick = () => {

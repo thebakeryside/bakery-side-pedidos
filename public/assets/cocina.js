@@ -2,11 +2,12 @@ import { markTest } from "./funnel.js";
 markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, api, $, $$, money, esc, hhmm, when, dayLabel, orderRange, toast, waLink, waAttrs, waMode, setWaMode, waAuto, setWaAuto, openWa, fold, STATUS, todayLocal , tableSearch, localToISO } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
-import { renderManual, manualIncoming } from "./manual.js?v=20";
+import { renderManual, manualIncoming } from "./manual.js?v=21";
 import { renderQuotes } from "./cotizaciones.js";
 import { renderRecipes } from "./recetas.js?v=1";
 import { mobileTables } from "./mtables.js?v=4";
 import { themePref, setTheme } from "./theme.js?v=2";
+import { uploadDeliveryPhoto } from "./foto.js?v=1";
 
 $("#loginSlot").innerHTML = loginHTML("Panel de cocina");
 
@@ -308,16 +309,31 @@ function alCard(a) {
       ${a.reference ? kv("Referencia", esc(a.reference)) : ""}${kv("Total", `<b>${money(a.total)}</b> <span class="muted">· ${money(a.subtotal)} + IVA ${money(a.iva)}</span>`)}
       ${a.status === "entregado" ? kv("Entregado", `${hhmm(a.delivered_at)}${a.received_by ? ` · recibió ${esc(a.received_by)}` : ""}`) : ""}
     </dl></details>
+    ${a.delivery_photo ? `<a href="${esc(a.delivery_photo)}" target="_blank" rel="noopener"><img src="${esc(a.delivery_photo)}" alt="Foto de la entrega" loading="lazy" style="margin-top:6px;width:120px;height:90px;object-fit:cover;border-radius:10px"></a>` : ""}
     ${main ? `<div class="acts main">${main}${a.owner_phone ? ` <a class="btn small" ${waAttrs(a.owner_phone, `Hola ${String(a.owner_name || "").split(" ")[0]}, le escribimos de The Bakery Side por su pedido ${a.code}.`)}>WhatsApp</a>` : ""}</div>` : ""}
-    <div class="confirm-row" data-alrec="${a.id}" hidden><input class="in" placeholder="¿Quién recibió? (opcional)" data-alname="${a.id}" style="flex:1;min-width:160px"><button class="btn small primary" data-al="entregar" data-id="${a.id}">Confirmar entregado</button></div>
+    <div class="confirm-row" data-alrec="${a.id}" hidden><input class="in" placeholder="¿Quién recibió? (opcional)" data-alname="${a.id}" style="flex:1;min-width:160px"><label class="btn small" style="cursor:pointer">📷 <span data-alfname="${a.id}">Foto</span><input type="file" accept="image/*" capture="environment" data-alphoto="${a.id}" hidden></label><button class="btn small primary" data-al="entregar" data-id="${a.id}">Confirmar entregado</button></div>
   </article>`;
 }
+document.addEventListener("change", (e) => {
+  const f = e.target.closest("[data-alphoto]"); if (!f || !f.files[0]) return;
+  const n = document.querySelector(`[data-alfname="${f.dataset.alphoto}"]`); if (n) n.textContent = "Foto ✓";
+});
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-al]"); if (!b) return;
   const id = b.dataset.id, act = b.dataset.al;
   if (act === "entregarAsk") { const r = document.querySelector(`[data-alrec="${id}"]`); if (r) r.hidden = !r.hidden; return; }
   const name = act === "entregar" ? (document.querySelector(`[data-alname="${id}"]`)?.value || "") : null;
   b.disabled = true;
+  const file = act === "entregar" ? document.querySelector(`[data-alphoto="${id}"]`)?.files[0] : null;
+  if (file) { // la foto va primero: así el correo de «entregado» a la tienda ya la lleva
+    const a0 = S.al.find((x) => x.id === id);
+    try {
+      toast("Subiendo foto…");
+      const url = await uploadDeliveryPhoto(file, a0.partner_id, a0.code);
+      const r = await sb.rpc("kitchen_partner_order_photo", { p_id: id, p_photo: url });
+      if (r.error) throw r.error;
+    } catch (x) { b.disabled = false; return toast(x.message || "No se pudo subir la foto", 4000); }
+  }
   const { error } = await sb.rpc("kitchen_partner_order_set", { p_id: id, p_status: act === "confirmar" ? "confirmado" : "entregado", p_received_by: name });
   b.disabled = false;
   if (error) return toast(error.message);

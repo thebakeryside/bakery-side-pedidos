@@ -2,6 +2,7 @@
 // TBS registra al cliente, le manda la invitación por WhatsApp, revisa el acuerdo, pone precios, activa la cuenta
 // y lleva cada pedido semanal (confirmar → entregado → pagado → factura). Todo queda en la bitácora.
 import { sb, $, $$, money, esc, toast, waAttrs } from "./common.js";
+import { uploadDeliveryPhoto } from "./foto.js?v=1";
 
 const DOW = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MON = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -51,13 +52,19 @@ const EV = {
   pin_incorrecto: "PIN incorrecto", cambio_pin: "Cambió su PIN", nuevo_enlace_equipo: "Creó un nuevo enlace del equipo",
   pedido_confirmado: "TBS confirmó el pedido", pedido_entregado: "TBS entregó el pedido", pedido_cancelado: "Pedido cancelado", pedido_recibido: "Pedido actualizado",
   alta_tbs: "TBS registró al cliente", activado: "TBS activó la cuenta", pausado: "TBS pausó la cuenta", acuerdo_revisado: "TBS revisó el acuerdo",
+  pago_registrado: "TBS registró el pago", pago_anulado: "TBS anuló el pago", factura: "TBS anotó la factura", cambio_fecha: "TBS cambió la fecha de entrega",
+  foto_entrega: "TBS subió la foto de la entrega", acuerdo_tbs: "TBS subió el acuerdo firmado",
   aviso_cierre: "Correo: recordatorio de cierre", aviso_ventas: "Correo: recordatorio de anotar ventas", precios: "TBS guardó productos y precios", datos_tbs: "TBS cambió datos o condiciones",
 };
 function evText(e) {
   const d = e.detail || {};
   const extra = e.action === "venta_del_dia" ? ` de ${dShort(d.day)} (${(d.items || []).reduce((a, i) => a + (+i.sold || 0), 0)} vendidas)`
-    : /pedido/.test(e.action) && d.code ? ` ${d.code}${d.total ? ` · ${money(d.total)}` : ""}${d.factura ? ` · factura ${d.factura}` : ""}${d.recibio ? ` · recibió ${d.recibio}` : ""}`
+    : /pedido/.test(e.action) && d.code ? ` ${d.code}${d.total ? ` · ${money(d.total)}` : ""}${d.factura ? ` · factura ${d.factura}` : ""}${d.recibio ? ` · recibió ${d.recibio}` : ""}${d.foto ? " · con foto" : ""}`
     : e.action === "pin_incorrecto" ? ` (intento ${d.intento})` : "";
+  if (e.action === "pago_registrado") return `${EV[e.action]} ${d.code || ""} · ${money(d.monto)}${d.forma ? ` · ${d.forma}` : ""}${d.ref ? ` · ${d.ref}` : ""}`;
+  if (e.action === "cambio_fecha") return `${EV[e.action]} ${d.code || ""}: ${d.antes ? dShort(d.antes) : "?"} → ${d.ahora ? dShort(d.ahora) : "?"}`;
+  if (["factura", "foto_entrega", "pago_anulado"].includes(e.action)) return `${EV[e.action]} ${d.code || ""}${d.factura ? ` · ${d.factura}` : ""}`;
+  if (e.action === "aviso_cierre" && d.omitido) return `Recordatorio de cierre del ${dShort(d.day)} no enviado (${d.omitido})`;
   return `${EV[e.action] || e.action}${extra}`;
 }
 
@@ -144,22 +151,30 @@ function card(p) {
       <button class="btn small" type="button" data-open="${p.id}">Abrir</button></div></div>`;
 }
 
+const METHODS = ["Transferencia", "Depósito", "Efectivo", "Tarjeta", "Otro"];
 function orderRow(p, o, showName) {
   const st = { recibido: ["Nuevo", "warn"], confirmado: ["Confirmado", ""], entregado: ["Entregado", "ok"], cancelado: ["Cancelado", ""] }[o.status];
   const items = o.items.map((i) => `${i.qty} ${esc(i.name)}`).join(" · ");
-  const acts = o.status === "recibido" ? `<button class="btn small primary" data-oact="confirmar" data-id="${o.id}">Confirmar</button>`
-    : o.status === "confirmado" ? `<button class="btn small primary" data-oact="entregar" data-id="${o.id}">Marcar entregado</button>` : "";
-  const pay = o.status === "entregado" && !o.paid_at ? `<button class="btn small" data-oact="pagar" data-id="${o.id}">Registrar pago</button>` : "";
-  const inv = o.status === "entregado" && !o.invoice_no ? `<button class="btn small ghost" data-oact="factura" data-id="${o.id}">Nº de factura</button>` : "";
-  const can = ["recibido", "confirmado"].includes(o.status) ? `<button class="btn small ghost danger" data-oact="cancelar" data-id="${o.id}">Cancelar</button>` : "";
+  const open = ["recibido", "confirmado"].includes(o.status);
+  const acts = o.status === "recibido" ? `<button class="btn small primary" data-oact="confirmar" data-id="${o.id}">Confirmar</button>` : "";
+  const deliver = open ? `<button class="btn small ${o.status === "confirmado" ? "primary" : ""}" data-oact="entregar" data-id="${o.id}">📷 Marcar entregado</button>` : "";
+  const photo = o.status === "entregado" ? `<button class="btn small ghost" data-oact="foto" data-id="${o.id}">${o.delivery_photo ? "📷 Cambiar foto" : "📷 Agregar foto"}</button>` : "";
+  const pay = o.status !== "cancelado" && !o.paid_at ? `<button class="btn small ${o.status === "entregado" ? "primary" : ""}" data-oact="pagar" data-id="${o.id}">💵 Registrar pago</button>` : "";
+  const unpay = o.paid_at ? `<button class="btn small ghost" data-oact="anularpago" data-id="${o.id}">Corregir pago</button>` : "";
+  const inv = o.status !== "cancelado" && !o.invoice_no ? `<button class="btn small ghost" data-oact="factura" data-id="${o.id}">Nº de factura</button>` : "";
+  const date = open ? `<button class="btn small ghost" data-oact="fecha" data-id="${o.id}">📅 Cambiar fecha</button>` : "";
+  const can = open ? `<button class="btn small ghost danger" data-oact="cancelar" data-id="${o.id}">Cancelar</button>` : "";
   const wa = o.status === "recibido" ? waBtn(p, MSG.confirmado(p, o), "💬 Avisar") : o.status === "confirmado" && o.deliver_on <= today() ? waBtn(p, MSG.camino(p, o), "🛵 En camino") : "";
+  const paid = o.paid_at ? `💵 Pagado ${when(o.paid_at)} · ${money(o.paid_amount ?? o.total)}${o.paid_method ? ` · ${esc(o.paid_method)}` : ""}${o.paid_ref ? ` · ${esc(o.paid_ref)}` : ""}${o.paid_proof ? ` · <a href="#" data-proof="${o.id}">ver comprobante</a>` : ""}${o.paid_amount != null && Number(o.paid_amount) !== Number(o.total) ? ` <b style="color:#A33A2A">(el total era ${money(o.total)})</b>` : ""}`
+    : o.status !== "cancelado" ? `<span style="color:#9A5B00">Pago pendiente</span>` : "";
   return `<div class="confirm-host" style="border-top:1px solid var(--line);padding:10px 0">
-    <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b>${esc(o.code)}</b>${showName ? ` <span>${esc(p.trade_name)}</span>` : ""} ${chip(st[0], st[1])}
-      <span class="small muted">entrega ${dShort(o.deliver_on)} ${hm(p.delivery_time)}</span><span style="margin-left:auto" class="tabnum"><b>${money(o.total)}</b> <span class="small muted">(${money(o.subtotal)} + IVA)</span></span></div>
+    <div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b>${esc(o.code)}</b>${showName ? ` <span>${esc(p.trade_name)}</span>` : ""} ${chip(st[0], st[1])}${o.paid_at ? chip("Pagado", "ok") : ""}
+      <span class="small muted">entrega ${dShort(o.deliver_on)} ${hm(p.delivery_time)}${o.date_changed_from ? ` (antes ${dShort(o.date_changed_from)})` : ""}</span><span style="margin-left:auto" class="tabnum"><b>${money(o.total)}</b> <span class="small muted">(${money(o.subtotal)} + IVA)</span></span></div>
     <div class="small" style="margin:4px 0">${items}</div>
     ${o.note ? `<div class="small muted">📝 ${esc(o.note)}</div>` : ""}
-    <div class="small muted">${o.received_by ? `Recibió: ${esc(o.received_by)} · ` : ""}${o.paid_at ? `Pagado ${when(o.paid_at)} · ` : ""}${o.invoice_no ? `Factura ${esc(o.invoice_no)}` : ""}</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${acts}${wa}${pay}${inv}${can}</div><div class="oask"></div></div>`;
+    <div class="small muted">${o.received_by ? `Recibió: ${esc(o.received_by)} · ` : ""}${paid}${o.invoice_no ? ` · Factura ${esc(o.invoice_no)}` : ""}</div>
+    ${o.delivery_photo ? `<a href="${esc(o.delivery_photo)}" target="_blank" rel="noopener"><img src="${esc(o.delivery_photo)}" alt="Foto de la entrega ${esc(o.code)}" loading="lazy" style="margin-top:6px;width:120px;height:90px;object-fit:cover;border-radius:10px;border:1px solid var(--line)"></a>` : ""}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${acts}${deliver}${wa}${pay}${photo}${inv}${date}${unpay}${can}</div><div class="oask"></div></div>`;
 }
 function ask(btn, html, onOk) {
   const box = btn.closest(".confirm-host").querySelector(".oask");
@@ -170,20 +185,71 @@ function ask(btn, html, onOk) {
   box.querySelector("input")?.focus();
 }
 function bindOrders(view) {
+  $$("[data-proof]", view).forEach((a) => (a.onclick = async (e) => {
+    e.preventDefault();
+    const o = A.orders.find((x) => x.id === a.dataset.proof); const w = window.open("", "_blank");
+    const { data, error } = await sb.storage.from("aliados").createSignedUrl(o.paid_proof, 600);
+    if (error) { w?.close(); return toast("No se pudo abrir: " + error.message); }
+    if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+  }));
   $$("[data-oact]", view).forEach((b) => (b.onclick = async () => {
     const o = A.orders.find((x) => x.id === b.dataset.id), act = b.dataset.oact;
     const save = async (patch, msg) => {
       const { error } = await sb.from("partner_orders").update(patch).eq("id", o.id);
-      if (error) return toast("No se pudo guardar: " + error.message);
+      if (error) { const ok = b.closest(".confirm-host")?.querySelector("[data-ok]"); if (ok) ok.disabled = false; return toast("No se pudo guardar: " + error.message); }
       toast(msg); renderAliados(view);
     };
+    const fail = (box, msg) => { toast(msg, 4000); const ok = box.querySelector("[data-ok]"); if (ok) ok.disabled = false; };
+    const photoIn = `<label class="btn small ghost" style="cursor:pointer">📷 <span data-fname>Foto de la entrega</span><input type="file" accept="image/*" capture="environment" data-photo hidden></label>`;
+    const watchFile = (box) => { const f = box.querySelector("input[type=file]"); if (f) f.onchange = () => { const n = box.querySelector("[data-fname]"); if (n && f.files[0]) n.textContent = f.files[0].name.slice(0, 24); }; };
+    const go = (html, run) => { ask(b, html, run); const box = b.closest(".confirm-host").querySelector(".oask"); watchFile(box); };
     if (act === "confirmar") return save({ status: "confirmado" }, `${o.code} confirmado. Avísale por WhatsApp 🤍`);
-    if (act === "entregar") return ask(b, `<input class="in" style="max-width:220px" placeholder="¿Quién recibió en la tienda?" data-v>`, (box) =>
-      save({ status: "entregado", delivered_at: new Date().toISOString(), received_by: box.querySelector("[data-v]").value.trim() || null }, `${o.code} entregado. Ya cuenta en su stock.`));
-    if (act === "pagar") return ask(b, `<span class="small">¿Confirmas que ${money(o.total)} ya está en la cuenta?</span>`, () => save({ paid_at: new Date().toISOString() }, "Pago registrado"));
+    if (act === "entregar") return go(`<input class="in" style="max-width:200px" placeholder="¿Quién recibió en la tienda?" data-v>${photoIn}`, async (box) => {
+      const f = box.querySelector("[data-photo]").files[0];
+      let url = null;
+      if (f) { try { toast("Subiendo foto…"); url = await uploadDeliveryPhoto(f, o.partner_id, o.code); } catch (x) { return fail(box, x.message); } }
+      return save({ status: "entregado", delivered_at: new Date().toISOString(), received_by: box.querySelector("[data-v]").value.trim() || null, ...(url ? { delivery_photo: url } : {}) },
+        `${o.code} entregado${url ? " con foto" : ""}. Ya cuenta en su stock y le llegó el correo a la tienda.`);
+    });
+    if (act === "foto") return go(photoIn, async (box) => {
+      const f = box.querySelector("[data-photo]").files[0]; if (!f) return fail(box, "Elige o toma la foto.");
+      try { toast("Subiendo foto…"); const url = await uploadDeliveryPhoto(f, o.partner_id, o.code); return save({ delivery_photo: url }, "Foto guardada"); } catch (x) { return fail(box, x.message); }
+    });
+    if (act === "pagar") return go(`<input class="in" type="number" step="0.01" min="0" style="max-width:110px" value="${Number(o.total).toFixed(2)}" aria-label="Monto recibido" data-amt>
+      <select class="in" style="max-width:150px" aria-label="Forma de pago" data-met>${METHODS.map((m) => `<option>${m}</option>`).join("")}</select>
+      <input class="in" style="max-width:170px" placeholder="Nº de comprobante (opcional)" data-ref>
+      <input class="in" type="date" style="max-width:150px" value="${today()}" max="${today()}" aria-label="Día del pago" data-day>
+      <label class="btn small ghost" style="cursor:pointer">📎 <span data-fname>Comprobante (opcional)</span><input type="file" accept="image/*,application/pdf" data-proof-in hidden></label>`, async (box) => {
+      const amt = Number(box.querySelector("[data-amt]").value);
+      if (!(amt > 0)) return fail(box, "Escribe el monto que llegó.");
+      const day = box.querySelector("[data-day]").value || today();
+      const f = box.querySelector("[data-proof-in]").files[0];
+      let proof = null;
+      if (f) {
+        const path = `pagos/${o.partner_id}/${o.code}-${crypto.randomUUID().slice(0, 8)}.${(f.name.split(".").pop() || "jpg").toLowerCase()}`;
+        const up = await sb.storage.from("aliados").upload(path, f, { contentType: f.type || "application/octet-stream" });
+        if (up.error) return fail(box, "No se pudo subir el comprobante: " + up.error.message);
+        proof = path;
+      }
+      const at = day === today() ? new Date().toISOString() : new Date(`${day}T12:00:00-05:00`).toISOString();
+      return save({ paid_at: at, paid_amount: amt, paid_method: box.querySelector("[data-met]").value, paid_ref: box.querySelector("[data-ref]").value.trim() || null, paid_proof: proof },
+        `Pago de ${money(amt)} registrado 💵 Le llegó el correo de confirmación a la tienda.`);
+    });
+    if (act === "anularpago") return ask(b, `<span class="small">¿Quitar el pago registrado de ${o.code}? Luego lo puedes registrar de nuevo con los datos correctos.</span>`, () =>
+      save({ paid_at: null, paid_amount: null, paid_method: null, paid_ref: null, paid_proof: null }, "Pago quitado. Regístralo de nuevo."));
     if (act === "factura") return ask(b, `<input class="in" style="max-width:220px" placeholder="001-001-000000123" data-v>`, (box) => {
-      const v = box.querySelector("[data-v]").value.trim(); if (!v) return toast("Escribe el número de factura.");
+      const v = box.querySelector("[data-v]").value.trim(); if (!v) return fail(box, "Escribe el número de factura.");
       return save({ invoice_no: v }, "Factura guardada");
+    });
+    if (act === "fecha") return ask(b, `<input class="in" type="date" style="max-width:160px" value="${o.deliver_on}" min="${today()}" data-v><span class="small muted">Le llega un correo a la tienda con la nueva fecha.</span>`, async (box) => {
+      const d = box.querySelector("[data-v]").value;
+      if (!d || d === o.deliver_on) return fail(box, "Elige la nueva fecha.");
+      if (A.orders.some((x) => x.id !== o.id && x.partner_id === o.partner_id && x.deliver_on === d && x.status !== "cancelado")) return fail(box, "Ya hay otro pedido para ese día.");
+      const pp = A.list.find((x) => x.id === o.partner_id);
+      // si se movió desde su día fijo, ese día ya no se le recuerda «pedir» (ya tiene su pedido en otra fecha)
+      if (pp && dow(o.deliver_on) === pp.delivery_weekday && !A.orders.some((x) => x.id !== o.id && x.partner_id === o.partner_id && x.deliver_on === o.deliver_on && x.status !== "cancelado"))
+        await sb.from("partner_events").insert(["24h", "3h"].map((kind) => ({ partner_id: o.partner_id, actor: "tbs", action: "aviso_cierre", detail: { day: o.deliver_on, kind, omitido: `pedido ${o.code} movido al ${dShort(d)}` } })));
+      return save({ deliver_on: d, date_changed_from: o.date_changed_from || o.deliver_on }, `${o.code} movido al ${dLong(d)}. Ya aparece en Cocina.`);
     });
     if (act === "cancelar") return ask(b, `<input class="in" style="max-width:260px" placeholder="Motivo (se guarda en la bitácora)" data-v>`, (box) =>
       save({ status: "cancelado", cancelled_at: new Date().toISOString(), cancel_reason: "TBS: " + (box.querySelector("[data-v]").value.trim() || "sin motivo") }, `${o.code} cancelado`));
@@ -265,6 +331,7 @@ async function detail(view, p) {
       <ul style="list-style:none;padding:0;margin:0">${I.steps.map(([t, ok]) => `<li style="padding:5px 0">${ok ? "✅" : "⬜"} ${t}</li>`).join("")}</ul>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
         ${p.agreement_path ? `<button class="btn small" type="button" id="aDoc">📄 Ver acuerdo firmado</button>${!p.agreement_checked_at ? `<button class="btn small" type="button" id="aDocOk">Marcar acuerdo revisado</button>` : ""}` : ""}
+        <label class="btn small ${p.agreement_path ? "ghost" : "primary"}" style="cursor:pointer">📎 ${p.agreement_path ? "Reemplazar acuerdo" : "Subir acuerdo firmado"}<input type="file" id="aDocUp" accept="application/pdf,image/*" hidden></label>
         ${!I.setup ? waBtn(p, MSG.invitar(p), "📩 Enviar invitación por WhatsApp", "btn small primary") : ""}
         ${p.status !== "activo" ? `<button class="btn small ${I.ready ? "primary" : ""}" type="button" id="aOn">Activar cuenta</button>` : `<button class="btn small ghost" type="button" id="aOff">Pausar despachos</button>`}
       </div><div class="confirm-host"><div class="oask"></div></div>
@@ -273,7 +340,7 @@ async function detail(view, p) {
     <div class="panel"><h3 class="group-title" style="margin-top:0">Mensajes por WhatsApp</h3>
       <p class="small muted" style="margin-top:0">Listos para enviar, de «usted» y firmados por ustedes. Puedes editarlos antes de mandarlos.</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${waBtn(p, MSG.invitar(p), "📩 Invitación al portal")}${waBtn(p, MSG.cierre(p), "⏰ Recordar el cierre")}${waBtn(p, MSG.ventas(p, I.last), "📝 Recordar anotar ventas")}${waBtn(p, MSG.gracias(p), "🤍 Agradecer")}</div>
-      <p class="small muted" style="margin:10px 0 0">Además, el portal le manda solo un correo a la persona titular 24 h y 3 h antes del cierre si aún no pide, y a las 10h00 si ayer no se anotó la venta. A ti te llega un aviso al celular con cada pedido.</p></div>
+      <p class="small muted" style="margin:10px 0 0">Además, el portal le manda solo un correo a la persona titular cuando pide o cancela, cuando marcas el pedido entregado (con la foto), cuando registras el pago y cuando cambias la fecha; también 24 h y 3 h antes del cierre si aún no pide, y a las 10h00 si ayer no se anotó la venta. A ti te llega un aviso al celular con cada pedido.</p></div>
 
     <div class="panel"><h3 class="group-title" style="margin-top:0">Pedidos</h3>
       <p class="small" style="margin-top:0">Próxima entrega: <b>${dLong(I.n.day)} ${hm(p.delivery_time)}</b> · cierre ${I.n.cutoff ? when(I.n.cutoff) : "—"} · mínimo ${money(minFor(p, I.n.day))} + IVA</p>
@@ -318,6 +385,19 @@ async function detail(view, p) {
     const { data, error } = await sb.storage.from("aliados").createSignedUrl(p.agreement_path, 600);
     if (error) { w?.close(); return toast("No se pudo abrir: " + error.message); }
     if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+  };
+  $("#aDocUp").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 10485760) return toast("El archivo pesa más de 10 MB.");
+    toast("Subiendo acuerdo…");
+    const path = `tbs/${p.id}/acuerdo-${new Date().toISOString().slice(0, 10)}-${crypto.randomUUID().slice(0, 6)}.${(f.name.split(".").pop() || "pdf").toLowerCase()}`;
+    const up = await sb.storage.from("aliados").upload(path, f, { contentType: f.type || "application/octet-stream" });
+    if (up.error) return toast("No se pudo subir: " + up.error.message, 5000);
+    const now = new Date().toISOString();
+    const { error } = await sb.from("partners").update({ agreement_path: path, agreement_uploaded_at: now, agreement_checked_at: now, updated_at: now }).eq("id", p.id);
+    if (error) return toast(error.message);
+    await log(p.id, "acuerdo_tbs", { archivo: f.name, reemplaza: p.agreement_path || null });
+    toast("Acuerdo firmado guardado ✅"); renderAliados(view);
   };
   if ($("#aDocOk")) $("#aDocOk").onclick = async () => {
     const { error } = await sb.from("partners").update({ agreement_checked_at: new Date().toISOString() }).eq("id", p.id);

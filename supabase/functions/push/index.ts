@@ -296,6 +296,43 @@ async function partnerEvent(eventId: number) {
       body: `<p>Tal como lo pidió, cancelamos el pedido <b>${escH(d.code)}</b>. No tiene ningún costo.</p><p>Cuando quiera, puede hacer uno nuevo antes del cierre. Si fue un error, escríbanos y lo vemos juntos.</p>`,
       cta: "Ir al portal",
     }), `al-cancel-${e.id}`, "aliado_cancelado");
+  } else if (["pedido_entregado", "pago_registrado", "cambio_fecha", "foto_entrega"].includes(e.action)) {
+    const { data: o } = await db.from("partner_orders").select("*, partner_order_items(name,qty,price)").eq("code", d.code).maybeSingle();
+    if (!o) return { sent };
+    const items = (o.partner_order_items ?? []).map((i: any) => `<li>${i.qty} × ${escH(i.name)}</li>`).join("");
+    const photo = o.delivery_photo ? `<p style="margin:16px 0 4px;font-size:13px;color:#8a7f76">Foto de la entrega:</p><a href="${escH(o.delivery_photo)}"><img src="${escH(o.delivery_photo)}" alt="Foto de la entrega ${escH(o.code)}" width="472" style="display:block;width:100%;max-width:472px;border-radius:12px;border:1px solid #E6E1D3"></a>` : "";
+    if (e.action === "pedido_entregado") {
+      const exp = addD(gyeNow().toISOString().slice(0, 10), Number(p.shelf_days || 8));
+      await sendPartnerMail(p, `✅ Entregamos su pedido ${o.code}`, partnerMail(p, {
+        title: "¡Su pedido llegó!",
+        body: `<p>Dejamos su pedido <b>${escH(o.code)}</b> en ${escH(p.trade_name)}${o.received_by ? `; lo recibió <b>${escH(o.received_by)}</b>` : ""}.</p>
+          <ul style="padding-left:18px;margin:8px 0">${items}</ul>
+          <p>Por favor guarden las latas de inmediato en la nevera (4 °C o menos). Se pueden vender hasta el <b>${escH(longDay(exp))}</b>; la fecha está en cada lata.</p>
+          <p>${o.paid_at ? `Su pago de <b>${money(o.paid_amount ?? o.total)}</b> ya está registrado. ¡Gracias!` : `Total a pagar: <b>${money(o.total)}</b> (IVA incluido).`}</p>
+          <p style="font-size:13px;color:#8a7f76">Si algo no está bien, escríbanos con una foto dentro de las 24 horas y lo solucionamos. Desde hoy, su equipo ya ve estas latas en el stock del portal.</p>${photo}`,
+        cta: "Ver en el portal",
+      }), `al-entregado-${o.id}`, "aliado_entregado");
+    } else if (e.action === "foto_entrega") {
+      await sendPartnerMail(p, `📷 Foto de la entrega ${o.code}`, partnerMail(p, {
+        title: "Foto de su entrega",
+        body: `<p>Le dejamos la foto de la entrega del pedido <b>${escH(o.code)}</b>, como respaldo.</p>${photo}`,
+      }), `al-foto-${e.id}`, "aliado_foto");
+    } else if (e.action === "pago_registrado") {
+      await staff(`💵 ${p.trade_name} pagó ${o.code}`, `${money(d.monto ?? o.total)}${d.forma ? ` · ${d.forma}` : ""}`);
+      await sendPartnerMail(p, `💵 Recibimos su pago del pedido ${o.code}`, partnerMail(p, {
+        title: "¡Gracias por su pago!",
+        body: `<p>Recibimos <b>${money(o.paid_amount ?? o.total)}</b>${o.paid_method ? ` por ${escH(String(o.paid_method).toLowerCase())}` : ""} del pedido <b>${escH(o.code)}</b>${o.paid_ref ? ` (comprobante ${escH(o.paid_ref)})` : ""}.</p>
+          <p>${o.invoice_no ? `Factura: <b>${escH(o.invoice_no)}</b>.` : `La factura electrónica le llegará a ${escH(p.invoice_email || p.owner_email)}.`}</p>`,
+        cta: "Ver mis pedidos",
+      }), `al-pago-${o.id}-${new Date(o.paid_at ?? Date.now()).getTime()}`, "aliado_pago");
+    } else if (e.action === "cambio_fecha" && o.status !== "cancelado" && d.ahora) {
+      await sendPartnerMail(p, `📅 Nueva fecha de entrega para su pedido ${o.code}`, partnerMail(p, {
+        title: "Cambiamos la fecha de entrega",
+        body: `<p>Como lo conversamos, su pedido <b>${escH(o.code)}</b> se entrega el <b>${escH(longDay(o.deliver_on))}</b>${d.antes ? ` (antes: ${escH(longDay(d.antes))})` : ""}, alrededor de las ${escH(String(p.delivery_time).slice(0, 5).replace(":", "h"))}.</p>
+          <ul style="padding-left:18px;margin:8px 0">${items}</ul>`,
+        cta: "Ver mi pedido",
+      }), `al-fecha-${e.id}`, "aliado_fecha");
+    }
   } else if (e.action === "registro" || e.action === "editar_registro") {
     await staff(`🤝 ${p.trade_name} completó su registro`, `${p.owner_name} creó su PIN y aceptó los términos.${p.agreement_path ? "" : " Falta el acuerdo firmado."}`);
   } else if (e.action === "subio_acuerdo") {
