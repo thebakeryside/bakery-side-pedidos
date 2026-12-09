@@ -493,7 +493,9 @@ function viewPedir() {
   const orderCard = (x) => `<div class="ord"><div class="row"><b>${esc(x.code)} · ${cap(dName(x.deliver_on))}</b><span class="st st-${x.status}">${{ recibido: "Recibido", confirmado: "Confirmado", entregado: "Entregado", cancelado: "Cancelado" }[x.status]}</span></div>
     <p class="small muted" style="margin:4px 0">${(x.items || []).map((i) => `${i.qty} ${esc(i.name)}`).join(" · ")}</p>
     <div class="row small"><span>${money(x.subtotal)} + IVA ${money(x.iva)}</span><b>${money(x.total)}</b></div>
-    ${x.status === "entregado" ? `<p class="small muted" style="margin:2px 0 0">${x.paid_at ? "Pagado" : "Pago pendiente"}${x.invoice_no ? ` · Factura ${esc(x.invoice_no)}` : ""}</p>` : ""}</div>`;
+    ${x.date_changed_from && x.status !== "cancelado" ? `<p class="small muted" style="margin:2px 0 0">📅 Fecha cambiada (antes ${esc(dShort(x.date_changed_from))})</p>` : ""}
+    ${x.status !== "cancelado" && (x.status === "entregado" || x.paid_at) ? `<p class="small muted" style="margin:2px 0 0">${x.received_by ? `Recibió ${esc(x.received_by)} · ` : ""}${x.paid_at ? `✓ Pagado ${money(x.paid_amount ?? x.total)}` : "Pago pendiente"}${x.invoice_no ? ` · Factura ${esc(x.invoice_no)}` : ""}</p>` : ""}
+    ${x.delivery_photo ? `<a href="${esc(x.delivery_photo)}" target="_blank" rel="noopener"><img src="${esc(x.delivery_photo)}" alt="Foto de la entrega ${esc(x.code)}" loading="lazy" style="margin-top:8px;width:100%;max-width:260px;max-height:200px;object-fit:cover;border-radius:12px"></a>` : ""}</div>`;
   if (o) {
     hideBar();
     const canCancel = new Date(o.cutoff) > Date.now() && ["recibido", "confirmado"].includes(o.status);

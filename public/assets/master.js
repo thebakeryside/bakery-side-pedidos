@@ -6,7 +6,7 @@ import { renderManual } from "./manual.js?v=20";
 import { costos } from "./costos.js";
 import { renderQuotes } from "./cotizaciones.js";
 import { renderGastos } from "./gastos.js?v=1";
-import { renderAliados } from "./aliados-master.js?v=2";
+import { renderAliados } from "./aliados-master.js?v=3";
 import { renderMuro } from "./muro.js?v=2";
 import { mobileTables } from "./mtables.js?v=4";
 import { themePref, setTheme } from "./theme.js?v=2";
@@ -155,7 +155,7 @@ const monthEndOf = (s) => { const d = new Date(ldMs(s)); return isoD(Date.UTC(d.
 const addMonths = (s, k) => { const d = new Date(ldMs(s)); return isoD(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k, 1)); };
 const utcStart = (s) => new Date(ldMs(s) + 5 * 3600000).toISOString();
 const fmtL = (s, o) => new Date(s + "T12:00:00Z").toLocaleDateString("es-EC", { ...o, timeZone: "UTC" }).replace(/\./g, "");
-const CH = { web: { n: "Web", c: "#C68A4E" }, whatsapp: { n: "WhatsApp", c: "#5E8C61" }, pedidosya: { n: "PedidosYa", c: "#D33A4C" }, vendedora: { n: "Mom", c: "#8C6BB1" } };
+const CH = { web: { n: "Web", c: "#C68A4E" }, whatsapp: { n: "WhatsApp", c: "#5E8C61" }, pedidosya: { n: "PedidosYa", c: "#D33A4C" }, vendedora: { n: "Mom", c: "#8C6BB1" }, aliados: { n: "Aliados", c: "#2F5C8C" } };
 const CH_EXTRA = ["#2F5C8C", "#7A5BA6", "#3B8C8C", "#8C6A2F"];
 const chInfo = (k) => CH[k] || (CH[k] = { n: k.charAt(0).toUpperCase() + k.slice(1), c: CH_EXTRA[(Object.keys(CH).length - 3) % CH_EXTRA.length] });
 const PRESETS = [["hoy", "Hoy"], ["ayer", "Ayer"], ["semana", "Esta semana"], ["semana_pasada", "Semana pasada"], ["mes", "Este mes"], ["mes_pasado", "Mes pasado"], ["30d", "Últimos 30 días"], ["anio", "Este año"]];
@@ -188,10 +188,13 @@ async function fetchAll(q) { // PostgREST devuelve máx. 1000 filas por consulta
 }
 async function loadSales(from, to) {
   const a = utcStart(from), b = utcStart(addD(to, 1));
-  const [web, apps] = await Promise.all([
+  const [web, apps, als] = await Promise.all([
     fetchAll(() => sb.from("orders").select("id,code,created_at,channel,subtotal,discount,delivery_fee,rider_fee,total,payment_method,status,rider_id,riders(full_name),order_items(name,quantity,line_total)")
       .eq("payment_status", "pagado").neq("status", "cancelado").gte("created_at", a).lt("created_at", b).order("created_at")),
     fetchAll(() => sb.from("channel_orders").select("channel,external_id,placed_at,status,subtotal,local_discount,net,confirmed_at")
+      .neq("status", "cancelado").gte("placed_at", a).lt("placed_at", b).order("placed_at")),
+    // aliados (tiendas): por el día en que pidieron, sin IVA (el IVA no es venta)
+    fetchAll(() => sb.from("partner_orders").select("code,placed_at,status,subtotal,paid_at,partners(trade_name),partner_order_items(name,qty,price)")
       .neq("status", "cancelado").gte("placed_at", a).lt("placed_at", b).order("placed_at")),
   ]);
   // productos de cada pedido de app (en tandas, para no armar URLs gigantes)
@@ -215,6 +218,11 @@ async function loadSales(from, to) {
     const kept = o.net != null ? Number(o.net) : sold * 0.701;
     rows.push({ ch: o.channel, at: o.placed_at, day: localDay(o.placed_at), code: o.external_id, sold, kept, disc: Number(o.local_discount || 0), app: true, pending: !o.confirmed_at,
       items: (o.channel_order_items || []).map((i) => ({ n: i.name, q: i.qty, v: Number(i.amount) })) });
+  }
+  for (const o of als) {
+    const sold = Number(o.subtotal);
+    rows.push({ ch: "aliados", at: o.placed_at, day: localDay(o.placed_at), code: `${o.code}${o.partners?.trade_name ? " · " + o.partners.trade_name : ""}`, sold, kept: sold, disc: 0, pending: o.status === "recibido",
+      items: (o.partner_order_items || []).map((i) => ({ n: i.name, q: i.qty, v: Number(i.qty) * Number(i.price) })) });
   }
   return rows;
 }
@@ -466,7 +474,7 @@ async function ventas() {
 
   // avisos de las apps: hasta cuándo están cargadas y cuántos pedidos faltan confirmar con la factura
   const whenTxt = (t) => new Date(t).toLocaleString("es-EC", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Guayaquil" }).replace(/\./g, "");
-  const appCh = chans.filter((c) => !["web", "whatsapp", "vendedora"].includes(c));
+  const appCh = chans.filter((c) => !["web", "whatsapp", "vendedora", "aliados"].includes(c));
   const notes = appCh.map((c) => {
     const last = lastBy[c], pend = rows.filter((r) => r.ch === c && r.pending).length, parts = [];
     if (!last) parts.push("aún no tiene pedidos cargados");
