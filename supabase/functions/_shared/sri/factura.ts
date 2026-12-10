@@ -249,9 +249,9 @@ ${adicXml ? `<infoAdicional>${adicXml}</infoAdicional>\n` : ""}</factura>`;
 export const EMISOR_TBS: Emisor = {
   ruc: "0925372997001",
   razonSocial: "CUCALON LUCAS BORIS ALEJANDRO",
-  nombreComercial: "THE BAKERY SIDE",
-  dirMatriz: "GUAYAS / GUAYAQUIL / TARQUI / URB. BELLAVISTA SOL 17 MZ. 63, A 100 METROS DEL TIA",
-  dirEstablecimiento: "GUAYAS / GUAYAQUIL / TARQUI / URB. BELLAVISTA SOL 17 MZ. 63, A 100 METROS DEL TIA",
+  // nombreComercial: se toma de sri_config cuando esté registrado en el RUC
+  dirMatriz: "GUAYAS / GUAYAQUIL / TARQUI / URB. BELLAVISTA SOL17 Y MAZ. 63",
+  dirEstablecimiento: "GUAYAS / GUAYAQUIL / TARQUI / URB. BELLAVISTA SOL17 Y MAZ. 63",
   estab: "001",
   ptoEmi: "001",
   obligadoContabilidad: false,
