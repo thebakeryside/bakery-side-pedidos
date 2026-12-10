@@ -76,7 +76,9 @@ async function init() {
     if (cats.error) throw cats.error;
     if (prods.error) throw prods.error;
     // Promos por día: un producto con días marcados solo aparece esos días (hora de Guayaquil)
-    state.cfg = cfg; state.products = prods.data.filter(forToday);
+    // Categorías "Solo WhatsApp" (ej.: mini latas para clientes cercanos): existen en cocina y en pedidos de WhatsApp, nunca en la tienda
+    const waOnly = new Set(cats.data.filter((c) => /^solo whatsapp/i.test(c.name)).map((c) => c.id));
+    state.cfg = cfg; state.products = prods.data.filter((p) => forToday(p) && !waOnly.has(p.category_id));
     // Las categorías sin productos activos no se muestran (vuelven solas al cargarles productos)
     state.cats = cats.data.filter((c) => state.products.some((p) => p.category_id === c.id));
   } catch (e) {
