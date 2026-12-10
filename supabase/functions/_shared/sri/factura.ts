@@ -44,6 +44,7 @@ export type FacturaInput = {
   pagos?: Pago[];               // si falta, un solo pago por el total con formaPago 20
   codigoNumerico?: string;      // 8 dígitos; si falta se arma uno al azar
   infoAdicional?: Record<string, string>;
+  preciosIncluyenIva?: boolean; // true (por defecto) = tienda; false = aliados (precio + IVA)
 };
 
 export const IVA = { codigo: "2", codigoPorcentaje: "4", tarifa: 15 }; // IVA 15 %
@@ -56,7 +57,9 @@ const r6 = (n: number) => Math.round((n + Number.EPSILON) * 1e6) / 1e6;
 const f2 = (n: number) => r2(n).toFixed(2);
 const f6 = (n: number) => r6(n).toFixed(6);
 const pad = (v: string | number, n: number) => String(v).padStart(n, "0");
-const esc = (s: string) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+// Escapado igual al de la canonicalización C14N: así el XML que guardamos es exactamente el que se firma
+const esc = (s: string) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escAttr = (s: string) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 // El SRI rechaza saltos de línea y algunos caracteres; se deja texto limpio en una línea
 const txt = (s: string, max = 300) => esc(String(s ?? "").replace(/\s+/g, " ").trim().slice(0, max));
 
@@ -122,8 +125,21 @@ type LineaCalc = { codigo?: string; descripcion: string; cantidad: number; preci
  * Pasa precios con IVA a base sin IVA. Cuadra al centavo: la suma base + IVA da exactamente
  * el total con IVA que pagó el cliente (lo que sobre o falte por redondeo va a la línea más grande).
  */
-export function calcular(lineas: Linea[]) {
+export function calcular(lineas: Linea[], incluyenIva = true) {
   const k = 1 + IVA.tarifa / 100;
+  if (!incluyenIva) {
+    // Precios de lista SIN IVA (aliados): base por línea y el IVA sobre el total de la base
+    const ls = lineas.map((l) => {
+      if (!(l.cantidad > 0)) throw new Error(`Cantidad inválida en ${l.descripcion}`);
+      const precioUnitario = r6(l.precioConIva); // aquí el campo trae el precio sin IVA
+      const descuento = r2(l.descuentoConIva ?? 0);
+      const base = r2(precioUnitario * l.cantidad - descuento);
+      return { codigo: l.codigo, descripcion: l.descripcion, cantidad: l.cantidad, precioUnitario, descuento, base, iva: r2(base * IVA.tarifa / 100) };
+    });
+    const base = r2(ls.reduce((s, l) => s + l.base, 0));
+    const iva = r2(base * IVA.tarifa / 100);
+    return { lineas: ls, base, iva, descuento: r2(ls.reduce((s, l) => s + l.descuento, 0)), total: r2(base + iva) };
+  }
   const out: LineaCalc[] = lineas.map((l) => {
     if (!(l.cantidad > 0)) throw new Error(`Cantidad inválida en ${l.descripcion}`);
     const brutoConIva = l.precioConIva * l.cantidad;
@@ -155,7 +171,7 @@ export function facturaXml(input: FacturaInput) {
   const e = input.emisor;
   const codigoNumerico = input.codigoNumerico ?? codigoNumericoAzar();
   const clave = claveAcceso({ fecha: input.fecha, codDoc: "01", ruc: e.ruc, ambiente: input.ambiente, estab: e.estab, ptoEmi: e.ptoEmi, secuencial: input.secuencial, codigoNumerico });
-  const c = calcular(input.lineas);
+  const c = calcular(input.lineas, input.preciosIncluyenIva !== false);
   const comp = input.comprador;
   if (comp.tipo === "07" && c.total > TOPE_CONSUMIDOR_FINAL) throw new Error(`Consumidor final solo hasta $${TOPE_CONSUMIDOR_FINAL}.`);
   const pagos = input.pagos?.length ? input.pagos : [{ formaPago: "20", total: c.total }];
@@ -167,7 +183,7 @@ export function facturaXml(input: FacturaInput) {
   Object.assign(adic, input.infoAdicional ?? {});
   if (e.rucProveedor) adic["RUC proveedor sistema"] = e.rucProveedor;
   const adicXml = Object.entries(adic).filter(([, v]) => String(v ?? "").trim()).slice(0, 15)
-    .map(([k, v]) => `<campoAdicional nombre="${txt(k, 300)}">${txt(v, 300)}</campoAdicional>`).join("");
+    .map(([k, v]) => `<campoAdicional nombre="${escAttr(String(k).replace(/\s+/g, " ").trim().slice(0, 300))}">${txt(v, 300)}</campoAdicional>`).join("");
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <factura id="comprobante" version="1.1.0">
@@ -235,6 +251,7 @@ export const EMISOR_TBS: Emisor = {
   razonSocial: "CUCALON LUCAS BORIS ALEJANDRO",
   nombreComercial: "THE BAKERY SIDE",
   dirMatriz: "GUAYAS / GUAYAQUIL / TARQUI / URB. BELLAVISTA SOL 17 MZ. 63, A 100 METROS DEL TIA",
+  dirEstablecimiento: "GUAYAS / GUAYAQUIL / TARQUI / URB. BELLAVISTA SOL 17 MZ. 63, A 100 METROS DEL TIA",
   estab: "001",
   ptoEmi: "001",
   obligadoContabilidad: false,
