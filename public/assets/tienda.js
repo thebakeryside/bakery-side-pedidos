@@ -342,6 +342,8 @@ function rateRow(p) {
 }
 // ---------- Favoritos y "Más pedida" (30 días de ventas web y WhatsApp; prueba desde el 29 nov) ----------
 const sold = (p) => state.rank?.get(p.id) || 0;
+// "a, b y c"
+const listY = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}` : xs.join("");
 const isCans = (p) => /^cans?$/i.test(state.cats?.find((c) => c.id === p.category_id)?.name || "");
 // Combos: sin cinta de % en la foto (solo precio tachado); el descuento va general en la pestaña y en el título
 const isComboCat = (c) => /^combos/i.test(c?.name || "");
@@ -393,7 +395,7 @@ function itemCard(p) {
   const img = p.image_url ? `<img src="${esc(media(p.image_url))}" alt="${esc(p.name)}" loading="lazy">` : `<span class="can" aria-hidden="true">${esc(p.name.split(" ").map((w) => w[0]).join("").slice(0, 2))}</span>`;
   const lead = p.lead_hours ? `<span class="tag">${p.lead_hours < 24 ? "¡Agenda para mañana!" : `Pedir con ${p.lead_hours} h de anticipación`}</span>` : "";
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
-  const hint = opts ? `<span class="optnote">Eliges ${groupsOf(p.id).map((g) => (pickN(g) ? "tus sabores" : g.name.toLowerCase())).join(" y ")} al agregar</span>` : "";
+  const hint = opts ? `<span class="optnote">Eliges ${listY([...new Set(groupsOf(p.id).map((g) => (pickN(g) ? `tus ${g.name.toLowerCase()}` : g.name.toLowerCase())))])} al agregar</span>` : "";
   return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${wasPrice(p) && !isCombo(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${p.id === lnPid() ? `<span class="hot-tag">✨ ¡Nuevo!</span>` : topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
