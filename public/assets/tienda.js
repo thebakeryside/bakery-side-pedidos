@@ -257,7 +257,7 @@ function renderCats() {
   const fav = favs().length > 0;
   $("#cats").innerHTML = (bfOn() ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="bf">🔥 ${isL() ? "Lanzamiento" : "Black Friday"}</button>` : cy ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="cy">🔥 Cyber Monday</button>` : "")
     + (fav ? `<button type="button" aria-pressed="${!bf}" data-cat="fav">★ Favoritos</button>` : "")
-    + state.cats.map((c, i) => `<button type="button" aria-pressed="${!bf && !fav && i === 0}" data-cat="${c.id}">${esc(c.name)}</button>`).join("");
+    + state.cats.map((c, i) => { const d = isComboCat(c) ? comboDeal(c.id) : 0; return `<button type="button" aria-pressed="${!bf && !fav && i === 0}" data-cat="${c.id}">${esc(c.name)}${d ? ` <span class="cat-off">−${d} %</span>` : ""}</button>`; }).join("");
 }
 const stickyTop = () => $(".topbar").offsetHeight + $("#cats").offsetHeight + 8;
 $("#cats").addEventListener("click", (e) => {
@@ -343,6 +343,10 @@ function rateRow(p) {
 // ---------- Favoritos y "Más pedida" (30 días de ventas web y WhatsApp; prueba desde el 29 nov) ----------
 const sold = (p) => state.rank?.get(p.id) || 0;
 const isCans = (p) => /^cans?$/i.test(state.cats?.find((c) => c.id === p.category_id)?.name || "");
+// Combos: sin cinta de % en la foto (solo precio tachado); el descuento va general en la pestaña y en el título
+const isComboCat = (c) => /^combos/i.test(c?.name || "");
+const isCombo = (p) => isComboCat(state.cats?.find((c) => c.id === p.category_id));
+const comboDeal = (catId) => Math.max(0, ...state.products.filter((p) => p.category_id === catId).map((p) => offPct(p)));
 // Favoritos: las 4 latas más vendidas que hoy se pueden pedir (sin dulces por encargo)
 const favs = () => state.products.filter((p) => isCans(p) && sold(p) > 0 && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a)).slice(0, 4);
 // "Más pedida": las 2 latas que más se venden
@@ -390,7 +394,7 @@ function itemCard(p) {
   const lead = p.lead_hours ? `<span class="tag">${p.lead_hours < 24 ? "¡Agenda para mañana!" : `Pedir con ${p.lead_hours} h de anticipación`}</span>` : "";
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
   const hint = opts ? `<span class="optnote">Eliges ${groupsOf(p.id).map((g) => (pickN(g) ? "tus sabores" : g.name.toLowerCase())).join(" y ")} al agregar</span>` : "";
-  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${wasPrice(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${p.id === lnPid() ? `<span class="hot-tag">✨ ¡Nuevo!</span>` : topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
+  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${wasPrice(p) && !isCombo(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${p.id === lnPid() ? `<span class="hot-tag">✨ ¡Nuevo!</span>` : topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
 const byName = (a, b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
@@ -400,7 +404,8 @@ const baseOrder = (c) => (/dulces enteros/i.test(c.name) ? (a, b) => Number(b.pr
 const byPriceDesc = (a, b) => Number(b.price) - Number(a.price) || byName(a, b);
 const bySales = (a, b) => sold(b) - sold(a) || byName(a, b);
 const lnFirst = (f) => (a, b) => (b.id === lnPid() ? 1 : 0) - (a.id === lnPid() ? 1 : 0) || f(a, b);
-const menuOrder = (c) => /^combos/i.test(c.name) ? byPriceDesc : /^cans?$/i.test(c.name) ? lnFirst(bySales) : (a, b) => (b.seasonal ? 1 : 0) - (a.seasonal ? 1 : 0) || (a.seasonal && b.seasonal ? (a.sort ?? 0) - (b.sort ?? 0) : baseOrder(c)(a, b));
+const pinFirst = (a, b) => ((a.sort ?? 0) < 0 ? (a.sort ?? 0) : 0) - ((b.sort ?? 0) < 0 ? (b.sort ?? 0) : 0);
+const menuOrder = (c) => /^combos/i.test(c.name) ? (a, b) => pinFirst(a, b) || byPriceDesc(a, b) : /^cans?$/i.test(c.name) ? lnFirst(bySales) : (a, b) => (b.seasonal ? 1 : 0) - (a.seasonal ? 1 : 0) || (a.seasonal && b.seasonal ? (a.sort ?? 0) - (b.sort ?? 0) : baseOrder(c)(a, b));
 // ---------- Black Friday (viernes 27 nov 2026, hora de Guayaquil) ----------
 // La lata nueva sale en grande arriba del menú, con contador hasta la medianoche y las latas que quedan.
 // Viernes 27: 50 latas. Sábado 28: "segunda oportunidad" con 10 latas. Se apaga sola el domingo 00:00.
@@ -833,9 +838,9 @@ function renderMenu() {
   const fv = favs();
   const favHtml = fv.length ? `<h3 class="cat-title" id="cat-fav">Favoritos</h3><div class="menu-grid fav-grid">${fv.map(itemCard).join("")}</div>` : "";
   $("#menu").innerHTML = (bf ? bfSection() : cySection()) + favHtml + (groups.length
-    ? groups.map((g) => `<h3 class="cat-title" id="cat-${g.c.id}">${esc(g.c.name)}</h3>${g.items.length
+    ? groups.map((g) => { const d = isComboCat(g.c) ? comboDeal(g.c.id) : 0; return `<h3 class="cat-title${d ? " deal-title" : ""}" id="cat-${g.c.id}">${esc(g.c.name)}${d ? `<span class="cat-deal">Ahorra hasta ${d} %</span>` : ""}</h3>${g.items.length
         ? `<div class="menu-grid">${g.items.map(itemCard).join("")}</div>`
-        : `<div class="soon"><span class="display">Próximamente</span><span class="muted small">Estamos preparando esta sección.</span></div>`}`).join("")
+        : `<div class="soon"><span class="display">Próximamente</span><span class="muted small">Estamos preparando esta sección.</span></div>`}`; }).join("")
     : `<p class="muted">Pronto publicaremos el menú.</p>`);
   const hero = bf && document.querySelector("#menu [data-bf]");
   if (hero) {
