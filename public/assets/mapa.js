@@ -79,15 +79,27 @@ async function googleMap(el, { start, center, searchSlot, onPick }) {
   const map = new g.Map(el, {
     center: start || center || GYE, zoom: start ? 18 : 13,
     disableDefaultUI: true, zoomControl: true, gestureHandling: TOUCH ? "none" : "cooperative", clickableIcons: false, styles: STYLE,
+    maxZoom: 21, tilt: 0,
   });
+  // Vista satélite: el cliente ve el techo de su casa y deja el pin justo en su puerta
+  const sat = document.createElement("button");
+  sat.type = "button"; sat.className = "map-sat"; sat.textContent = "Satélite"; sat.setAttribute("aria-pressed", "false");
+  sat.onclick = () => {
+    const on = map.getMapTypeId() !== "hybrid";
+    map.setMapTypeId(on ? "hybrid" : "roadmap");
+    sat.textContent = on ? "Mapa" : "Satélite"; sat.setAttribute("aria-pressed", String(on));
+    if (on && map.getZoom() < 19) map.setZoom(19);
+  };
+  el.parentElement?.append(sat);
   const geocoder = new g.Geocoder();
   let touched = Boolean(start), quiet = false;
 
   const reverse = (lat, lng) => new Promise((ok) => {
     geocoder.geocode({ location: { lat, lng } }, (res, status) => {
       if (status !== "OK" || !res?.length) return ok(null);
-      const r = res.find((x) => x.types.includes("street_address") || x.types.includes("premise")) || res[0];
-      ok(r.formatted_address.replace(/, Ecuador$/, "").replace(/, Guayaquil.*$/, ""));
+      const ok2 = res.filter((x) => !x.types.includes("plus_code")); // sin códigos tipo «V442+WFV»
+      const r = ok2.find((x) => x.types.includes("street_address") || x.types.includes("premise")) || ok2[0] || res[0];
+      ok(r.formatted_address.replace(/^[A-Z0-9]{4}\+[A-Z0-9]{2,3},?\s*/, "").replace(/, Ecuador$/, "").replace(/, Guayaquil.*$/, "").replace(/,?\s*\d{6}\s*$/, "") || null);
     });
   });
   const pick = async (withAddress) => {
