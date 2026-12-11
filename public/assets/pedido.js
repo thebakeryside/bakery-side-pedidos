@@ -55,6 +55,34 @@ async function milPedido() {
   };
 }
 
+// Dirección después de pagar: si en el checkout solo marcó el pin, aquí escribe manzana y villa.
+// La página se redibuja cada cierto tiempo: guardamos lo escrito para no perderlo.
+const ADDR_DRAFT = { a: "", r: "" };
+async function direccionPendiente() {
+  const slot = $("#addrSlot"); if (!slot) return;
+  const { data } = await sb.rpc("direccion_pendiente", { p_token: token }).then((r) => r, () => ({}));
+  if (!data || !$("#addrSlot")) return;
+  slot.innerHTML = `<form class="panel addr-need" id="addrForm">
+    <p class="eyebrow-s">📍 Falta tu dirección exacta</p>
+    <p class="small" style="margin:4px 0 10px">Ya tenemos tu ubicación en el mapa. Escribe tu manzana y villa (o calle y número) para que el motorizado llegue directo a tu puerta.</p>
+    <input class="in" id="adA" maxlength="130" autocomplete="address-line1" placeholder="Manzana y villa, o calle y número" required>
+    <input class="in" id="adR" maxlength="200" autocomplete="address-line2" placeholder="Referencia (opcional): color de casa, garita…" style="margin-top:8px">
+    <button class="btn primary block" type="submit" style="margin-top:10px">Guardar mi dirección</button>
+  </form>`;
+  const a = $("#adA"), r = $("#adR");
+  a.value = ADDR_DRAFT.a; r.value = ADDR_DRAFT.r;
+  a.oninput = () => (ADDR_DRAFT.a = a.value); r.oninput = () => (ADDR_DRAFT.r = r.value);
+  $("#addrForm").onsubmit = async (e) => {
+    e.preventDefault();
+    if (a.value.trim().length < 3) return a.focus();
+    const btn = e.target.querySelector("button"); btn.disabled = true;
+    const { error } = await sb.rpc("completar_direccion", { p_token: token, p_address: a.value.trim(), p_reference: r.value.trim() || null });
+    if (error) { btn.disabled = false; return toast(error.message || "No pudimos guardar tu dirección. Inténtalo otra vez."); }
+    ADDR_DRAFT.a = ADDR_DRAFT.r = "";
+    $("#addrSlot").innerHTML = `<div class="panel"><p class="small" style="margin:0">✅ ¡Listo! Guardamos tu dirección. El motorizado irá directo a tu puerta.</p></div>`;
+  };
+}
+
 // Primer nombre de quien pidió, solo en el celular donde se hizo el pedido
 function firstName(acct) {
   let n = acct?.customer?.full_name || "";
@@ -149,6 +177,7 @@ function render(o) {
         <p class="err" id="err" role="alert"></p></div>` : ""}
       ${showSteps ? `<ol class="steps">${steps.map(([k, l, t, sub], i) => `<li class="${o.status === "entregado" || i < idx ? "done" : i === Math.ceil(idx) ? "now" : ""}"><span class="dot"></span><div><b>${l}</b><small>${esc(sub)}</small></div><span class="t">${t ? hhmm(t) : ""}</span></li>`).join("")}</ol>` : ""}
     </div>
+    ${["cancelado", "entregado", "pendiente_pago"].includes(o.status) ? "" : `<div id="addrSlot"></div>`}
     ${o.status === "entregado" ? `<div class="panel share-card"><h3>¿Te gustó?</h3>
       <p class="small">Compártelo en tus historias y etiquétanos en <b>${SOCIAL.handle}</b>. ¡Nos encanta ver tus fotos!</p>
       <div class="social">${socialLinks()}</div></div>` : ""}
@@ -168,6 +197,7 @@ function render(o) {
     ${live && cfg?.whatsapp ? `<div class="wa-dock"><a class="wa-big" href="${waHref(o)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.8-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2s.2-1.1.1-1.2l-.5-.3z"/></svg>¿Una duda? Escríbenos</a></div>` : ""}`;
   document.body.classList.toggle("has-dock", !!(live && cfg?.whatsapp));
   if (live) { milPedido(); sellos(o); }
+  direccionPendiente();
 
   if (unpaid) {
     $("#payNow").onclick = async () => {

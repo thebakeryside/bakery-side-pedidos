@@ -152,7 +152,8 @@ async function mailCustomer(o: any, event: string) {
   let m: { subject: string; title: string; lead: string; pin?: string; step: number; extra?: string } | null = null;
   switch (event) {
     case "pagado": case "pago_confirmado":
-      m = { subject: `Confirmamos tu pedido ${o.code} 🧁`, title: "¡Pedido confirmado!", lead: "recibimos tu pago y tu pedido ya está en nuestra cocina. Te escribiremos en cada paso.", step: 0 }; break;
+      m = { subject: `Confirmamos tu pedido ${o.code} 🧁`, title: "¡Pedido confirmado!", lead: "recibimos tu pago y tu pedido ya está en nuestra cocina. Te escribiremos en cada paso.", step: 0,
+        extra: String(o.address ?? "").startsWith("⚠️ Dirección por completar") ? `<div style="margin:18px 0 0;border-radius:14px;background:#C68A4E;padding:14px 16px;text-align:center"><div style="font-size:16px;font-weight:bold;color:#1C1714">📍 Falta tu dirección exacta</div><div style="font-size:13px;color:#1C1714;margin:4px 0 10px">Ya tenemos tu ubicación en el mapa. Escribe tu manzana y villa (o calle y número) para que el motorizado llegue directo a tu puerta.</div><a href="${SITE}/pedido?t=${o.tracking_token}" style="display:inline-block;background:#1C1714;color:#FFFFFF;text-decoration:none;font-weight:bold;padding:10px 18px;border-radius:10px;font-size:14px">Completar mi dirección</a></div>` : undefined }; break;
     case "preparando":
       m = { subject: `Estamos preparando tu pedido ${o.code}`, title: "Manos a la masa", lead: "ya estamos preparando tu pedido con todo el cariño.", step: 1 }; break;
     case "listo":
@@ -388,6 +389,59 @@ async function partnerReminders() {
   return { mailed };
 }
 
+// ---------- rescate de pedidos web sin pagar (pg_cron cada 10 min) ----------
+// A los ~30 min: correo al cliente con su enlace de pago y aviso a cocina/master para escribirle por WhatsApp.
+// Una sola vez por pedido (rescue_sent_at). No se envía si ya subió comprobante o si ya pagó otro pedido después.
+async function rescues() {
+  const now = Date.now();
+  const { data: os } = await db.from("orders").select("*, order_items(name,quantity,line_total)")
+    .eq("payment_status", "pendiente").eq("status", "pendiente_pago").is("rescue_sent_at", null).is("transfer_receipt_path", null)
+    .or("channel.is.null,channel.eq.web")
+    .gte("created_at", new Date(now - 3 * 3600000).toISOString()).lte("created_at", new Date(now - 25 * 60000).toISOString())
+    .order("created_at").limit(20);
+  let mailed = 0, pushed = 0;
+  for (const o of os ?? []) {
+    // marca primero para no repetir aunque algo falle después
+    const { data: claimed } = await db.from("orders").update({ rescue_sent_at: new Date().toISOString() }).eq("id", o.id).is("rescue_sent_at", null).select("id");
+    if (!claimed?.length) continue;
+    const phone = String(o.customer_phone ?? "").replace(/\D/g, "");
+    if (phone) {
+      const { count } = await db.from("orders").select("id", { count: "exact", head: true }).eq("customer_phone", o.customer_phone).eq("payment_status", "pagado").gt("created_at", o.created_at);
+      if (count) { await db.from("order_events").insert({ order_id: o.id, status: o.status, note: "Sin rescate: el cliente ya pagó otro pedido." }); continue; }
+    }
+    const items = (o.order_items ?? []).map((i: any) => `${i.quantity}× ${i.name}`).join(", ");
+    pushed += await send(await staffSubs(true), { title: `⏳ ${o.code} sin pagar · ${money(o.total)}`, body: `${o.customer_name}${phone ? ` · ${phone}` : ""} — ${short(items, 70)}. Escríbele por WhatsApp.`, url: "/cocina", tag: `rs-${o.code}` });
+    if (RESEND_KEY) {
+      const to = await customerEmail(o);
+      if (to) {
+        const first = escH(String(o.customer_name).split(" ")[0]);
+        const link = `${SITE}/pedido?t=${o.tracking_token}&pagar=1`;
+        const rows = (o.order_items ?? []).map((i: any) => `<tr><td style="padding:4px 0;font-size:14px;color:#1C1714">${i.quantity} × ${escH(i.name)}</td><td align="right" style="padding:4px 0;font-size:14px;color:#554741">${money(i.line_total ?? 0)}</td></tr>`).join("");
+        const html = `<!doctype html><html lang="es"><body style="margin:0;background:#F4F1EA;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">
+  <div style="max-width:520px;margin:0 auto;background:#FFFFFF;border-radius:18px;padding:28px 24px;border:1px solid #E6E1D3">
+    <div style="font-size:12px;letter-spacing:3px;color:#C68A4E;font-weight:bold">THE BAKERY SIDE</div>
+    <div style="font-size:13px;color:#8a7f76;margin-top:2px">Pedido ${escH(o.code)}</div>
+    <h1 style="margin:14px 0 8px;font-size:26px;line-height:1.2;color:#1C1714">Tu pedido te está esperando 🧁</h1>
+    <p style="margin:0;font-size:15px;line-height:1.55;color:#554741">Hola ${first}, vimos que tu pedido quedó sin pagar. Lo tenemos apartado para ti: termina tu pago y empezamos a prepararlo.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;border-top:1px solid #EDE8DA;padding-top:10px">${rows}
+      <tr><td style="padding:4px 0;font-size:14px;color:#554741">Envío</td><td align="right" style="padding:4px 0;font-size:14px;color:#554741">${money(o.delivery_fee)}</td></tr>
+      <tr><td style="padding:8px 0 0;font-size:16px;font-weight:bold;color:#1C1714">Total</td><td align="right" style="padding:8px 0 0;font-size:16px;font-weight:bold;color:#1C1714">${money(o.total)}</td></tr></table>
+    <div style="text-align:center;margin-top:24px"><a href="${link}" style="display:inline-block;background:#1C1714;color:#FFFFFF;text-decoration:none;font-weight:bold;padding:13px 26px;border-radius:12px;font-size:15px">Terminar mi pago</a></div>
+    <p style="margin:18px 0 0;font-size:13px;line-height:1.5;color:#8a7f76;text-align:center">Puedes pagar con tarjeta, transferencia, DeUna o PeiGo. ¿Tuviste algún problema? Escríbenos por WhatsApp al 0980726717 y te ayudamos.</p>
+  </div></body></html>`;
+        const r = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${RESEND_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `${o.id}-rescate` },
+          body: JSON.stringify({ from: MAIL_FROM, to: [to], subject: `Tu pedido ${o.code} te está esperando 🧁`, html, tags: [{ name: "evento", value: "rescate" }] }),
+        });
+        if (r.ok) mailed++; else console.error("rescate", r.status, await r.text());
+      }
+    }
+    await db.from("order_events").insert({ order_id: o.id, status: o.status, note: "Recordatorio de pago enviado (correo y aviso a cocina)." });
+  }
+  return { mailed, pushed };
+}
+
 async function notify(orderId: string, event: string) {
   const { data: o } = await db.from("orders").select("*, order_items(name,quantity,line_total), riders(full_name)").eq("id", orderId).maybeSingle();
   if (!o) return { sent: 0 };
@@ -441,6 +495,11 @@ Deno.serve(async (req) => {
       const hook = await secret("push_hook");
       if (!hook || req.headers.get("x-hook-secret") !== hook) return json({ error: "No autorizado" }, 401);
       return json(b.action === "aliado_evento" ? await partnerEvent(Number(b.event_id)) : await partnerReminders());
+    }
+    if (b.action === "rescate") {
+      const hook = await secret("push_hook");
+      if (!hook || req.headers.get("x-hook-secret") !== hook) return json({ error: "No autorizado" }, 401);
+      return json(await rescues());
     }
     if (b.action === "recordatorios") {
       const hook = await secret("push_hook");

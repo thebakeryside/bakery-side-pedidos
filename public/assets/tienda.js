@@ -1,7 +1,7 @@
 import { sb, api, $, $$, money, esc, hhmm, hm, etaRange, dayLabel, localToISO, todayLocal, toast, mountSocial, ALLERGENS, allergenNames, media, mediaPath } from "./common.js";
 import { openPayphone } from "./payphone.js";
 import { track, markTest } from "./funnel.js";
-import { createMap } from "./mapa.js";
+import { createMap } from "./mapa.js?v=2";
 import { captureRef, storedRef, currentUser, loadAccount, stampCard, stampsFor, googleButton, mountGoogle } from "./account.js";
 import { loadRatings, reviewsPanel, stars } from "./reviews.js?v=2";
 
@@ -1478,7 +1478,7 @@ $("#saveAddr").onchange = (e) => { $("#saveAddrLabel").hidden = !e.target.checke
 async function saveNewOnes(body) {
   const u = await currentUser(); if (!u) return;
   const jobs = [];
-  if ($("#saveAddr").checked && !$("#saveAddrBox").hidden && state.loc) {
+  if ($("#saveAddr").checked && !$("#saveAddrBox").hidden && state.loc && $("#address").value.trim()) {
     jobs.push(sb.from("customer_addresses").insert({ user_id: u.id, label: ($("#saveAddrLabel").value.trim() || "Casa").slice(0, 30), address: $("#address").value.trim().slice(0, 200), reference: $("#reference").value.trim() || null, loc_label: state.locLabel, lat: state.loc.lat, lng: state.loc.lng, is_default: !state.saved.addrs.length }));
   }
   if ($("#saveInv").checked && !$("#saveInvBox").hidden && body.invoice_type === "con_datos") {
@@ -1488,22 +1488,54 @@ async function saveNewOnes(body) {
 }
 function setLocLabel(t) { state.locLabel = t; $("#locLabel").textContent = t; $("#locLabel").classList.add("set"); }
 // Al servidor va todo junto para que cocina y motorizado vean ambas cosas
+const ADDR_PENDING = "⚠️ Dirección por completar";
 function fullAddress() {
-  const dir = $("#address").value.trim().slice(0, 130);
+  const dir = $("#address").value.trim().slice(0, 130) || ADDR_PENDING;
   const loc = state.locLabel && state.locLabel !== "Ubicación marcada en el mapa" ? state.locLabel : "";
   return loc ? (dir + LOC_SEP + loc).slice(0, 200) : dir;
 }
 const splitAddr = (a) => String(a || "").split(LOC_SEP)[0];
+// GPS afinado: el celular da primero una ubicación aproximada (wifi/antenas) y luego la del GPS.
+// Escuchamos varias lecturas hasta ±12 m (o 12 s) y nos quedamos con la más precisa.
 $("#locateMe").onclick = () => {
   if (!navigator.geolocation) return toast("Tu navegador no permite compartir ubicación. Busca tu dirección o mueve el mapa.");
-  $("#locateMe").disabled = true;
-  navigator.geolocation.getCurrentPosition(
-    (p) => { $("#locateMe").disabled = false; mapCtl?.setView(p.coords.latitude, p.coords.longitude, 18); toast("Ajusta el mapa para que el pin quede en tu puerta."); },
-    () => { $("#locateMe").disabled = false; toast("No pudimos obtener tu ubicación. Busca tu dirección o mueve el mapa."); },
-    { enableHighAccuracy: true, timeout: 12000 },
+  const btn = $("#locateMe"), txt = $("#locateTxt"), label = txt.textContent;
+  btn.disabled = true; txt.textContent = "Buscando tu ubicación…";
+  let best = null, done = false, wid = null;
+  const finish = () => {
+    if (done) return; done = true; clearTimeout(tmr);
+    if (wid != null) navigator.geolocation.clearWatch(wid);
+    btn.disabled = false; txt.textContent = label;
+    if (!best) return toast("No pudimos obtener tu ubicación. Busca tu dirección o mueve el mapa.");
+    const acc = Math.round(best.coords.accuracy);
+    mapCtl?.setView(best.coords.latitude, best.coords.longitude, acc <= 25 ? 19 : 18);
+    track("gps", { value: acc });
+    toast(acc <= 25 ? `📍 Te encontramos (±${acc} m). Revisa que el pin quede justo en tu puerta.` : `Tu ubicación salió aproximada (±${acc} m). Mueve el mapa hasta tu puerta; con «Satélite» ves tu casa.`, 5000);
+  };
+  const tmr = setTimeout(finish, 12000);
+  wid = navigator.geolocation.watchPosition(
+    (p) => {
+      if (done) return;
+      if (!best || p.coords.accuracy < best.coords.accuracy) {
+        best = p; txt.textContent = `Afinando… ±${Math.round(p.coords.accuracy)} m`;
+        mapCtl?.setView(p.coords.latitude, p.coords.longitude, 18);
+      }
+      if (p.coords.accuracy <= 12) finish();
+    },
+    () => { if (!best) finish(); },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 },
   );
 };
 
+// Más lejos del límite: no lo perdemos, lo mandamos a WhatsApp con el pedido y la ubicación ya escritos
+function farBox(msg) {
+  const km = (String(msg).match(/a\s*([\d.,]+)\s*km/) || [])[1];
+  const lines = [...state.cart].map(([k, q]) => `• ${q} × ${lineName(k)}`).join("\n");
+  const loc = state.loc ? `https://maps.google.com/?q=${state.loc.lat.toFixed(6)},${state.loc.lng.toFixed(6)}` : "";
+  const txt = `¡Hola! Quiero hacer este pedido, pero mi ubicación está ${km ? `a ${km} km` : "fuera de la zona de la web"}:\n${lines}\n\nMi ubicación: ${loc}\n¿Me pueden ayudar con el envío?`;
+  track("fuera_zona", { value: Number(String(km || "0").replace(",", ".")) || null });
+  return `<span class="far-box"><span class="err">Estás a ${km ? `${String(km).replace(".", ",")} km` : "más distancia de la que llega la web"}. ¡Igual te lo llevamos! Escríbenos y coordinamos el envío.</span><a class="btn small wa-far" href="${waLink(state.cfg.whatsapp, txt)}" target="_blank" rel="noopener">Pídelo por WhatsApp</a></span>`;
+}
 let quoteSeq = 0, quoteTimer;
 function requestQuote() {
   clearTimeout(quoteTimer);
@@ -1519,7 +1551,9 @@ function requestQuote() {
       renderQuote(); fillDates(); // las franjas dependen del trayecto real
     } catch (e) {
       if (my !== quoteSeq) return;
-      state.quote = null; $("#quoteBox").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+      state.quote = null;
+      const far = /más de\s*[\d.,]+\s*km/i.test(e.message);
+      $("#quoteBox").innerHTML = far ? farBox(e.message) : `<span class="err">${esc(e.message)}</span>`;
       if (!OPEN.addr) { OPEN.addr = true; renderRows(); setupMap(); }
       track("error", { data: { msg: `envío: ${String(e.message).slice(0, 120)}` } });
     }
@@ -1643,7 +1677,7 @@ function renderRows() {
     const a = state.saved?.addrs?.find((x) => String(x.id) === state.addrPicked);
     const sh = state.quote ? shipFee(state.quote, netNow(), true) : null;
     $("#addrRowK").textContent = `${gift ? `Lo recibe ${$("#rName").value.trim().split(/\s+/)[0] || "en"}` : a ? a.label : "Tu dirección"} · ${!sh ? "calculando envío…" : sh.fee === 0 ? "envío gratis" : `envío ${money(sh.fee)}`}`;
-    $("#addrRowV").textContent = $("#address").value.trim();
+    $("#addrRowV").textContent = $("#address").value.trim() || "La escribes después de pagar";
   }
   // Tus datos
   const okMail = state.acct || /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test($("#cEmail").value.trim());
@@ -1701,9 +1735,8 @@ $("#orderForm").addEventListener("submit", async (e) => {
   if (gift && !who) return bad("Escribe quién recibe el regalo.", $("#rName"));
   if ((later || split) && !$("#schedTime").value) return bad("Elige un día y una hora de entrega.", $("#schedDate"), "whenRow");
   if (gift && !state.giftLoc) return bad(`Marca en el mapa dónde lo recibe ${who}.`, $("#locateMe"), "addrRow");
-  if (!state.loc) return bad("Marca tu ubicación en el mapa.", $("#locateMe"), "addrRow");
+  if (!state.loc) { if (navigator.geolocation && !$("#locateMe").disabled) setTimeout(() => $("#locateMe").click(), 400); return bad("Marca tu ubicación en el mapa: toca «Usar mi ubicación actual» o busca tu ciudadela.", $("#locateMe"), "addrRow"); }
   if (!state.quote) return bad("Aún no tenemos el costo de envío para esa ubicación.", null, "addrRow");
-  if (!$("#address").value.trim()) return bad("Escribe la dirección de entrega.", $("#address"), "addrRow");
   if (!$("#cName").value.trim()) return bad("Escribe tu nombre.", $("#cName"), "dataRow");
   if ($("#cPhone").value.replace(/\D/g, "").length < 10) return bad("Escribe tu WhatsApp: 0991234567, o con código de país si es de afuera (+1 305 555 1234).", $("#cPhone"), "dataRow");
   const mail = $("#cEmail").value.trim();

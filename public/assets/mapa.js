@@ -79,7 +79,18 @@ async function googleMap(el, { start, center, searchSlot, onPick }) {
   const map = new g.Map(el, {
     center: start || center || GYE, zoom: start ? 18 : 13,
     disableDefaultUI: true, zoomControl: true, gestureHandling: TOUCH ? "none" : "cooperative", clickableIcons: false, styles: STYLE,
+    maxZoom: 21, tilt: 0,
   });
+  // Vista satélite: el cliente ve el techo de su casa y deja el pin justo en su puerta
+  const sat = document.createElement("button");
+  sat.type = "button"; sat.className = "map-sat"; sat.textContent = "Satélite"; sat.setAttribute("aria-pressed", "false");
+  sat.onclick = () => {
+    const on = map.getMapTypeId() !== "hybrid";
+    map.setMapTypeId(on ? "hybrid" : "roadmap");
+    sat.textContent = on ? "Mapa" : "Satélite"; sat.setAttribute("aria-pressed", String(on));
+    if (on && map.getZoom() < 19) map.setZoom(19);
+  };
+  el.parentElement?.append(sat);
   const geocoder = new g.Geocoder();
   let touched = Boolean(start), quiet = false;
 

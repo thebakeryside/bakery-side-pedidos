@@ -812,3 +812,9 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .cat-title.deal-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .cat-title.deal-title::after { order: 1; }
 .cat-deal { order: 2; font-family: var(--body); font-size: 12px; font-weight: 700; letter-spacing: .02em; background: #C68A4E; color: #F6F7DE; padding: 4px 11px; border-radius: 999px; }
+
+/* Checkout: vista satélite y envío fuera de zona por WhatsApp */
+.map-wrap .map-sat { position: absolute; top: 52px; left: 10px; z-index: 4; border: 0; border-radius: 999px; padding: 7px 13px; font: 700 13px/1 var(--body); background: #fff; color: #1C1714; box-shadow: 0 1px 4px rgba(0,0,0,.25); cursor: pointer; }
+.map-wrap .map-sat[aria-pressed="true"] { background: #1C1714; color: #F6F7DE; }
+.far-box { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.far-box .wa-far { background: #25D366; color: #fff; border-color: #25D366; text-decoration: none; font-weight: 700; }
