@@ -998,7 +998,8 @@ body.panel header.panel-top .hbell[data-warn="1"] i { opacity: 1; transform: non
   body.has-mnav .msteps, body.has-mnav .mdays { top: calc(42px + env(safe-area-inset-top, 0px)); }
 }
 /* ===== Master · Inicio estilo Square ===== */
-.home { display: grid; gap: 12px; max-width: 560px; margin: 0 auto; }
+.home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 560px; margin: 0 auto; }
+.home > * { min-width: 0; } /* sin esto, un nombre largo en Más vendidos ensancha toda la pantalla en el celular */
 .hseg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: #ECE8DD; border-radius: 12px; padding: 4px; }
 .hseg button { height: 36px; border: 0; border-radius: 9px; background: transparent; font: 600 13.5px/1 var(--body); color: #554741; cursor: pointer; }
 .hseg button[aria-selected="true"] { background: #fff; color: var(--tinta); font-weight: 700; box-shadow: 0 1px 3px rgb(28 23 20 / .12); }
