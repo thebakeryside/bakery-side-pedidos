@@ -23,7 +23,7 @@ function nextDelivery(p) {
   const now = Date.now();
   for (let i = 0; i < 15; i++) {
     const d = addDays(today(), i);
-    if (dow(d) !== p.delivery_weekday) continue;
+    if (p.delivery_weekday != null && dow(d) !== p.delivery_weekday) continue; // null = cualquier día
     const cut = new Date(`${d}T${String(p.delivery_time).slice(0, 5)}:00-05:00`).getTime() - p.lead_hours * 3600000;
     if (cut > now) return { day: d, cutoff: new Date(cut).toISOString() };
   }
@@ -90,7 +90,9 @@ const log = (pid, action, detail) => sb.from("partner_events").insert({ partner_
 // ---------- estado de cada aliado ----------
 function info(p) {
   const n = nextDelivery(p);
-  const ord = A.orders.find((o) => o.partner_id === p.id && o.deliver_on === n.day && o.status !== "cancelado");
+  const ord = p.delivery_weekday == null // cualquier día: el próximo pedido por entregar
+    ? A.orders.filter((o) => o.partner_id === p.id && ["recibido", "confirmado"].includes(o.status) && o.deliver_on >= today()).sort((a, b) => (a.deliver_on > b.deliver_on ? 1 : -1))[0]
+    : A.orders.find((o) => o.partner_id === p.id && o.deliver_on === n.day && o.status !== "cancelado");
   const days = [...new Set(A.sales.filter((s) => s.partner_id === p.id).map((s) => s.day))].sort();
   const last = days.at(-1) || null;
   const delivered = A.orders.some((o) => o.partner_id === p.id && o.status === "entregado");
@@ -171,17 +173,18 @@ function card(p) {
   const I = info(p), [st, cls] = STATUS[p.status];
   const todo = I.steps.filter((s) => !s[1]).map((s) => s[0]);
   const next = p.status !== "activo" ? (todo.length ? `Falta: ${todo.join(" · ")}` : "Todo listo: ya se puede activar")
-    : I.ord ? `Pedido ${I.ord.code} para el ${dShort(I.n.day)} · ${money(I.ord.total)}`
+    : I.ord ? `Pedido ${I.ord.code} para el ${dShort(I.ord.deliver_on)} · ${money(I.ord.total)}`
+    : p.delivery_weekday == null ? `Sin pedidos por entregar · la entrega más pronta sería el ${dShort(I.n.day)}`
     : `Sin pedido para el ${dShort(I.n.day)} · cierra en ${leftTxt(I.n.cutoff)}`;
   const S = stockOf(p);
   const sales = p.status !== "activo" ? "" : I.gap >= 2 ? chip(`sin anotar ventas hace ${I.gap} días`, "bad") : I.last ? chip(I.last === today() ? "anotaron hoy" : `última venta anotada: ${dShort(I.last)}`) : "";
   return `<div style="border-top:1px solid var(--line);padding:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
     <div style="flex:1;min-width:220px"><b style="font-size:17px">${esc(p.trade_name)}</b> ${chip(st, cls)} ${sales} ${stockChip(p, I, S)}
-      <div class="small muted" style="margin-top:3px">${esc(p.owner_name)} · ${DOW[p.delivery_weekday]} ${hm(p.delivery_time)} · mínimo ${money(minFor(p, I.n.day))}</div>
+      <div class="small muted" style="margin-top:3px">${esc(p.owner_name)} · ${p.delivery_weekday == null ? "cualquier día (48 h antes)" : DOW[p.delivery_weekday]} ${hm(p.delivery_time)} · mínimo ${money(minFor(p, I.n.day))}</div>
       <div class="small" style="margin-top:3px">${esc(next)}</div>
       ${p.status === "activo" && S.rows.length ? `<div class="small" style="margin-top:3px">🥫 ${stockTxt(S)}${S.low.length ? ` · <span style="color:#A33A2A">se acaba${S.low.length > 1 ? "n" : ""} antes de la entrega: ${S.low.map((r) => esc(r.short)).join(", ")}</span>` : ""}</div>` : ""}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
-      ${!I.setup ? waBtn(p, MSG.invitar(p), "📩 Invitación") : p.status === "activo" && !I.ord ? waBtn(p, MSG.cierre(p), "⏰ Recordar cierre") : ""}
+      ${!I.setup ? waBtn(p, MSG.invitar(p), "📩 Invitación") : p.status === "activo" && !I.ord && p.delivery_weekday != null ? waBtn(p, MSG.cierre(p), "⏰ Recordar cierre") : ""}
       ${p.status === "activo" && I.gap >= 2 ? waBtn(p, MSG.ventas(p, I.last), "📝 Recordar ventas") : ""}
       ${p.status === "activo" && !I.ord && (S.low.length || S.soon.length) ? waBtn(p, MSG.pedir(p, S), "🥫 Avisar que pidan", "btn small primary") : ""}
       <button class="btn small" type="button" data-open="${p.id}">Abrir</button></div></div>`;
@@ -306,7 +309,7 @@ function newForm(box) {
       ${fld("nOwner", "Nombre de la persona titular o representante", "", "Nombre y apellido")}${fld("nMail", "Su correo (con este entra)", "", "correo@ejemplo.com", 'type="email"')}
       ${fld("nPhone", "Su WhatsApp", "", "0991234567", 'type="tel"')}${fld("nRef", "Referencia <span class=\"hint\">(opcional)</span>", "", "Junto a…")}
       <div style="grid-column:1/-1"><label class="f" for="nAddr">Dirección de entrega</label><input class="in" id="nAddr" placeholder="Calle, número, sector, local"></div>
-      <div><label class="f" for="nDay">Día de entrega</label><select class="in" id="nDay">${DOW.map((d, i) => `<option value="${i}" ${i === 5 ? "selected" : ""}>${d}</option>`).join("")}</select></div>
+      <div><label class="f" for="nDay">Día de entrega</label><select class="in" id="nDay"><option value="">cualquier día (48 h antes)</option>${DOW.map((d, i) => `<option value="${i}" ${i === 5 ? "selected" : ""}>${d}</option>`).join("")}</select></div>
       ${fld("nTime", "Hora de entrega", "10:00", "", 'type="time"')}
       ${fld("nMin", "Mínimo en el piloto ($ sin IVA)", "40", "", 'type="number" step="0.01" inputmode="decimal"')}${fld("nMin2", "Mínimo después del piloto", "50", "", 'type="number" step="0.01" inputmode="decimal"')}
       ${fld("nPilot", "Fin del piloto", pilot, "", 'type="date"')}${fld("nShelf", "Vida útil (días)", "8", "", 'type="number" min="1"')}
@@ -335,7 +338,7 @@ function newForm(box) {
     $("#nSave").disabled = true;
     const { data: p, error } = await sb.from("partners").insert({
       trade_name: v("nTrade"), legal_name: v("nLegal"), ruc, invoice_email: v("nInv") || null, owner_name: v("nOwner"), owner_email: v("nMail").toLowerCase(),
-      owner_phone: v("nPhone"), address: v("nAddr"), reference: v("nRef") || null, delivery_weekday: +v("nDay"), delivery_time: v("nTime") || "10:00",
+      owner_phone: v("nPhone"), address: v("nAddr"), reference: v("nRef") || null, delivery_weekday: v("nDay") === "" ? null : +v("nDay"), delivery_time: v("nTime") || "10:00",
       min_order: Number(v("nMin")) || 40, min_order_after: Number(v("nMin2")) || null, pilot_until: v("nPilot") || null, shelf_days: Number(v("nShelf")) || 8, created_by_tbs: true,
     }).select().single();
     if (error) { $("#nSave").disabled = false; return err(/ruc/.test(error.message) ? "Ese RUC ya está registrado." : /owner_email/.test(error.message) ? "Ese correo ya es de otro aliado." : error.message); }
@@ -411,7 +414,7 @@ async function detail(view, p) {
         ${fld("eOwner", "Titular o representante", p.owner_name, "")}${fld("eMail", "Correo de la persona titular (con este entra)", p.owner_email, "", `type="email" ${p.owner_user_id ? "disabled title=\"Ya entró con este correo\"" : ""}`)}
         ${fld("ePhone", "WhatsApp", p.owner_phone, "")}${fld("eRef", "Referencia", p.reference || "", "")}
         <div style="grid-column:1/-1"><label class="f" for="eAddr">Dirección de entrega</label><input class="in" id="eAddr" value="${esc(p.address)}"></div>
-        <div><label class="f" for="eDay">Día de entrega</label><select class="in" id="eDay">${DOW.map((d, i) => `<option value="${i}" ${i === p.delivery_weekday ? "selected" : ""}>${d}</option>`).join("")}</select></div>
+        <div><label class="f" for="eDay">Día de entrega</label><select class="in" id="eDay"><option value="" ${p.delivery_weekday == null ? "selected" : ""}>cualquier día (48 h antes)</option>${DOW.map((d, i) => `<option value="${i}" ${i === p.delivery_weekday ? "selected" : ""}>${d}</option>`).join("")}</select></div>
         ${fld("eTime", "Hora de entrega", String(p.delivery_time).slice(0, 5), "", 'type="time"')}
         ${fld("eMin", "Mínimo en el piloto ($ sin IVA)", p.min_order, "", 'type="number" step="0.01"')}${fld("eMin2", "Mínimo después del piloto", p.min_order_after ?? "", "", 'type="number" step="0.01"')}
         ${fld("ePilot", "Fin del piloto", p.pilot_until || "", "", 'type="date"')}${fld("eShelf", "Vida útil (días)", p.shelf_days, "", 'type="number" min="1"')}
@@ -489,7 +492,7 @@ async function detail(view, p) {
     const ruc = v("eRuc").replace(/\D/g, "");
     if (!/^\d{13}$/.test(ruc)) return toast("El RUC debe tener 13 números.");
     const patch = { trade_name: v("eTrade"), legal_name: v("eLegal"), ruc, invoice_email: v("eInv") || null, owner_name: v("eOwner"), owner_phone: v("ePhone"),
-      reference: v("eRef") || null, address: v("eAddr"), delivery_weekday: +v("eDay"), delivery_time: v("eTime") || "10:00", min_order: Number(v("eMin")) || 40,
+      reference: v("eRef") || null, address: v("eAddr"), delivery_weekday: v("eDay") === "" ? null : +v("eDay"), delivery_time: v("eTime") || "10:00", min_order: Number(v("eMin")) || 40,
       min_order_after: Number(v("eMin2")) || null, pilot_until: v("ePilot") || null, shelf_days: Number(v("eShelf")) || 8, notes: v("eNotes") || null, updated_at: new Date().toISOString() };
     if (!p.owner_user_id) patch.owner_email = v("eMail").toLowerCase();
     const { error } = await sb.from("partners").update(patch).eq("id", p.id);
