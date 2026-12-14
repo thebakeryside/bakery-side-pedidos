@@ -221,11 +221,13 @@
     }
     setH("#shipStrip > b", "🛷 Envío gratis");
     var strip = $("#shipStrip"), dl = deadline(st, cfg);
-    // Propuesta 14 dic: datos cortos bajo el titular (llega el mismo día, precio y fecha límite) en vez del pie de los pasos
+    // Propuesta 14 dic (v2, sin etiquetas): una línea suave bajo el texto y la fecha límite como notita junto a las tablitas
     var lead = $(".hero-b .lead");
-    if (lead && !$(".hb-chips")) {
-      var dlc = dl ? dl.replace(/^\S+\s/, "").replace("Para Nochebuena, pide hasta el", "Nochebuena: pide hasta el") : "";
-      lead.insertAdjacentHTML("afterend", '<div class="hb-chips"><span class="hb-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Llega el mismo día</span><span class="hb-chip" id="hbPrice" hidden></span>' + (dlc ? '<span class="hb-chip hb-chip-red">' + dlc + "</span>" : "") + "</div>");
+    if (lead && !$(".hb-note")) {
+      lead.insertAdjacentHTML("afterend", '<p class="hb-note">Te lo llevamos el mismo día<span id="hbPrice"></span></p>');
+      var dlc = dl ? dl.replace(/^\S+\s/, "").replace(/<\/?b>/g, "").replace(" de diciembre", "") : "";
+      var ebx = $(".hero-b .eyebrow");
+      if (dlc && ebx && !$(".hb-dl")) ebx.insertAdjacentHTML("afterend", '<p class="hb-dl">' + dlc + "</p>");
     } else if (dl && !$(".xmas-deadline") && !lead) {
       var p = document.createElement("p"); p.className = "xmas-deadline"; p.innerHTML = dl;
       if ($(".steps")) $(".steps").appendChild(p); else if (strip) strip.parentNode.insertBefore(p, strip.nextSibling);

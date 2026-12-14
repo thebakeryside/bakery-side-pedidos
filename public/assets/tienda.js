@@ -851,12 +851,12 @@ function renderPicks() {
   const fam = state.products.find((p) => p.category_id === comboCat?.id && /4 latas/i.test(p.name));
   const minCan = Math.min(...state.products.filter(isCans).map((p) => Number(p.price)).filter((x) => x > 0));
   const pr = (n) => `$${Number(n).toFixed(2).replace(".", ",").replace(",00", "")}`;
-  if (Number.isFinite(minCan) && $("#hbPrice")) { $("#hbPrice").textContent = `Latas desde ${pr(minCan)}`; $("#hbPrice").hidden = false; }
+  if (Number.isFinite(minCan) && $("#hbPrice")) $("#hbPrice").textContent = ` · latitas desde ${pr(minCan)}`;
   const card = (p) => `<div class="pk-card${p.seasonal ? " pk-xmas" : ""}">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="140" height="140" decoding="async">` : `<span class="pk-ph"></span>`}<b>${esc(p.name)}</b><span class="pk-foot"><span class="pk-price tabnum">${money(p.price)}</span><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span></div>`;
   const tile = (t, s, a) => `<button type="button" class="gf-tile" data-gf="${a}"><span class="gf-stripe" aria-hidden="true"></span><b>${t}</b><small>${s}</small></button>`;
   el.innerHTML = (top.length ? `<section class="picks" aria-labelledby="pkT"><div class="pk-head"><h2 id="pkT" class="display">Las más pedidas</h2><button type="button" class="pk-all" data-gf="menu">Ver todo</button></div><div class="pk-row">${top.map(card).join("")}</div></section>` : "")
-    + `<section class="gifts" aria-labelledby="gfT"><h2 id="gfT" class="display">Regalos que llegan bajo el árbol</h2><p class="gf-lead">Con moño y una tarjeta con tu mensaje. Si quieres, directo a quien lo recibe.</p><div class="gf-grid">`
-    + tile("Amigo secreto", Number.isFinite(minCan) ? `Desde ${pr(minCan)}` : "Una latita con moño", "cans")
+    + `<section class="gifts" aria-labelledby="gfT"><h2 id="gfT" class="display">Regalos que llegan bajo el árbol</h2><p class="gf-lead">Con lacito y una tarjeta con tu mensaje. Si quieres, directo a quien lo recibe.</p><div class="gf-grid">`
+    + tile("Amigo secreto", Number.isFinite(minCan) ? `Desde ${pr(minCan)}` : "Una latita con lacito", "cans")
     + tile("Para la oficina", "Escríbenos cuántos son", "office")
     + (fam ? tile("Para compartir", `${/4 latas \+ 2 bebidas/i.test(fam.name) ? "4 latas + 2 bebidas · " : ""}${pr(fam.price)}`, "fam") : "")
     + tile("Navidad en lata", "Edición navideña", "xmas")

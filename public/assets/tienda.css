@@ -815,12 +815,8 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 
 /* ===== Propuesta 14 dic (celular primero): datos bajo el titular, Mil latitas en franja, más pedidas, regalos,
    sugerencia del Combo Baker, Mz y villa, GPS exacto y aviso amable de más de 26 km ===== */
-.hb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.hb-chip { display: inline-block; vertical-align: middle; font-size: 12.5px; font-weight: 500; background: var(--crema, #F6F7DE); color: var(--tinta, #1C1714); border-radius: 999px; padding: 6px 11px; line-height: 1.2; }
-.hb-chip svg { vertical-align: -2px; margin-right: 5px; }
-.hb-chip[hidden] { display: none; }
-.hb-chip-red { background: #F7E7E2; color: #5E241D; }
-.hb-chip-red b { font-weight: 700; }
+.hb-note { margin: 10px 0 0; font-size: 14px; color: #5B554C; }
+.hb-dl { margin: 6px 0 0; font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 18px; line-height: 1.2; color: #8E1C24; }
 
 .mil.mil-is-mini { padding: 0; }
 .mil.mil-is-mini::before { inset: 5px; border-radius: 13px; }
