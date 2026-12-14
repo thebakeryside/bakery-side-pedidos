@@ -58,7 +58,7 @@ function addTestCombos() {
       description: "Tu lata navideña favorita con un Christmas Cocoa, con lacito y tarjeta. El amigo secreto, resuelto." },
     { ...base, id: 9002, sort: -2, seasonal: true, name: "Dúo para regalar · 2 latas", price: 7.99, price_before: 8.50, image_url: "/assets/products/brownie-mint.webp",
       description: "Dos latas a elección en bolsita de regalo, con lacito y tarjeta con tu mensaje." },
-    { ...base, id: 9003, sort: -1, seasonal: true, name: "Caja oficina · 6 latas", price: 23.99, price_before: 25.50, image_url: "/assets/products/alfajor-dulce-de-leche.webp",
+    { ...base, id: 9003, sort: -1, seasonal: true, name: "Caja para compartir · 6 latas", price: 23.99, price_before: 25.50, image_url: "/assets/products/alfajor-dulce-de-leche.webp",
       description: "Seis latas a elección con cucharita y tarjeta. Para el equipo, el intercambio o la reunión de fin de año." },
   );
   state.opts ||= {};
@@ -916,7 +916,7 @@ const COMBO_UI = {
   9002: { tag: "Para regalar", title: "Dúo para regalar", sub: "2 latas a elección", imgs: [52, 54] },
   59: { tag: "Para brindar", title: "Brindis navideño", sub: "Tres Leches de Rompope + Rompope", imgs: [53, 56] },
   65: { tag: "Para compartir", title: "Combo Familiar", sub: "4 latas + 2 bebidas a elección", imgs: [31, 2, 6], badge: "4 + 2" },
-  9003: { tag: "Para la oficina", title: "Caja oficina", sub: "6 latas a elección", imgs: [63, 2, 31], badge: "× 6" },
+  9003: { tag: "Casa u oficina", title: "Caja para compartir", sub: "6 latas a elección, para la familia o el equipo", imgs: [63, 2, 31], badge: "× 6" },
 };
 function comboUI(p) {
   const u = COMBO_UI[p.id], [nm, rest] = String(p.name).split("·").map((x) => x.trim());
@@ -939,7 +939,7 @@ function giftsSection(comboCat) {
   };
   return `<section class="gifts" aria-labelledby="cat-gifts"><h3 class="cat-title gf-title" id="cat-gifts">Combos</h3><p class="gf-lead">Para compartir o para regalar: van con lacito y, si quieres, con una tarjeta con tu mensaje directo a quien lo recibe.</p>`
     + `<div class="pk-row gf-row">${gifts.map(gcard).join("")}</div>`
-    + `<button type="button" class="gf-office" data-gf="office"><span>¿Son más de 10 en la oficina?</span><b>Escríbenos y armamos su pedido</b></button></section>`;
+    + `<button type="button" class="gf-office" data-gf="office"><span>¿Son más de 10? Para la casa, la oficina o una reunión</span><b>Escríbenos y armamos tu pedido</b></button></section>`;
 }
 document.addEventListener("click", (e) => {
   const a = e.target.closest("#homePicks [data-pk], #homePicks [data-pkm], #homePicks [data-gf], .gifts [data-pk], .gifts [data-pkm], .gifts [data-gf]"); if (!a) return;
@@ -949,7 +949,7 @@ document.addEventListener("click", (e) => {
   const g = a.dataset.gf, cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
   if (g === "cans" || g === "xmas" || g === "menu") return go((cans || state.cats[0])?.id);
   if (g === "fam") { const fam = state.products.find((p) => p.category_id === comboCat?.id && /4 latas/i.test(p.name)); if (fam) return groupsOf(fam.id).length ? openPicker(fam) : changeQty(String(fam.id), 1); return go(comboCat?.id); }
-  if (g === "office") { const w = waLink(state.cfg.whatsapp, "Hola The Bakery Side 🎄 Quiero un pedido para la oficina. Somos ___ personas y lo necesitamos para el día ___."); if (w) window.open(w, "_blank", "noopener"); }
+  if (g === "office") { const w = waLink(state.cfg.whatsapp, "Hola The Bakery Side 🎄 Quiero un pedido grande. Somos ___ personas y lo necesitamos para el día ___."); if (w) window.open(w, "_blank", "noopener"); }
 });
 function renderMenu() {
   renderPicks();
