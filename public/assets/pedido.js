@@ -4,6 +4,7 @@ import { sb, api, $, money, esc, toast, hhmm, when, dayLabel, orderRange, parseB
 const S = (key, normal, vars) => globalThis.TBS_SEASON?.t?.(key, normal, vars) ?? normal;
 const SS = (key, i, normal) => { const v = S(key, null); return Array.isArray(v) && v[i] != null ? v[i] : normal; };
 import { openPayphone } from "./payphone.js";
+import { celebrar } from "./celebra.js";
 import { currentUser, loadAccount, signInWithGoogle, STAMPS_TOTAL } from "./account.js";
 
 const token = new URLSearchParams(location.search).get("t") || localStorage.getItem("tbs_ultimo_pedido");
@@ -14,6 +15,12 @@ async function load() {
   const { data, error } = await sb.rpc("track_order", { p_token: token });
   if (error || !data?.length) { $("#root").innerHTML = `<p>No encontramos este pedido. <a href="/">Volver a la tienda</a></p>`; return; }
   render(data[0]);
+  // Propuesta 14 dic: la primera vez que se ve el pedido ya pagado, animación de «¡Pedido confirmado!»
+  const o = data[0];
+  if (["confirmado", "preparando", "listo", "en_camino"].includes(o.status)) {
+    let seen = false; try { seen = localStorage.getItem(`tbs_celebra_${token}`) === "1"; } catch {}
+    if (!seen) { try { localStorage.setItem(`tbs_celebra_${token}`, "1"); } catch {} let nm = ""; try { nm = JSON.parse(localStorage.getItem("tbs_cliente") || "{}").cName || ""; } catch {} celebrar({ name: nm, code: o.code }); }
+  }
 }
 
 // Mil latitas para compartir (1–23 dic): tarjeta vino con su número de latita, el contador

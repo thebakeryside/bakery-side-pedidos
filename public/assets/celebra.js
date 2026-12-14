@@ -1,0 +1,62 @@
+// Animación de «¡Pedido confirmado!» (propuesta 14 dic, inspirada en la de PedidosYa):
+// la latita con lacito cae, se dibuja el check, caen grageas y pasa el trineo. Toca para seguir.
+const CSS = `
+.cel{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:radial-gradient(120% 80% at 50% 30%,#FFFDF2 0%,#F6F7DE 60%,#EFE9CF 100%);overflow:hidden;font-family:Archivo,Arial,sans-serif;color:#1C1714;cursor:pointer;animation:celIn .35s ease both}
+.cel.out{animation:celOut .45s ease forwards}
+.cel-in{display:grid;justify-items:center;gap:10px;text-align:center;padding:24px;position:relative;z-index:2}
+.cel-can{width:120px;height:150px;animation:celDrop .9s cubic-bezier(.2,1.4,.4,1) .15s both}
+.cel-check{width:64px;height:64px;margin-top:-34px;animation:celPop .4s cubic-bezier(.2,1.6,.4,1) 1s both}
+.cel-check circle{fill:#2E7D4F}
+.cel-check path{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:celDraw .45s ease 1.25s forwards}
+.cel h2{margin:8px 0 0;font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;font-size:42px;line-height:.95;letter-spacing:.5px;animation:celUp .5s ease 1.4s both}
+.cel p{margin:0;font-size:15px;color:#5B554C;max-width:300px;animation:celUp .5s ease 1.6s both}
+.cel .cel-code{font-weight:700;color:#5E241D}
+.cel small{margin-top:14px;font-size:12px;color:#8A8377;animation:celUp .5s ease 2.4s both}
+.cel-sled{position:absolute;bottom:12%;left:-140px;width:120px;z-index:1;animation:celSled 3.2s ease-in-out 1.7s forwards}
+.cel-bit{position:absolute;top:-20px;width:8px;height:14px;border-radius:3px;z-index:1;animation:celFall linear forwards}
+@keyframes celIn{from{opacity:0}to{opacity:1}}
+@keyframes celOut{to{opacity:0;transform:scale(1.03)}}
+@keyframes celDrop{0%{transform:translateY(-60vh) rotate(-12deg)}70%{transform:translateY(6px) rotate(3deg)}100%{transform:none}}
+@keyframes celPop{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes celDraw{to{stroke-dashoffset:0}}
+@keyframes celUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes celSled{to{left:calc(100% + 140px)}}
+@keyframes celFall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){.cel *,.cel{animation-duration:.01s!important;animation-delay:0s!important}.cel-bit,.cel-sled{display:none}}
+`;
+const CAN = `<svg class="cel-can" viewBox="0 0 120 150" aria-hidden="true">
+  <rect x="26" y="20" width="68" height="18" rx="5" fill="#2B221D"/>
+  <rect x="18" y="34" width="84" height="112" rx="16" fill="#EDE7DA"/>
+  <rect x="22" y="58" width="76" height="30" fill="#F2E9D8"/><rect x="22" y="88" width="76" height="52" rx="10" fill="#C98F4B"/>
+  <rect x="50" y="44" width="20" height="94" rx="3" fill="#F6F7DE"/>
+  <text x="60" y="80" text-anchor="middle" font-family="Bebas Neue, Impact, sans-serif" font-size="18" fill="#1C1714">T</text>
+  <text x="60" y="98" text-anchor="middle" font-family="Bebas Neue, Impact, sans-serif" font-size="18" fill="#1C1714">B</text>
+  <text x="60" y="116" text-anchor="middle" font-family="Bebas Neue, Impact, sans-serif" font-size="18" fill="#1C1714">S</text>
+  <path d="M60 22 C44 4 30 10 38 22 Z M60 22 C76 4 90 10 82 22 Z" fill="#B3202A"/><circle cx="60" cy="22" r="5" fill="#8E1C24"/>
+  <path d="M57 25 L50 40 M63 25 L70 40" stroke="#B3202A" stroke-width="4" stroke-linecap="round"/></svg>`;
+const CHECK = `<svg class="cel-check" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30"/><path d="M19 33 l9 9 l17 -19"/></svg>`;
+const SLED = `<svg class="cel-sled" viewBox="0 0 120 60" aria-hidden="true"><path d="M8 48 h96 a8 8 0 0 0 8 -8" fill="none" stroke="#5E241D" stroke-width="4" stroke-linecap="round"/><path d="M22 48 v-6 M88 48 v-6" stroke="#5E241D" stroke-width="4"/><path d="M14 42 h82 l-8 -22 h-58 z" fill="#B3202A"/><rect x="40" y="6" width="22" height="16" rx="3" fill="#F2C46D"/><rect x="62" y="10" width="16" height="12" rx="3" fill="#3E6B4F"/><path d="M51 6v16M40 14h22" stroke="#B3202A" stroke-width="3"/></svg>`;
+
+export function celebrar({ name = "", code = "", line = "Ya lo estamos preparando con mucho cariño." } = {}) {
+  if (document.querySelector(".cel")) return Promise.resolve();
+  if (!document.getElementById("celCss")) { const st = document.createElement("style"); st.id = "celCss"; st.textContent = CSS; document.head.append(st); }
+  const el = document.createElement("div");
+  el.className = "cel"; el.setAttribute("role", "dialog"); el.setAttribute("aria-live", "assertive");
+  el.setAttribute("aria-label", "Pedido confirmado");
+  const first = String(name).trim().split(/\s+/)[0];
+  el.innerHTML = `<div class="cel-in">${CAN}${CHECK}<h2>¡Pedido confirmado${first ? `,<br>${first.replace(/[<>&]/g, "")}` : ""}!</h2><p>${line}${code ? `<br><span class="cel-code">Pedido ${String(code).replace(/[<>&]/g, "")}</span>` : ""}</p><small>Toca para ver tu pedido</small></div>${SLED}`;
+  const cols = ["#B3202A", "#F2C46D", "#3E6B4F", "#C68A4E", "#fff"];
+  for (let i = 0; i < 46; i++) {
+    const b = document.createElement("span"); b.className = "cel-bit";
+    b.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % cols.length]};animation-duration:${2.2 + Math.random() * 2.2}s;animation-delay:${0.9 + Math.random() * 1.2}s;transform:rotate(${Math.random() * 180}deg)`;
+    el.append(b);
+  }
+  document.body.append(el);
+  try { navigator.vibrate?.([30, 60, 30]); } catch {}
+  return new Promise((resolve) => {
+    let done = false;
+    const close = () => { if (done) return; done = true; el.classList.add("out"); setTimeout(() => { el.remove(); resolve(); }, 450); };
+    el.addEventListener("click", close);
+    setTimeout(close, 5200);
+  });
+}

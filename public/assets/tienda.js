@@ -47,6 +47,27 @@ const state = { cfg: null, cats: [], products: [], cart: new Map(), filter: "Tod
 const CART_KEY = "tbs_cart";
 const PROFILE_KEY = "tbs_cliente";
 
+// ---------- Propuesta 14 dic: combos de regalo (en pruebas viven solo aquí; al aprobarlos se crean en Master → Menú) ----------
+function addTestCombos() {
+  const comboCatId = state.products.find((p) => p.id === 65)?.category_id ?? 6;
+  const cans18 = state.opts?.[65]?.find((g) => Number(g.pick_total) === 4);
+  const xmas12 = [{ id: 40, name: "Brownie Mint", price_delta: 0, sort: 1, active: true }, { id: 41, name: "Carlota de Mango", price_delta: 0, sort: 2, active: true }, { id: 42, name: "Tres Leches de Rompope", price_delta: 0, sort: 3, active: true }];
+  const base = { category_id: comboCatId, active: true, prep_minutes: 25, lead_hours: 0, allergens: [], promo_days: [], theme: null };
+  state.products.push(
+    { ...base, id: 9001, sort: -3, seasonal: true, name: "Regalo listo · lata navideña + Christmas Cocoa", price: 7.49, price_before: 8.00, image_url: "/assets/products/combo-navideno-2.webp",
+      description: "Tu lata navideña favorita con un Christmas Cocoa, con lacito y tarjeta. El amigo secreto, resuelto." },
+    { ...base, id: 9002, sort: -2, seasonal: true, name: "Dúo para regalar · 2 latas", price: 7.99, price_before: 8.50, image_url: "/assets/products/brownie-mint.webp",
+      description: "Dos latas a elección en bolsita de regalo, con lacito y tarjeta con tu mensaje." },
+    { ...base, id: 9003, sort: -1, seasonal: true, name: "Caja oficina · 6 latas", price: 23.99, price_before: 25.50, image_url: "/assets/products/alfajor-dulce-de-leche.webp",
+      description: "Seis latas a elección con cucharita y tarjeta. Para el equipo, el intercambio o la reunión de fin de año." },
+  );
+  state.opts ||= {};
+  state.opts[9001] = [{ id: 12, name: "Lata navideña", required: true, sort: 1, pick_total: null, only_if: null, option_choices: xmas12 }];
+  if (cans18) {
+    state.opts[9002] = [{ ...cans18, id: 9918, name: "Tus 2 latas", pick_total: 2 }];
+    state.opts[9003] = [{ ...cans18, id: 9919, name: "Tus 6 latas", pick_total: 6 }];
+  }
+}
 // ---------- carga inicial ----------
 async function init() {
   track("visita", { data: { ref: document.referrer ? new URL(document.referrer).hostname : "", utm: new URLSearchParams(location.search).get("utm_source") || "" } });
@@ -79,6 +100,7 @@ async function init() {
     // Categorías "Solo WhatsApp" (ej.: mini latas para clientes cercanos): existen en cocina y en pedidos de WhatsApp, nunca en la tienda
     const waOnly = new Set(cats.data.filter((c) => /^solo whatsapp/i.test(c.name)).map((c) => c.id));
     state.cfg = cfg; state.products = prods.data.filter((p) => forToday(p) && !waOnly.has(p.category_id));
+    if (window.TBS_PRUEBAS) addTestCombos();
     // Las categorías sin productos activos no se muestran (vuelven solas al cargarles productos)
     state.cats = cats.data.filter((c) => state.products.some((p) => p.category_id === c.id));
   } catch (e) {
@@ -349,6 +371,8 @@ const isComboCat = (c) => /^combos/i.test(c?.name || "");
 const isCombo = (p) => isComboCat(state.cats?.find((c) => c.id === p.category_id));
 const comboDeal = (catId) => Math.max(0, ...state.products.filter((p) => p.category_id === catId).map((p) => offPct(p)));
 // Favoritos: las 4 latas más vendidas que hoy se pueden pedir (sin dulces por encargo)
+// Envío gratis: productos que solos llegan al mínimo (hasta 6 km). Chocobombs x12 ya lo trae en su foto.
+const freeShipTag = (p) => { const m = Number(state.cfg?.free_ship?.min) || 0; return m > 0 && Number(p.price) >= m && p.id !== 62 && !/x12/i.test(p.name); };
 const favs = () => state.products.filter((p) => isCans(p) && sold(p) > 0 && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a)).slice(0, 4);
 // "Más pedida": las 2 latas que más se venden
 const topTwo = () => new Set(state.products.filter((p) => isCans(p) && sold(p) > 0).sort((a, b) => sold(b) - sold(a)).slice(0, 2).map((p) => p.id));
@@ -395,7 +419,8 @@ function itemCard(p) {
   const lead = p.lead_hours ? `<span class="tag">${p.lead_hours < 24 ? "¡Agenda para mañana!" : `Pedir con ${p.lead_hours} h de anticipación`}</span>` : "";
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
   const hint = opts ? `<span class="optnote">Eliges ${listY([...new Set(groupsOf(p.id).map((g) => (pickN(g) ? `tus ${g.name.toLowerCase()}` : g.name.toLowerCase())))])} al agregar</span>` : "";
-  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${wasPrice(p) && !isCombo(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${p.id === lnPid() ? `<span class="hot-tag">✨ ¡Nuevo!</span>` : topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
+  const shipRib = freeShipTag(p) ? `<span class="ship-rib">Envío gratis</span>` : "";
+  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${shipRib}${wasPrice(p) && !isCombo(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${p.id === lnPid() ? `<span class="hot-tag">✨ ¡Nuevo!</span>` : topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
 const byName = (a, b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
@@ -687,9 +712,15 @@ function milHtml() {
     <p class="mil-firma">Con cariño, Ale y Boris 🤍</p></div>`;
 }
 function milMiniHtml() {
-  const d = MIL.d, n = d.sumadas, faltan = 10 - (n % 10), dia = milDia();
-  const sub = dia === "sumando" ? (n ? `Faltan ${faltan} para compartir otra · ver lucecitas` : "Cada 10 latitas, compartimos una") : dia === "hoy" ? "Hoy salimos a compartirlas" : "Mira cómo nos fue";
-  return `<button type="button" class="mil-mini" aria-expanded="false"><b class="mil-mini-n tabnum">${nf(n)}</b><span class="mil-mini-tx"><i>Mil latitas para compartir</i><small>${sub}</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+  const d = MIL.d, n = d.sumadas, faltan = 10 - (n % 10), dia = milDia(), pct = Math.min(100, (n / 1000) * 100);
+  const sub = dia === "sumando" ? (n ? `Faltan <b>${faltan}</b> para compartir otra latita` : "Cada 10 latitas, compartimos una") : dia === "hoy" ? "Hoy salimos a compartirlas" : "Mira cómo nos fue";
+  const lights = Array.from({ length: 14 }, (_, i) => `<i style="--d:${(i * 0.37) % 2.2}s"></i>`).join("");
+  return `<button type="button" class="mil-mini" aria-expanded="false" aria-label="Mil latitas para compartir: ${nf(n)} sumadas. Abrir">
+    <span class="mil-mini-lights" aria-hidden="true">${lights}</span>
+    <span class="mil-mini-top"><b class="mil-mini-n tabnum">${nf(n)}</b><span class="mil-mini-tx"><i>Mil latitas para compartir</i><small>${sub}</small></span></span>
+    <span class="mil-mini-bar" aria-hidden="true"><span style="width:${Math.max(pct, n ? 2 : 0)}%"></span><em style="left:${MIL_META / 10}%">★</em></span>
+    <span class="mil-mini-cta">Ver las lucecitas y nuestra promesa <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+  </button>`;
 }
 function renderMil() {
   let el = $("#milCard");
@@ -847,20 +878,21 @@ function renderPicks() {
   if (!$(".steps") || bfOn()) return;
   let el = $("#homePicks");
   if (!el) { el = document.createElement("div"); el.id = "homePicks"; $(".steps").before(el); }
-  const top = favs().slice(0, 4), cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
+  const tl = state.products.find((p) => isCans(p) && /tres leches/i.test(p.name) && leftToday(p) !== 0);
+  const top = [...(tl ? [tl] : []), ...favs().filter((p) => p !== tl)].slice(0, 4), cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
   const fam = state.products.find((p) => p.category_id === comboCat?.id && /4 latas/i.test(p.name));
   const minCan = Math.min(...state.products.filter(isCans).map((p) => Number(p.price)).filter((x) => x > 0));
   const pr = (n) => `$${Number(n).toFixed(2).replace(".", ",").replace(",00", "")}`;
-  if (Number.isFinite(minCan) && $("#hbPrice")) $("#hbPrice").textContent = ` · latitas desde ${pr(minCan)}`;
+  if (Number.isFinite(minCan) && $("#hbPrice")) $("#hbPrice").textContent = `Latitas desde ${pr(minCan)}`;
   const card = (p) => `<div class="pk-card${p.seasonal ? " pk-xmas" : ""}">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="140" height="140" decoding="async">` : `<span class="pk-ph"></span>`}<b>${esc(p.name)}</b><span class="pk-foot"><span class="pk-price tabnum">${money(p.price)}</span><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span></div>`;
-  const tile = (t, s, a) => `<button type="button" class="gf-tile" data-gf="${a}"><span class="gf-stripe" aria-hidden="true"></span><b>${t}</b><small>${s}</small></button>`;
+  const gifts = [9001, 9002, 9003].map(product).filter(Boolean)
+    .concat(state.products.filter((p) => p.category_id === comboCat?.id && p.seasonal && ![9001, 9002, 9003].includes(p.id)))
+    .concat(fam ? [fam] : []).concat(state.products.filter((p) => /chocobombs x12/i.test(p.name)));
+  const gcard = (p) => `<article class="gf-card"><div class="gf-ph">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="220" height="220" decoding="async">` : ""}${freeShipTag(p) || /x12/i.test(p.name) ? `<span class="ship-rib">Envío gratis</span>` : ""}</div><div class="gf-body"><b>${esc(p.name.split("·")[0].trim())}</b><small>${esc((p.name.split("·")[1] || "").trim() || p.description.split(/[.,:]/)[0])}</small><span class="gf-foot"><span class="gf-price tabnum">${p.price_before ? `<s>${money(p.price_before)}</s> ` : ""}${money(p.price)}</span><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span></div></article>`;
   el.innerHTML = (top.length ? `<section class="picks" aria-labelledby="pkT"><div class="pk-head"><h2 id="pkT" class="display">Las más pedidas</h2><button type="button" class="pk-all" data-gf="menu">Ver todo</button></div><div class="pk-row">${top.map(card).join("")}</div></section>` : "")
-    + `<section class="gifts" aria-labelledby="gfT"><h2 id="gfT" class="display">Regalos que llegan bajo el árbol</h2><p class="gf-lead">Con lacito y una tarjeta con tu mensaje. Si quieres, directo a quien lo recibe.</p><div class="gf-grid">`
-    + tile("Amigo secreto", Number.isFinite(minCan) ? `Desde ${pr(minCan)}` : "Una latita con lacito", "cans")
-    + tile("Para la oficina", "Escríbenos cuántos son", "office")
-    + (fam ? tile("Para compartir", `${/4 latas \+ 2 bebidas/i.test(fam.name) ? "4 latas + 2 bebidas · " : ""}${pr(fam.price)}`, "fam") : "")
-    + tile("Navidad en lata", "Edición navideña", "xmas")
-    + `</div></section>`;
+    + `<section class="gifts" aria-labelledby="gfT"><div class="gf-head"><h2 id="gfT" class="display">Regalos que llegan bajo el árbol</h2><p class="gf-lead">Listos para regalar: con lacito y una tarjeta con tu mensaje. Si quieres, se lo llevamos directo a quien lo recibe.</p></div>`
+    + `<div class="pk-row gf-row">${gifts.map(gcard).join("")}</div>`
+    + `<button type="button" class="gf-office" data-gf="office"><span>¿Son más de 10 en la oficina?</span><b>Escríbenos y armamos su pedido</b></button></section>`;
 }
 document.addEventListener("click", (e) => {
   const a = e.target.closest("#homePicks [data-pk], #homePicks [data-gf]"); if (!a) return;
@@ -1836,7 +1868,12 @@ $("#orderForm").addEventListener("submit", async (e) => {
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify({ cName: body.customer_name, cPhone: body.customer_phone, cEmail: $("#cEmail").value.trim(), address: $("#address").value.trim(), locLabel: state.locLabel, reference: body.reference, ...state.loc })); } catch {}
 
   // Ambiente de pruebas: se revisa todo el formulario pero no se crea el pedido (la base es la real)
-  if (window.TBS_PRUEBAS) { err.textContent = ""; toast("Prueba lista ✓ Todo está bien llenado. En pruebas no se crea el pedido."); console.log("[TBS pruebas] pedido que se enviaría:", body); return; }
+  if (window.TBS_PRUEBAS) {
+    err.textContent = ""; console.log("[TBS pruebas] pedido que se enviaría:", body);
+    // muestra la animación que verá el cliente al pagar (en pruebas no se crea el pedido)
+    import("./celebra.js").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => toast("Prueba lista ✓ En pruebas no se crea el pedido."));
+    return;
+  }
 
   const btn = $("#payBtn"); btn.disabled = true; btn.textContent = "Creando tu pedido…";
   try {

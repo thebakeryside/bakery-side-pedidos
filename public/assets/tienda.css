@@ -815,18 +815,39 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 
 /* ===== Propuesta 14 dic (celular primero): datos bajo el titular, Mil latitas en franja, más pedidas, regalos,
    sugerencia del Combo Baker, Mz y villa, GPS exacto y aviso amable de más de 26 km ===== */
-.hb-note { margin: 10px 0 0; font-size: 14px; color: #5B554C; }
-.hb-dl { margin: 6px 0 0; font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 18px; line-height: 1.2; color: #8E1C24; }
+/* etiquetitas de regalo bajo el texto de la portada */
+.hb-tags { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 14px; }
+.hb-tag { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px 7px 22px; font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--tinta, #1C1714); background: var(--crema, #F6F7DE);
+  clip-path: polygon(11px 0, 100% 0, 100% 100%, 11px 100%, 0 50%); filter: drop-shadow(0 1px 0 rgb(28 23 20 / .08)); transform: rotate(-1.2deg); }
+.hb-tag:nth-child(2) { transform: rotate(.9deg); }
+.hb-tag:nth-child(3) { transform: rotate(-.6deg); }
+.hb-tag::after { content: ""; position: absolute; inset: 3px 3px 3px 12px; border: 1px dashed rgb(28 23 20 / .28); border-radius: 3px; pointer-events: none; }
+.hb-hole { position: absolute; left: 9px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1px rgb(28 23 20 / .25); }
+.hb-tag svg { flex: none; color: #8E1C24; }
+.hb-tag-vino { background: #5E241D; color: #F6F7DE; }
+.hb-tag-vino::after { border-color: rgb(242 196 109 / .55); }
+.hb-tag-vino svg { color: #F2C46D; }
+.hb-tag-vino .hb-hole { box-shadow: inset 0 0 0 1px rgb(242 196 109 / .6); }
 
+/* Mil latitas: franja con lucecitas, barrita y llamado para abrirla */
 .mil.mil-is-mini { padding: 0; }
 .mil.mil-is-mini::before { inset: 5px; border-radius: 13px; }
-.mil-mini { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 64px; color: #F6F7DE; position: relative; }
+.mil-mini { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: grid; gap: 8px; padding: 14px 16px 14px; color: #F6F7DE; position: relative; }
 .mil-mini:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px; border-radius: 14px; }
-.mil-mini-n { font-family: "Bebas Neue", Impact, sans-serif; font-weight: 400; font-size: 34px; line-height: 1; color: var(--oro); }
+.mil-mini-lights { display: flex; justify-content: space-between; padding: 0 4px; margin-bottom: 2px; }
+.mil-mini-lights i { width: 6px; height: 6px; border-radius: 50%; background: var(--oro); box-shadow: 0 0 6px 1px rgb(242 196 109 / .8); animation: milTw 2.2s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes milTw { 0%, 100% { opacity: .35; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+.mil-mini-top { display: flex; align-items: center; gap: 12px; }
+.mil-mini-n { font-family: "Bebas Neue", Impact, sans-serif; font-weight: 400; font-size: 40px; line-height: 1; color: var(--oro); text-shadow: 0 0 14px rgb(242 196 109 / .45); }
 .mil-mini-tx { flex: 1; display: grid; gap: 2px; line-height: 1.25; }
-.mil-mini-tx i { font-family: var(--serif); font-size: 18px; }
-.mil-mini-tx small { font-size: 12.5px; opacity: .9; }
-.mil-mini svg { color: var(--oro); flex: none; }
+.mil-mini-tx i { font-family: var(--serif); font-size: 19px; }
+.mil-mini-tx small { font-size: 12.5px; opacity: .92; }
+.mil-mini-tx small b { color: var(--oro); }
+.mil-mini-bar { position: relative; height: 6px; border-radius: 999px; background: rgb(255 255 255 / .12); }
+.mil-mini-bar > span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, #E3A94F, #F2C46D); box-shadow: 0 0 8px rgb(242 196 109 / .6); }
+.mil-mini-bar em { position: absolute; top: 50%; transform: translate(-50%, -52%); font-style: normal; font-size: 12px; color: var(--oro); }
+.mil-mini-cta { justify-self: center; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 8px 14px; border-radius: 999px; border: 1px solid rgb(242 196 109 / .7); color: var(--oro); font-size: 13px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .mil-mini-lights i { animation: none; opacity: .9; } }
 
 #homePicks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; margin: 22px 0 6px; min-width: 0; }
 #homePicks > section { min-width: 0; }
@@ -842,15 +863,29 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .pk-card > b { font-size: 14px; line-height: 1.25; min-height: 35px; }
 .pk-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
 .pk-price { font-family: "Bebas Neue", Impact, sans-serif; font-size: 21px; }
-.pk-add { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--tinta, #1C1714); color: var(--crema, #F6F7DE); font-size: 22px; line-height: 1; cursor: pointer; }
-.gf-lead { margin: 4px 0 12px; font-size: 14px; color: #5B554C; }
-.gf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.gf-tile { all: unset; box-sizing: border-box; cursor: pointer; background: #fff; border: 1px solid #ECEADB; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; min-height: 88px; }
-.gf-tile:focus-visible { outline: 2px solid var(--tinta, #1C1714); outline-offset: 2px; }
-.gf-stripe { height: 8px; background: repeating-linear-gradient(135deg, #B3202A 0 8px, #fff 8px 16px); }
-.gf-tile b { padding: 11px 12px 0; font-size: 15px; }
-.gf-tile small { padding: 3px 12px 12px; font-size: 13px; color: #5B554C; }
-@media (min-width: 900px) { .gf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .pk-row { margin: 0; padding-inline: 0; } }
+.pk-add { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--tinta, #1C1714); color: var(--crema, #F6F7DE); font-size: 22px; line-height: 1; cursor: pointer; flex: none; }
+
+/* Regalos que llegan bajo el árbol: tarjetas grandes con foto, cinta y precio */
+.gifts { background: linear-gradient(180deg, #FBEDEA 0%, rgb(251 237 234 / 0) 100%); border-radius: 22px; padding: 16px 0 4px; margin: 0 -4px; }
+.gf-head { padding: 0 4px; }
+.gf-lead { margin: 6px 0 12px; font-size: 14px; color: #5B554C; }
+.gf-row { margin: 0 -12px; padding-inline: 16px; }
+.gf-card { flex: 0 0 214px; scroll-snap-align: start; background: #fff; border: 1.5px solid #B3202A; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 6px 18px rgb(94 36 29 / .08); }
+.gf-ph { position: relative; aspect-ratio: 1; background: #F5F5F5; }
+.gf-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gf-body { padding: 12px; display: grid; gap: 4px; flex: 1; }
+.gf-body > b { font-size: 16px; line-height: 1.2; color: #B3202A; }
+.gf-body > small { font-size: 13px; color: #5B554C; line-height: 1.35; min-height: 35px; }
+.gf-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+.gf-price { font-family: "Bebas Neue", Impact, sans-serif; font-size: 23px; }
+.gf-price s { font-family: Archivo, sans-serif; font-size: 13px; color: #6B655B; margin-right: 2px; }
+.gf-office { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 2px; margin: 12px 4px 0; padding: 12px 14px; border-radius: 14px; background: #fff; border: 1px dashed #B3202A; font-size: 13px; color: #5B554C; }
+.gf-office b { font-size: 14px; color: var(--tinta, #1C1714); text-decoration: underline; }
+
+/* Etiqueta ENVÍO GRATIS sobre la foto (igual a la de Chocobombs x12) */
+.ph, .gf-ph { position: relative; }
+.ship-rib { position: absolute; left: 8px; top: 8px; z-index: 2; background: #B3202A; color: #fff; font-family: "Bebas Neue", Impact, sans-serif; font-size: 15px; letter-spacing: .5px; line-height: 1; padding: 5px 10px 4px; border-radius: 999px; box-shadow: 0 2px 6px rgb(0 0 0 / .18); }
+.ph .ship-rib ~ .cy-rib { top: 36px; }
 
 .baker-hint { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 10px; background: var(--crema, #F6F7DE); border-radius: 14px; padding: 12px; margin: 10px 0; }
 .baker-hint p { margin: 0; font-size: 13.5px; line-height: 1.4; }
@@ -874,3 +909,8 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .far-box { display: grid; gap: 6px; text-align: left; font-size: 13.5px; line-height: 1.4; color: var(--tinta, #1C1714); }
 .far-box b { font-size: 15px; }
 .far-wa { justify-self: start; margin-top: 4px; }
+
+/* el aviso de «agregado» no tapa «Ver mi bota»: va más arriba y un poco más pequeño */
+@media (max-width: 899px) {
+  body:has(#mobileBar:not([hidden])) .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); font-size: 13px; padding: 8px 14px; border-radius: 10px; }
+}
