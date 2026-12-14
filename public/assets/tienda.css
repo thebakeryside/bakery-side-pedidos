@@ -986,3 +986,7 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 @media (max-width: 420px) { .item h3 { font-size: 21px; } }
 /* Nombres en negrita (16:43): Cormorant cursiva 700, más fácil de leer */
 .item h3, .pk-card > b, .gf-name { font-weight: 700; }
+/* Prueba social en Las más pedidas */
+.pk-proof { display: block; margin: -2px 0 2px; font-size: 12px; line-height: 1.25; color: #6B5F57; }
+.pk-proof b { color: #B3202A; font-weight: 700; }
+.pk-proof.pk-xm, .pk-proof.pk-new { color: #5E241D; font-weight: 600; }

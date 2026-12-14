@@ -900,9 +900,20 @@ function renderPicks() {
   const minCan = Math.min(...state.products.filter(isCans).map((p) => Number(p.price)).filter((x) => x > 0));
   const pr = (n) => `$${Number(n).toFixed(2).replace(".", ",").replace(",00", "")}`;
   if (Number.isFinite(minCan) && $("#hbPrice")) $("#hbPrice").textContent = `Latitas desde ${pr(minCan)}`;
-  const card = (p) => `<div class="pk-card${p.seasonal ? " pk-xmas" : ""}">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="140" height="140" decoding="async">` : `<span class="pk-ph"></span>`}<b>${esc(p.name)}</b><span class="pk-foot"><span class="pk-price tabnum">${money(p.price)}</span>${pkCtrl(p)}</span></div>`;
+  const card = (p) => `<div class="pk-card${p.seasonal ? " pk-xmas" : ""}">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="140" height="140" decoding="async">` : `<span class="pk-ph"></span>`}<b>${esc(p.name)}</b>${pkProof(p)}<span class="pk-foot"><span class="pk-price tabnum">${money(p.price)}</span>${pkCtrl(p)}</span></div>`;
   el.innerHTML = top.length ? `<section class="picks" aria-labelledby="pkT"><div class="pk-head"><h2 id="pkT" class="display">Las más pedidas</h2><button type="button" class="pk-all" data-gf="menu">Ver todo</button></div><div class="pk-row">${top.map(card).join("")}</div></section>` : "";
   void fam;
+}
+// Prueba social en «Las más pedidas» (14 dic, estilo Amazon «100+ bought in past month» + DoorDash «#1 Most liked»):
+// cifra REAL de los últimos 30 días (menu_rank), redondeada hacia abajo; con menos de 20 no se muestra número.
+function pkProof(p) {
+  const n = sold(p); if (n < 20) return "";
+  const r = n >= 100 ? Math.floor(n / 50) * 50 : Math.floor(n / 10) * 10;
+  const pos = [...topTwo()].indexOf(p.id);
+  if (isNuevo(p)) return `<span class="pk-proof pk-new">✨ +${r} desde que salió</span>`;
+  if (pos >= 0) return `<span class="pk-proof pk-top"><b>#${pos + 1} más pedida</b> · +${r} este mes</span>`;
+  if (p.seasonal) return `<span class="pk-proof pk-xm">🎄 +${r} este mes</span>`;
+  return `<span class="pk-proof">+${r} este mes</span>`;
 }
 // Botón + con el numerito de cuántas lleva (− N +). Con opciones (combos), el − abre la bota para elegir cuál quitar.
 function pkCtrl(p) {
