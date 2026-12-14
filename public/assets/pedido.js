@@ -4,7 +4,7 @@ import { sb, api, $, money, esc, toast, hhmm, when, dayLabel, orderRange, parseB
 const S = (key, normal, vars) => globalThis.TBS_SEASON?.t?.(key, normal, vars) ?? normal;
 const SS = (key, i, normal) => { const v = S(key, null); return Array.isArray(v) && v[i] != null ? v[i] : normal; };
 import { openPayphone } from "./payphone.js";
-import { celebrar, campanita, desbloquearSonido, sonidoListo } from "./celebra.js?v=5";
+import { celebrar, campanita, desbloquearSonido } from "./celebra.js?v=5";
 import { currentUser, loadAccount, signInWithGoogle, STAMPS_TOTAL } from "./account.js";
 
 const token = new URLSearchParams(location.search).get("t") || localStorage.getItem("tbs_ultimo_pedido");
@@ -26,20 +26,11 @@ function checkPaso(o) {
   if (lastStatus && PASOS.indexOf(o.status) > PASOS.indexOf(lastStatus)) avisarPaso(o.status);
   lastStatus = o.status;
 }
-addEventListener("pointerdown", () => { desbloquearSonido(); setTimeout(sndChip, 50); }, { once: true });
-function sndChip() {
-  const ol = document.querySelector("#root ol.steps"); if (!ol) return;
-  let c = document.getElementById("sndChip");
-  if (!c) {
-    c = document.createElement("button"); c.type = "button"; c.id = "sndChip";
-    c.style.cssText = "display:inline-flex;align-items:center;gap:6px;margin:12px auto 0;padding:7px 14px;border:1px solid rgb(28 23 20 / .15);border-radius:999px;background:transparent;font:600 13px inherit;font-family:inherit;color:inherit;cursor:pointer";
-    c.onclick = () => { desbloquearSonido(); campanita("paso"); sndChip(); };
-  }
-  if (ol.nextElementSibling !== c) ol.after(c);
-  const on = sonidoListo();
-  c.textContent = on ? "🔔 Te avisaremos con un sonido suave" : "🔔 Avísame con sonido cuando avance";
-  c.disabled = on; c.style.opacity = on ? ".6" : "1"; c.style.cursor = on ? "default" : "pointer";
-}
+// Sin botón (Boris, 16:17): el sonido se activa solo con el primer toque en la página (incluido tocar la animación).
+// Los navegadores no dejan sonar nada antes de un toque; esto es lo más cerca de «activado por defecto».
+const unlock = () => { if (desbloquearSonido()) ["click", "touchend", "keydown"].forEach((ev) => removeEventListener(ev, unlock, true)); };
+["click", "touchend", "keydown"].forEach((ev) => addEventListener(ev, unlock, true));
+const sndChip = () => {};
 // Demo (pruebas): el pedido avanza solo cada 8 s para oír los avisos
 let demoIdx = 0;
 async function load() {
