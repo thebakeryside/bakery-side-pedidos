@@ -1582,7 +1582,7 @@ function pruebaLoc() {
   const k = state.cfg.kitchen?.lat ? state.cfg.kitchen : { lat: -2.1700, lng: -79.9000 };
   state.loc = { lat: Number(k.lat) + 0.022, lng: Number(k.lng) + 0.012 };
   state.giftLoc = true;
-  setLocLabel("Ubicación de prueba (el mapa no carga en pruebas)");
+  setLocLabel("Ubicación de prueba");
   requestQuote();
 }
 async function setupMap() {

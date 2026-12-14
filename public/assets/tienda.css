@@ -779,7 +779,8 @@ body.in-checkout main { padding-bottom: 24px; }
 .co-row { display: flex; align-items: center; gap: 12px; min-height: 62px; border-bottom: 1px solid var(--line); }
 .co-row:last-child { border-bottom: 0; }
 .co-row[hidden] { display: none; }
-.co-row .co-tx b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.co-row .co-tx { flex: 1 1 auto; min-width: 0; }
+.co-row .co-tx b { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .co-chg { border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--text); text-decoration: underline; text-underline-offset: 3px; padding: 12px 0 12px 8px; cursor: pointer; }
 .co-row:not(:has(~ .co-row:not([hidden]))) { border-bottom: 0; }
 /* Cómo pagas */
