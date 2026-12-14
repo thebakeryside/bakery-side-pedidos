@@ -866,7 +866,8 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .pk-add { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--tinta, #1C1714); color: var(--crema, #F6F7DE); font-size: 22px; line-height: 1; cursor: pointer; flex: none; }
 
 /* Regalos que llegan bajo el árbol: tarjetas grandes con foto, cinta y precio */
-.gifts { background: linear-gradient(180deg, #FBEDEA 0%, rgb(251 237 234 / 0) 100%); border-radius: 22px; padding: 16px 0 4px; margin: 0 -4px; }
+.gifts { background: linear-gradient(180deg, #FBEDEA 0%, rgb(251 237 234 / 0) 100%); border-radius: 22px; padding: 4px 4px 8px; margin: 0 -4px 10px; min-width: 0; }
+.gifts .gf-title { margin-top: 12px; }
 .gf-head { padding: 0 4px; }
 .gf-lead { margin: 6px 0 12px; font-size: 14px; color: #5B554C; }
 .gf-row { margin: 0 -12px; padding-inline: 16px; }

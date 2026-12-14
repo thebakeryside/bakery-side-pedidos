@@ -886,17 +886,22 @@ function renderPicks() {
   const pr = (n) => `$${Number(n).toFixed(2).replace(".", ",").replace(",00", "")}`;
   if (Number.isFinite(minCan) && $("#hbPrice")) $("#hbPrice").textContent = `Latitas desde ${pr(minCan)}`;
   const card = (p) => `<div class="pk-card${p.seasonal ? " pk-xmas" : ""}">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="140" height="140" decoding="async">` : `<span class="pk-ph"></span>`}<b>${esc(p.name)}</b><span class="pk-foot"><span class="pk-price tabnum">${money(p.price)}</span><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span></div>`;
+  el.innerHTML = top.length ? `<section class="picks" aria-labelledby="pkT"><div class="pk-head"><h2 id="pkT" class="display">Las más pedidas</h2><button type="button" class="pk-all" data-gf="menu">Ver todo</button></div><div class="pk-row">${top.map(card).join("")}</div></section>` : "";
+  void fam;
+}
+// «Regalos que llegan bajo el árbol»: los combos, en el lugar de la sección Combos del menú (tarjetas grandes con foto)
+function giftsSection(comboCat) {
   const order = [9001, 9002, 59, 9003, 65];
   const gifts = state.products.filter((p) => p.category_id === comboCat?.id)
     .sort((x, y) => ((order.indexOf(x.id) + 1 || 99) - (order.indexOf(y.id) + 1 || 99)) || (y.seasonal ? 1 : 0) - (x.seasonal ? 1 : 0) || (x.sort ?? 0) - (y.sort ?? 0));
-  const gcard = (p) => `<article class="gf-card"><div class="gf-ph">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="220" height="220" decoding="async">` : ""}${freeShipTag(p) || /x12/i.test(p.name) ? `<span class="ship-rib">Envío gratis</span>` : ""}</div><div class="gf-body"><b>${esc(p.name.split("·")[0].trim())}</b><small>${esc((p.name.split("·")[1] || "").trim() || p.description.split(/[.,:]/)[0])}</small><span class="gf-foot"><span class="gf-price tabnum">${p.price_before ? `<s>${money(p.price_before)}</s> ` : ""}${money(p.price)}</span><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span></div></article>`;
-  el.innerHTML = (top.length ? `<section class="picks" aria-labelledby="pkT"><div class="pk-head"><h2 id="pkT" class="display">Las más pedidas</h2><button type="button" class="pk-all" data-gf="menu">Ver todo</button></div><div class="pk-row">${top.map(card).join("")}</div></section>` : "")
-    + `<section class="gifts" id="cat-gifts" aria-labelledby="gfT"><div class="gf-head"><h2 id="gfT" class="display">Regalos que llegan bajo el árbol</h2><p class="gf-lead">Listos para regalar: con lacito y una tarjeta con tu mensaje. Si quieres, se lo llevamos directo a quien lo recibe.</p></div>`
+  if (!gifts.length) return "";
+  const gcard = (p) => `<article class="gf-card"><div class="gf-ph">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="220" height="220" loading="lazy" decoding="async">` : ""}${freeShipTag(p) ? `<span class="ship-rib">Envío gratis</span>` : ""}</div><div class="gf-body"><b>${esc(p.name.split("·")[0].trim())}</b><small>${esc((p.name.split("·")[1] || "").trim() || String(p.description || "").split(/[.,:]/)[0])}</small><span class="gf-foot"><span class="gf-price tabnum">${p.price_before ? `<s>${money(p.price_before)}</s> ` : ""}${money(p.price)}</span><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span></div></article>`;
+  return `<section class="gifts" aria-labelledby="cat-gifts"><h3 class="cat-title gf-title" id="cat-gifts">Regalos que llegan bajo el árbol</h3><p class="gf-lead">Listos para regalar: con lacito y una tarjeta con tu mensaje. Si quieres, se lo llevamos directo a quien lo recibe.</p>`
     + `<div class="pk-row gf-row">${gifts.map(gcard).join("")}</div>`
     + `<button type="button" class="gf-office" data-gf="office"><span>¿Son más de 10 en la oficina?</span><b>Escríbenos y armamos su pedido</b></button></section>`;
 }
 document.addEventListener("click", (e) => {
-  const a = e.target.closest("#homePicks [data-pk], #homePicks [data-gf]"); if (!a) return;
+  const a = e.target.closest("#homePicks [data-pk], #homePicks [data-gf], .gifts [data-pk], .gifts [data-gf]"); if (!a) return;
   const go = (id) => { const sec = document.getElementById(`cat-${id}`); if (!sec) return; spyLock = Date.now() + 700; setActiveCat(String(id)); scrollTo({ top: sec.getBoundingClientRect().top + scrollY - stickyTop(), behavior: "smooth" }); };
   if (a.dataset.pk) { const id = Number(a.dataset.pk); if (groupsOf(id).length) openPicker(product(id)); else changeQty(String(id), 1); return; }
   const g = a.dataset.gf, cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
@@ -907,14 +912,14 @@ document.addEventListener("click", (e) => {
 function renderMenu() {
   renderPicks();
   const bf = bfOn();
-  const groups = state.cats.filter((c) => !(isComboCat(c) && $("#cat-gifts")))
+  const groups = state.cats
     .map((c) => ({ c, items: state.products.filter((p) => p.category_id === c.id && !(bf && p.id === BF.pid)).sort(menuOrder(c)) }))
     .filter((g) => g.items.length || !bf || g.c.id !== bfProduct()?.category_id);
   if (bf) { clearTimeout(bfAnim); bfShown = null; }
   const fv = [];
   const favHtml = fv.length ? `<h3 class="cat-title" id="cat-fav">Favoritos</h3><div class="menu-grid fav-grid">${fv.map(itemCard).join("")}</div>` : "";
   $("#menu").innerHTML = (bf ? bfSection() : cySection()) + favHtml + (groups.length
-    ? groups.map((g) => { const d = isComboCat(g.c) ? comboDeal(g.c.id) : 0; return `<h3 class="cat-title${d ? " deal-title" : ""}" id="cat-${g.c.id}">${esc(g.c.name)}${d ? `<span class="cat-deal">Ahorra hasta ${d} %</span>` : ""}</h3>${g.items.length
+    ? groups.map((g) => { if (isComboCat(g.c) && !bf) { const gs = giftsSection(g.c); if (gs) return gs; } const d = isComboCat(g.c) ? comboDeal(g.c.id) : 0; return `<h3 class="cat-title${d ? " deal-title" : ""}" id="cat-${g.c.id}">${esc(g.c.name)}${d ? `<span class="cat-deal">Ahorra hasta ${d} %</span>` : ""}</h3>${g.items.length
         ? `<div class="menu-grid">${g.items.map(itemCard).join("")}</div>`
         : `<div class="soon"><span class="display">Próximamente</span><span class="muted small">Estamos preparando esta sección.</span></div>`}`; }).join("")
     : `<p class="muted">Pronto publicaremos el menú.</p>`);
