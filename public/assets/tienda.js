@@ -1162,7 +1162,7 @@ function openPicker(p) {
   };
   const sync = () => {
     const on = live();
-    let falta = 0, perMiss = 0;
+    let falta = 0, perMiss = 0, revealed = null;
     gs.forEach((g) => {
       const fs = box.querySelector(`[data-g="${g.id}"]`), show = on.includes(g);
       if (pickN(g)) {
@@ -1183,14 +1183,16 @@ function openPicker(p) {
           rows.querySelectorAll("input").forEach((i) => (i.onchange = () => { sw[i.name] = Number(i.value); sync(); }));
         }
         const showP = us.length > 0;
-        if (fs.hidden === showP) { fs.hidden = !showP; if (showP) fs.animate?.([{ opacity: 0 }, { opacity: 1 }], 200); }
+        if (fs.hidden === showP) { fs.hidden = !showP; if (showP) { fs.animate?.([{ opacity: 0 }, { opacity: 1 }], 200); revealed = fs; } }
         if (g.required) perMiss += us.filter((u) => !sw[pKey(g, u)]).length;
         return;
       }
-      if (fs.hidden === show) { fs.hidden = !show; if (show) fs.animate?.([{ opacity: 0 }, { opacity: 1 }], 200); }
+      if (fs.hidden === show) { fs.hidden = !show; if (show) { fs.animate?.([{ opacity: 0 }, { opacity: 1 }], 200); revealed = fs; } }
       if (!show) fs.querySelectorAll("input").forEach((i) => (i.checked = false));
     });
     add.disabled = falta > 0 || perMiss > 0 || on.some((g) => !pickN(g) && !perGroup(g, gs) && g.required && !picked(g));
+    // Si aparece un grupo nuevo (ej.: el endulzante al elegir Cold Brew), baja solo hasta él (Boris, 14 dic)
+    if (revealed && opened) setTimeout(() => revealed.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
     add.textContent = falta > 0 ? `Elige ${falta} más para agregar` : perMiss > 0 ? `Elige el endulzante de ${perMiss === 1 ? "1 bebida" : `${perMiss} bebidas`}` : addTxt;
   };
   box.querySelectorAll("input").forEach((i) => (i.onchange = sync));
@@ -1198,7 +1200,7 @@ function openPicker(p) {
     const g = b.closest("[data-g]").dataset.g, c = b.closest(".qrow").dataset.c;
     qc[g][c] = Math.max(0, (qc[g][c] || 0) + (b.dataset.q === "+" ? 1 : -1)); sync();
   }));
-  sync();
+  let opened = false; sync(); opened = true;
   add.onclick = () => {
     const ids = live().flatMap((g) => pickN(g)
       ? g.option_choices.flatMap((c) => Array(qc[g.id][c.id] || 0).fill(c.id))
