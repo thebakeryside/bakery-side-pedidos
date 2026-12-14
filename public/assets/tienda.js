@@ -376,7 +376,11 @@ const shipTagHtml = `<span class="ship-tag" title="Este producto solo ya llega c
 const freeShipTag = (p) => { const m = Number(state.cfg?.free_ship?.min) || 0; return m > 0 && Number(p.price) >= m && p.id !== 62 && !/x12/i.test(p.name); };
 const favs = () => state.products.filter((p) => isCans(p) && sold(p) > 0 && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a)).slice(0, 4);
 // "Más pedida": las 2 latas que más se venden
-const topTwo = () => new Set(state.products.filter((p) => isCans(p) && sold(p) > 0).sort((a, b) => sold(b) - sold(a)).slice(0, 2).map((p) => p.id));
+// «★ Más pedida»: las 3 latas más vendidas de verdad (Boris, 14 dic)
+const topTwo = () => new Set(state.products.filter((p) => isCans(p) && sold(p) > 0).sort((a, b) => sold(b) - sold(a)).slice(0, 3).map((p) => p.id));
+// «✨ ¡Nuevo!»: un mes desde que se lanza (products.nuevo_hasta; la base la pone sola a 30 días al crear un producto)
+const hoyGye = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+const isNuevo = (p) => p.id === lnPid() || (!!p.nuevo_hasta && hoyGye() <= String(p.nuevo_hasta).slice(0, 10));
 // Reseña destacada en la tarjeta: se lee sin tocar nada
 function snipRow(p) {
   const x = state.snips?.get(p.id); if (!x) return "";
@@ -421,7 +425,7 @@ function itemCard(p) {
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
   const hint = opts ? `<span class="optnote">Eliges ${listY([...new Set(groupsOf(p.id).map((g) => (pickN(g) ? `tus ${g.name.toLowerCase()}` : g.name.toLowerCase())))])} al agregar</span>` : "";
   const shipRib = freeShipTag(p) ? shipTagHtml : "";
-  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${wasPrice(p) && !isCombo(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${p.id === lnPid() ? `<span class="hot-tag">✨ ¡Nuevo!</span>` : topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${shipRib}${algRow(p)}</div></div></article>`;
+  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${wasPrice(p) && !isCombo(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${isNuevo(p) ? `<span class="hot-tag">✨ ¡Nuevo!</span>` : ""}${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${shipRib}${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
 const byName = (a, b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
@@ -434,7 +438,7 @@ const lnFirst = (f) => (a, b) => (b.id === lnPid() ? 1 : 0) - (a.id === lnPid() 
 const pinFirst = (a, b) => ((a.sort ?? 0) < 0 ? (a.sort ?? 0) : 0) - ((b.sort ?? 0) < 0 ? (b.sort ?? 0) : 0);
 // Cans (14 dic, 16:42): las tres navideñas juntas y primero (Tres Leches de Rompope a la cabeza), luego la nueva y el resto por ventas
 const xmasRank = (p) => (p.seasonal ? (/tres leches/i.test(p.name) ? 0 : 1) : 2);
-const cansOrder = (a, b) => xmasRank(a) - xmasRank(b) || (b.id === lnPid() ? 1 : 0) - (a.id === lnPid() ? 1 : 0) || bySales(a, b);
+const cansOrder = (a, b) => xmasRank(a) - xmasRank(b) || (isNuevo(b) ? 1 : 0) - (isNuevo(a) ? 1 : 0) || bySales(a, b);
 const menuOrder = (c) => /^combos/i.test(c.name) ? (a, b) => pinFirst(a, b) || byPriceDesc(a, b) : /^cans?$/i.test(c.name) ? cansOrder : (a, b) => (b.seasonal ? 1 : 0) - (a.seasonal ? 1 : 0) || (a.seasonal && b.seasonal ? (a.sort ?? 0) - (b.sort ?? 0) : baseOrder(c)(a, b));
 // ---------- Black Friday (viernes 27 nov 2026, hora de Guayaquil) ----------
 // La lata nueva sale en grande arriba del menú, con contador hasta la medianoche y las latas que quedan.
