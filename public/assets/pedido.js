@@ -37,12 +37,13 @@ async function load() {
   if (DEMO) {
     let d = {}; try { d = JSON.parse(sessionStorage.getItem("tbs_demo") || "{}"); } catch {}
     const now = new Date().toISOString();
-    const st = ["confirmado", "preparando", "en_camino", "entregado"][Math.min(demoIdx, 3)];
+    const pagoDemo = new URLSearchParams(location.search).get("estado") === "pago";
+    const st = pagoDemo ? "pendiente_pago" : ["confirmado", "preparando", "en_camino", "entregado"][Math.min(demoIdx, 3)];
     const o = { code: "BS-PRUEBA", status: st, payment_status: "pagado", paid_at: now, prep_started_at: demoIdx >= 1 ? now : null, picked_at: demoIdx >= 2 ? now : null, delivered_at: demoIdx >= 3 ? now : null, created_at: now, eta: d.eta || new Date(Date.now() + 50 * 60000).toISOString(), eta_window: 30,
       items: d.items?.length ? d.items : [{ quantity: 1, name: "Tres Leches de Rompope", line_total: 4.5 }], subtotal: d.subtotal ?? 4.5, delivery_fee: d.delivery_fee ?? 2.75, total: d.total ?? 7.25 };
     render(o); sndChip(); checkPaso(o);
     clearTimeout(timer);
-    if (demoIdx < 3) timer = setTimeout(() => { demoIdx++; load(); }, 8000);
+    if (demoIdx < 3 && !pagoDemo) timer = setTimeout(() => { demoIdx++; load(); }, 8000);
     if (!$("#demoBar")) { const b = document.createElement("div"); b.id = "demoBar"; b.textContent = "AMBIENTE DE PRUEBAS · así ve el cliente su pedido después de pagar"; b.style.cssText = "position:sticky;top:0;z-index:50;background:#1C1714;color:#F2C46D;font:600 12px system-ui,sans-serif;text-align:center;padding:8px 10px"; document.body.prepend(b); }
     return;
   }
@@ -245,7 +246,9 @@ function render(o) {
         if (error) throw new Error("No pudimos subir la foto. Intenta de nuevo.");
         await api("comprobante", { tracking_token: token, path: up.path });
         history.replaceState(null, "", `/pedido?t=${token}`);
-        load();
+        await load();
+        // arriba, para leer «Verificando tu transferencia» (Boris, 14 dic)
+        scrollTo({ top: 0, behavior: "smooth" });
       } catch (e) { $("#err").textContent = e.message; $("#sendReceipt").disabled = false; $("#sendReceipt").textContent = "Enviar comprobante"; }
     };
   }

@@ -81,8 +81,23 @@ async function rest(path) {
   return r.json();
 }
 
-async function loadData() {
+// Datos del menú para el HTML (14 dic): memoria del isolate → caché de Cloudflare (compartida) → Supabase.
+// Si la copia está vieja se sirve igual y se refresca por detrás (la portada ya no espera a Supabase).
+const DATA_KEY = "https://tbs-cache.internal/menu-data-v1";
+async function loadData(ctx) {
   if (cache.data && Date.now() - cache.at < TTL) return cache.data;
+  try {
+    const hit = await caches.default.match(DATA_KEY);
+    if (hit) {
+      const j = await hit.json();
+      cache = { at: j.at, data: j.data };
+      if (Date.now() - j.at >= TTL && ctx) ctx.waitUntil(fetchData().catch(() => {}));
+      return j.data;
+    }
+  } catch {}
+  return fetchData();
+}
+async function fetchData() {
   const [cats, prods, cfg] = await Promise.all([
     rest("categories?select=id,name,sort&order=sort"),
     rest("products?select=id,name,description,price,category_id,image_url,servings,lead_hours,sort&active=eq.true&order=sort"),
@@ -96,6 +111,9 @@ async function loadData() {
     .map((c) => ({ ...c, items: prods.filter((p) => p.category_id === c.id && p.name !== "Postre sorpresa") }))
     .filter((g) => g.items.length);
   cache = { at: Date.now(), data: { groups, cfg } };
+  try {
+    await caches.default.put(DATA_KEY, new Response(JSON.stringify(cache), { headers: { "content-type": "application/json", "cache-control": "public, max-age=86400" } }));
+  } catch {}
   return cache.data;
 }
 
@@ -181,7 +199,7 @@ export default {
     try {
       if (path === "/llms.txt") return await llms(asset);
       if (!(path in PAGES) || !(asset.headers.get("content-type") || "").includes("text/html")) return withHotfix(asset);
-      const { groups: all, cfg } = await loadData();
+      const { groups: all, cfg } = await loadData(ctx);
       const re = PAGES[path];
       const groups = re ? all.filter((g) => re.test(g.name)) : all;
       const rw = new HTMLRewriter().on("head", { element: (e) => e.append(jsonLd(all, cfg) + HOTFIX_CSS, { html: true }) });
