@@ -229,7 +229,7 @@
       var CAN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="15" rx="3"/><path d="M8 3h8v3H8zM6 11h12"/></svg>';
       var STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.6 6.1 6.6.6-5 4.4 1.5 6.5L12 16.7 6.3 20.1l1.5-6.5-5-4.4 6.6-.6z"/></svg>';
       var tag = function (cls, ic, tx) { return '<span class="hb-tag' + cls + '"><i class="hb-hole" aria-hidden="true"></i>' + ic + "<span>" + tx + "</span></span>"; };
-      (h || lead.parentNode).insertAdjacentHTML("beforeend", '<div class="hb-tags">' + tag("", SL, "Llega el mismo día") + tag(" hb-tag-price", CAN, '<span id="hbPrice">Latitas a domicilio</span>') + (dlc ? tag(" hb-tag-vino", STAR, dlc) : "") + "</div>");
+      ($(".hero-b") || lead.parentNode).insertAdjacentHTML("beforeend", '<div class="hb-tags">' + tag("", SL, "Llega el mismo día") + tag(" hb-tag-price", CAN, '<span id="hbPrice">Latitas a domicilio</span>') + (dlc ? tag(" hb-tag-vino", STAR, dlc) : "") + "</div>");
     } else if (dl && !$(".xmas-deadline") && !lead) {
       var p = document.createElement("p"); p.className = "xmas-deadline"; p.innerHTML = dl;
       if ($(".steps")) $(".steps").appendChild(p); else if (strip) strip.parentNode.insertBefore(p, strip.nextSibling);
