@@ -990,3 +990,6 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .pk-proof { display: block; margin: -2px 0 2px; font-size: 12px; line-height: 1.25; color: #6B5F57; }
 .pk-proof b { color: #B3202A; font-weight: 700; }
 .pk-proof.pk-xm, .pk-proof.pk-new { color: #5E241D; font-weight: 600; }
+.pk-proof { display: grid; gap: 1px; margin: -2px 0 2px; }
+.pk-proof > span { font-size: 11.5px; color: #6B5F57; font-weight: 400; }
+.pk-proof.pk-xm b, .pk-proof.pk-new b { color: #5E241D; }

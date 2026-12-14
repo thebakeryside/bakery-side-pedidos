@@ -910,10 +910,12 @@ function pkProof(p) {
   const n = sold(p); if (n < 20) return "";
   const r = n >= 100 ? Math.floor(n / 50) * 50 : Math.floor(n / 10) * 10;
   const pos = [...topTwo()].indexOf(p.id);
-  if (isNuevo(p)) return `<span class="pk-proof pk-new">✨ +${r} desde que salió</span>`;
-  if (pos >= 0) return `<span class="pk-proof pk-top"><b>#${pos + 1} más pedida</b> · +${r} este mes</span>`;
-  if (p.seasonal) return `<span class="pk-proof pk-xm">🎄 +${r} este mes</span>`;
-  return `<span class="pk-proof">+${r} este mes</span>`;
+  // dos líneas iguales en todas: qué es (negrita) y la cifra
+  const line = (t, c = "") => `<span class="pk-proof${c}"><b>${t}</b><span>+${r} ${isNuevo(p) ? "desde que salió" : "pedidas este mes"}</span></span>`;
+  if (isNuevo(p)) return line("✨ Nueva", " pk-new");
+  if (pos >= 0) return line(`#${pos + 1} más pedida`);
+  if (p.seasonal) return line("🎄 Favorita navideña", " pk-xm");
+  return line("Favorita");
 }
 // Botón + con el numerito de cuántas lleva (− N +). Con opciones (combos), el − abre la bota para elegir cuál quitar.
 function pkCtrl(p) {
