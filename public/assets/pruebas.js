@@ -17,4 +17,6 @@
     document.body.insertBefore(d, document.body.firstChild);
   }
   if (document.body) put(); else document.addEventListener("DOMContentLoaded", put);
+  // ?celebra=1 → muestra la animación de «¡Pedido confirmado!» sin llenar el pedido
+  if (/[?&]celebra=1/.test(location.search)) addEventListener("load", function () { import("/assets/celebra.js").then(function (m) { m.celebrar({ name: "Boris", code: "BS-PRUEBA" }); }); });
 })();
