@@ -72,27 +72,32 @@ export function campanita(cual, delay = 0) {
     if (own) setTimeout(() => ctx.close?.(), (delay + 3) * 1000);
   } catch {}
 }
-// «Crack» al agregar la Cracked Franuí (14 dic, v2): quiebre seco de chocolate. Un golpecito de ruido muy corto
-// (filtrado 1,8–9 kHz) + un «toc» que se apaga rápido. B (por defecto) = quiebre + un segundo quiebre chiquito; A = uno solo.
-export function crack(cual) {
+// «Crack» al agregar la Cracked Franuí (14 dic, v3, como el cracked latte en lata de plástico):
+// la cucharita golpea la capa («tok» hueco de plástico, sin brillo de vidrio) y la capa de chocolate cruje en granitos.
+// Todo filtrado entre 250 Hz y 3,8 kHz para que no suene a vidrio.
+export function crack() {
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const ctx = window.__tbsAC || (window.__tbsAC = new AC()); ctx.resume?.();
-    const v = cual || new URLSearchParams(location.search).get("crack") || "b";
-    const hits = v === "a" ? [[0, 1, 2600]] : [[0, 1, 2600], [0.035, 0.45, 3100]];
-    const sr = ctx.sampleRate, len = Math.floor(sr * 0.12), out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination);
-    const t0 = ctx.currentTime + 0.005;
-    for (const [at, amp, fr] of hits) {
-      const buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.0018));
-      const src = ctx.createBufferSource(); src.buffer = buf;
-      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 4000; bp.Q.value = 0.5;
-      const gn = ctx.createGain(); gn.gain.value = amp;
-      src.connect(bp); bp.connect(gn); gn.connect(out); src.start(t0 + at);
-      const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = fr;
-      g.gain.setValueAtTime(0.35 * amp, t0 + at); g.gain.setTargetAtTime(0, t0 + at, 0.012);
-      o.connect(g); g.connect(out); o.start(t0 + at); o.stop(t0 + at + 0.1);
+    const sr = ctx.sampleRate, len = Math.floor(sr * 0.32), buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+    const T0 = Math.floor(sr * 0.005);
+    // 1) tok de plástico
+    for (let i = 0; i < sr * 0.08 && T0 + i < len; i++) {
+      const t = i / sr;
+      d[T0 + i] += ((Math.sin(2 * Math.PI * 420 * t) * 0.8 + Math.sin(2 * Math.PI * 930 * t) * 0.35) * Math.exp(-t / 0.014) + (Math.random() * 2 - 1) * Math.exp(-t / 0.004) * 0.9) * 0.7;
     }
+    // 2) la capa cruje: ~70 granitos en 0–160 ms, cada vez más suaves
+    const beta = () => { const u = Math.random(), v = Math.random(); return Math.min(u ** (1 / 1.2) / (u ** (1 / 1.2) + v ** (1 / 3.5)), 1); };
+    for (let k = 0; k < 70; k++) {
+      const tt = 0.004 + beta() * 0.16, a = Math.max(0, 1 - tt / 0.2) ** 1.5 * (0.25 + Math.random() * 0.75);
+      const L = Math.floor(sr * (0.0015 + Math.random() * 0.0045)), j0 = T0 + Math.floor(tt * sr);
+      for (let i = 0; i < L && j0 + i < len; i++) d[j0 + i] += (Math.random() * 2 - 1) * Math.exp(-i / (L / 3)) * a;
+    }
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 250;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3800;
+    const g = ctx.createGain(); g.gain.value = 0.28;
+    src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(ctx.destination); src.start();
   } catch {}
 }
 export function celebrar({ name = "", code = "", line = "Ya lo estamos preparando con mucho cariño." } = {}) {
