@@ -152,7 +152,8 @@ function render(o) {
   let head;
   if (o.status === "cancelado") head = `<p class="eyebrow">Pedido ${esc(o.code)}</p><div class="big">Cancelado</div><p class="muted">Si tienes dudas, escríbenos por WhatsApp.</p>`;
   else if (o.status === "entregado") head = `<p class="eyebrow">Pedido ${esc(o.code)}</p><div class="big">${S("st_done_big", "Entregado")}</div><p class="muted">${when(o.delivered_at)}</p>`;
-  else if (unpaid) head = `<p class="eyebrow">Pedido ${esc(o.code)}</p><div class="big">Falta el pago</div><p class="muted">${o.payment_status === "fallido" ? "El último intento de pago no se aprobó." : "Tu pedido está guardado, pero aún no recibimos el pago."} Lo preparamos apenas se confirme.</p>`;
+  // «Falta el pago» v2 (14 dic): tono amable, total grande y dos tarjetas para elegir cómo pagar
+  else if (unpaid) head = `<div class="pay-hero"><p class="eyebrow">Pedido ${esc(o.code)}</p><h1 class="pay-h">${o.payment_status === "fallido" ? "Intentemos otra vez" : "¡Ya casi!"}</h1><p class="pay-sub">${o.payment_status === "fallido" ? "El último pago no se aprobó. Su pedido sigue guardado." : "Su pedido está guardado 🤍 Solo falta el pago y empezamos a prepararlo."}</p><div class="pay-total"><span>Total</span><b class="tabnum">${money(o.group_total ?? o.total)}</b></div></div>`;
   else if (o.status === "por_confirmar") head = `<p class="eyebrow">Pedido ${esc(o.code)}</p><div class="big">Verificando tu transferencia</div><p class="muted">Recibimos tu comprobante. Te avisamos por correo apenas lo confirmemos.</p>`;
   else head = `<p class="eyebrow">Pedido ${esc(o.code)} · ${o.scheduled_for ? `Entrega agendada · ${dayLabel(o.scheduled_for)}` : "Llega entre"}</p><div class="big tabnum range">${orderRange(o, o.eta_window || 30)}</div>`;
 
@@ -166,8 +167,8 @@ function render(o) {
     <div class="panel">${head}
       ${unpaid ? `<div class="paybox">
         <div class="payseg" role="tablist" aria-label="Forma de pago">
-          <button type="button" role="tab" id="segCard" aria-selected="${!wantAlt}">Tarjeta</button>
-          <button type="button" role="tab" id="segAlt" aria-selected="${wantAlt}">Transferencia, PeiGo o DeUna</button>
+          <button type="button" role="tab" id="segCard" aria-selected="${!wantAlt}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18M7 15h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><b>Tarjeta</b><small>Débito o crédito</small></button>
+          <button type="button" role="tab" id="segAlt" aria-selected="${wantAlt}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8m4-8v8m6-8v8m4-8v8M3 20h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Transferencia</b><small>DeUna o PeiGo</small></button>
         </div>
         <div id="altPay" ${wantAlt ? "" : "hidden"}>
           <ol class="paysteps">

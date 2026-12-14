@@ -9,7 +9,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/icon-180.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@1,500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@1,500;1,700&display=swap">
 <link rel="stylesheet" href="/assets/app.css">
 <link rel="stylesheet" href="/assets/tienda.css">
 <style>
@@ -31,9 +31,19 @@
   .qrbox { display: grid; grid-template-columns: 220px 1fr; gap: 14px; align-items: start; }
   .qrbox img { width: 220px; height: 220px; object-fit: contain; border-radius: 12px; border: 1px solid var(--line); background: #fff; padding: 6px; }
   .paybox { display: grid; gap: 12px; margin-top: 14px; }
-  .payseg { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); border-radius: 12px; padding: 4px; gap: 4px; }
-  .payseg button { border: 0; background: transparent; border-radius: 9px; padding: 10px 8px; font-weight: 600; font-size: 14px; color: var(--text-2); cursor: pointer; line-height: 1.2; }
-  .payseg button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
+  /* «Falta el pago» v2: total grande y dos tarjetas para elegir */
+  .pay-hero { display: grid; gap: 6px; }
+  .pay-h { margin: 0; font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-weight: 700; font-size: 40px; line-height: 1; color: var(--text); }
+  .pay-sub { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.4; }
+  .pay-total { display: flex; align-items: baseline; justify-content: space-between; margin-top: 8px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+  .pay-total span { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+  .pay-total b { font-family: "Bebas Neue", Impact, sans-serif; font-weight: 400; font-size: 38px; line-height: 1; color: #B3202A; }
+  .payseg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .payseg button { display: grid; justify-items: center; gap: 2px; border: 1.5px solid var(--line); background: var(--surface); border-radius: 16px; padding: 14px 8px 12px; color: var(--text); cursor: pointer; line-height: 1.2; transition: border-color .15s, box-shadow .15s; }
+  .payseg button svg { color: var(--tostado); margin-bottom: 4px; }
+  .payseg button b { font-size: 15px; }
+  .payseg button small { font-size: 12.5px; color: var(--text-2); }
+  .payseg button[aria-selected="true"] { border-color: var(--text); box-shadow: 0 0 0 1px var(--text), 0 6px 16px -10px rgb(0 0 0 / .45); background: #FFFCF6; }
   .paysteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
   .paysteps > li { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; position: relative; padding-bottom: 20px; }
   .paysteps > li:last-child { padding-bottom: 0; }
@@ -145,6 +155,6 @@
   </div>
 </div>
 
-<script type="module" src="/assets/pedido.js?v=18"></script>
+<script type="module" src="/assets/pedido.js?v=19"></script>
 </body>
 </html>
