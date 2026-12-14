@@ -915,3 +915,12 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 @media (max-width: 899px) {
   body:has(#mobileBar:not([hidden])) .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); font-size: 13px; padding: 8px 14px; border-radius: 10px; }
 }
+
+/* − N + en «Las más pedidas» y «Regalos» */
+.pk-ctrl { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+.pk-ctrl.on { background: var(--tinta, #1C1714); border-radius: 999px; padding: 0; }
+.pk-ctrl.on .pk-add, .pk-ctrl.on .pk-min { width: 40px; height: 44px; background: transparent; }
+.pk-min { border: 0; color: var(--crema, #F6F7DE); font-size: 22px; line-height: 1; cursor: pointer; border-radius: 999px; }
+.pk-ctrl.on b { min-width: 16px; text-align: center; color: var(--crema, #F6F7DE); font-size: 15px; }
+.pk-card .pk-foot { gap: 6px; }
+.pk-card .pk-ctrl.on .pk-add, .pk-card .pk-ctrl.on .pk-min { width: 34px; }

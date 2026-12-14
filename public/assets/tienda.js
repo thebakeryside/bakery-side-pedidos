@@ -885,24 +885,33 @@ function renderPicks() {
   const minCan = Math.min(...state.products.filter(isCans).map((p) => Number(p.price)).filter((x) => x > 0));
   const pr = (n) => `$${Number(n).toFixed(2).replace(".", ",").replace(",00", "")}`;
   if (Number.isFinite(minCan) && $("#hbPrice")) $("#hbPrice").textContent = `Latitas desde ${pr(minCan)}`;
-  const card = (p) => `<div class="pk-card${p.seasonal ? " pk-xmas" : ""}">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="140" height="140" decoding="async">` : `<span class="pk-ph"></span>`}<b>${esc(p.name)}</b><span class="pk-foot"><span class="pk-price tabnum">${money(p.price)}</span><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span></div>`;
+  const card = (p) => `<div class="pk-card${p.seasonal ? " pk-xmas" : ""}">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="140" height="140" decoding="async">` : `<span class="pk-ph"></span>`}<b>${esc(p.name)}</b><span class="pk-foot"><span class="pk-price tabnum">${money(p.price)}</span>${pkCtrl(p)}</span></div>`;
   el.innerHTML = top.length ? `<section class="picks" aria-labelledby="pkT"><div class="pk-head"><h2 id="pkT" class="display">Las más pedidas</h2><button type="button" class="pk-all" data-gf="menu">Ver todo</button></div><div class="pk-row">${top.map(card).join("")}</div></section>` : "";
   void fam;
 }
+// Botón + con el numerito de cuántas lleva (− N +). Con opciones (combos), el − abre la bota para elegir cuál quitar.
+function pkCtrl(p) {
+  const q = qtyOf(p.id);
+  if (!q) return `<span class="pk-ctrl" data-pkc="${p.id}"><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span>`;
+  return `<span class="pk-ctrl on" data-pkc="${p.id}"><button type="button" class="pk-min" data-pkm="${p.id}" aria-label="Quitar uno">−</button><b class="tabnum" aria-live="polite">${q}</b><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar otro">+</button></span>`;
+}
+function syncPk() {
+  document.querySelectorAll("[data-pkc]").forEach((el) => { const p = product(Number(el.dataset.pkc)); if (!p) return; const t = document.createElement("template"); t.innerHTML = pkCtrl(p).trim(); el.replaceWith(t.content.firstElementChild); });
+}
 // «Regalos que llegan bajo el árbol»: los combos, en el lugar de la sección Combos del menú (tarjetas grandes con foto)
 function giftsSection(comboCat) {
-  const order = [9001, 9002, 59, 9003, 65];
-  const gifts = state.products.filter((p) => p.category_id === comboCat?.id)
-    .sort((x, y) => ((order.indexOf(x.id) + 1 || 99) - (order.indexOf(y.id) + 1 || 99)) || (y.seasonal ? 1 : 0) - (x.seasonal ? 1 : 0) || (x.sort ?? 0) - (y.sort ?? 0));
+  // de menor a mayor precio (Boris, 14 dic)
+  const gifts = state.products.filter((p) => p.category_id === comboCat?.id).sort((x, y) => Number(x.price) - Number(y.price) || (x.sort ?? 0) - (y.sort ?? 0));
   if (!gifts.length) return "";
-  const gcard = (p) => `<article class="gf-card"><div class="gf-ph">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="220" height="220" loading="lazy" decoding="async">` : ""}${freeShipTag(p) ? `<span class="ship-rib">Envío gratis</span>` : ""}</div><div class="gf-body"><b>${esc(p.name.split("·")[0].trim())}</b><small>${esc((p.name.split("·")[1] || "").trim() || String(p.description || "").split(/[.,:]/)[0])}</small><span class="gf-foot"><span class="gf-price tabnum">${p.price_before ? `<s>${money(p.price_before)}</s> ` : ""}${money(p.price)}</span><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span></div></article>`;
+  const gcard = (p) => `<article class="gf-card"><div class="gf-ph">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="220" height="220" loading="lazy" decoding="async">` : ""}${freeShipTag(p) ? `<span class="ship-rib">Envío gratis</span>` : ""}</div><div class="gf-body"><b>${esc(p.name.split("·")[0].trim())}</b><small>${esc((p.name.split("·")[1] || "").trim() || String(p.description || "").split(/[.,:]/)[0])}</small><span class="gf-foot"><span class="gf-price tabnum">${p.price_before ? `<s>${money(p.price_before)}</s> ` : ""}${money(p.price)}</span>${pkCtrl(p)}</span></div></article>`;
   return `<section class="gifts" aria-labelledby="cat-gifts"><h3 class="cat-title gf-title" id="cat-gifts">Regalos que llegan bajo el árbol</h3><p class="gf-lead">Listos para regalar: con lacito y una tarjeta con tu mensaje. Si quieres, se lo llevamos directo a quien lo recibe.</p>`
     + `<div class="pk-row gf-row">${gifts.map(gcard).join("")}</div>`
     + `<button type="button" class="gf-office" data-gf="office"><span>¿Son más de 10 en la oficina?</span><b>Escríbenos y armamos su pedido</b></button></section>`;
 }
 document.addEventListener("click", (e) => {
-  const a = e.target.closest("#homePicks [data-pk], #homePicks [data-gf], .gifts [data-pk], .gifts [data-gf]"); if (!a) return;
+  const a = e.target.closest("#homePicks [data-pk], #homePicks [data-pkm], #homePicks [data-gf], .gifts [data-pk], .gifts [data-pkm], .gifts [data-gf]"); if (!a) return;
   const go = (id) => { const sec = document.getElementById(`cat-${id}`); if (!sec) return; spyLock = Date.now() + 700; setActiveCat(String(id)); scrollTo({ top: sec.getBoundingClientRect().top + scrollY - stickyTop(), behavior: "smooth" }); };
+  if (a.dataset.pkm) { const id = Number(a.dataset.pkm); if (groupsOf(id).length) { openCart(); return; } changeQty(String(id), -1); return; }
   if (a.dataset.pk) { const id = Number(a.dataset.pk); if (groupsOf(id).length) openPicker(product(id)); else changeQty(String(id), 1); return; }
   const g = a.dataset.gf, cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
   if (g === "cans" || g === "xmas" || g === "menu") return go((g === "menu" ? state.cats[0] : cans || state.cats[0])?.id);
@@ -1115,6 +1124,7 @@ function openPicker(p) {
 }
 
 function renderCart() {
+  syncPk();
   const n = [...state.cart.values()].reduce((a, b) => a + b, 0);
   const lines = [...state.cart].map(([k, q]) => {
     const p = product(keyId(k)), left = leftToday(p), nm = lineName(k);
