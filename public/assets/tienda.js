@@ -1162,11 +1162,13 @@ function openPicker(p) {
   };
   const sync = () => {
     const on = live();
-    let falta = 0, perMiss = 0, revealed = null;
+    let falta = 0, perMiss = 0, revealed = null, completed = null;
     gs.forEach((g) => {
       const fs = box.querySelector(`[data-g="${g.id}"]`), show = on.includes(g);
       if (pickN(g)) {
         const n = pickN(g), sum = qsum(g), left = n - sum; falta += left;
+        if (left === 0 && opened && !doneG.has(g.id)) completed = fs;
+        if (left === 0) doneG.add(g.id); else doneG.delete(g.id);
         fs.querySelector(".qleft").innerHTML = left > 0 ? `Te ${left === 1 ? "falta" : "faltan"} <b>${left}</b> de ${n}` : `<span class="qok">✓ Listo: ${n} de ${n}</span>`;
         fs.querySelectorAll(".qrow").forEach((r) => {
           const q = qc[g.id][r.dataset.c] || 0;
@@ -1192,7 +1194,11 @@ function openPicker(p) {
     });
     add.disabled = falta > 0 || perMiss > 0 || on.some((g) => !pickN(g) && !perGroup(g, gs) && g.required && !picked(g));
     // Si aparece un grupo nuevo (ej.: el endulzante al elegir Cold Brew), baja solo hasta él (Boris, 14 dic)
-    if (revealed && opened) setTimeout(() => revealed.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+    // Al completar un grupo (ej.: las 4 latas del Combo Familiar), baja al siguiente que esté a la vista
+    let nextFs = null;
+    if (completed && !revealed) { let n = completed.nextElementSibling; while (n && n.hidden) n = n.nextElementSibling; nextFs = n || add; }
+    const goTo = revealed || nextFs;
+    if (goTo && opened) setTimeout(() => goTo.scrollIntoView({ behavior: "smooth", block: goTo === revealed ? "center" : "start" }), 80);
     add.textContent = falta > 0 ? `Elige ${falta} más para agregar` : perMiss > 0 ? `Elige el endulzante de ${perMiss === 1 ? "1 bebida" : `${perMiss} bebidas`}` : addTxt;
   };
   box.querySelectorAll("input").forEach((i) => (i.onchange = sync));
@@ -1200,7 +1206,7 @@ function openPicker(p) {
     const g = b.closest("[data-g]").dataset.g, c = b.closest(".qrow").dataset.c;
     qc[g][c] = Math.max(0, (qc[g][c] || 0) + (b.dataset.q === "+" ? 1 : -1)); sync();
   }));
-  let opened = false; sync(); opened = true;
+  let opened = false; const doneG = new Set(); sync(); opened = true;
   add.onclick = () => {
     const ids = live().flatMap((g) => pickN(g)
       ? g.option_choices.flatMap((c) => Array(qc[g.id][c.id] || 0).fill(c.id))
@@ -1212,7 +1218,9 @@ function openPicker(p) {
   };
   box.querySelector(".opt-close").onclick = () => (box.hidden = true);
   box.hidden = false;
-  (box.querySelector("input") || box.querySelector('.qrow [data-q="+"]'))?.focus();
+  // siempre empieza desde arriba (Boris, 14 dic)
+  box.scrollTop = 0; box.querySelector(".modal-card").scrollTop = 0; box.querySelector(".opt-body").scrollTop = 0;
+  (box.querySelector("input") || box.querySelector('.qrow [data-q="+"]'))?.focus({ preventScroll: true });
 }
 
 function renderCart() {
@@ -1446,6 +1454,9 @@ function openCheckout() {
   OPEN.when = OPEN.addr = OPEN.data = false;
   renderAcctBox(); renderPerks(); loadSaved();
   renderRows();
+  // Si la dirección se abrió incompleta, queda abierta hasta que el cliente pague: así puede escribir
+  // dirección y referencia aunque el mapa ya haya llenado la dirección (antes se cerraba sola al marcar el mapa)
+  if (!$("#addrPanel").hidden) OPEN.addr = true;
   // el mapa se arma solo si la dirección está a la vista; si no, el envío se calcula igual con la ubicación guardada
   if (!$("#addrPanel").hidden) setupMap(); else if (state.loc) requestQuote();
   giftFromSync();
@@ -1622,6 +1633,7 @@ function pruebaLoc() {
   state.loc = { lat: Number(k.lat) + 0.022, lng: Number(k.lng) + 0.012 };
   state.giftLoc = true;
   setLocLabel("Ubicación de prueba");
+  if ($("#address").dataset.auto === "1") { $("#address").value = ""; $("#address").dataset.auto = ""; }
   requestQuote();
 }
 async function setupMap() {

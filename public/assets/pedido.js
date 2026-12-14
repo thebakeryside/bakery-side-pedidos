@@ -245,7 +245,9 @@ function render(o) {
         if (error) throw new Error("No pudimos subir la foto. Intenta de nuevo.");
         await api("comprobante", { tracking_token: token, path: up.path });
         history.replaceState(null, "", `/pedido?t=${token}`);
-        load();
+        await load();
+        // arriba, para leer «Verificando tu transferencia» (Boris, 14 dic)
+        scrollTo({ top: 0, behavior: "smooth" });
       } catch (e) { $("#err").textContent = e.message; $("#sendReceipt").disabled = false; $("#sendReceipt").textContent = "Enviar comprobante"; }
     };
   }
