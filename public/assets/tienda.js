@@ -1732,6 +1732,9 @@ $("#orderForm").addEventListener("submit", async (e) => {
   };
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify({ cName: body.customer_name, cPhone: body.customer_phone, cEmail: $("#cEmail").value.trim(), address: $("#address").value.trim(), locLabel: state.locLabel, reference: body.reference, ...state.loc })); } catch {}
 
+  // Ambiente de pruebas: se revisa todo el formulario pero no se crea el pedido (la base es la real)
+  if (window.TBS_PRUEBAS) { err.textContent = ""; toast("Prueba lista ✓ Todo está bien llenado. En pruebas no se crea el pedido."); console.log("[TBS pruebas] pedido que se enviaría:", body); return; }
+
   const btn = $("#payBtn"); btn.disabled = true; btn.textContent = "Creando tu pedido…";
   try {
     const res = await api("crear", body);
