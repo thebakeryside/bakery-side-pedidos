@@ -53,14 +53,15 @@
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/assets/app.css">
-<link rel="stylesheet" href="/assets/tienda.css?v=42">
+<link rel="stylesheet" href="/assets/tienda.css?v=66">
 <link rel="stylesheet" href="/assets/account.css">
 <!-- Temporada navideña (se activa sola por fecha; ver assets/temporada.js) -->
-<link rel="stylesheet" href="/assets/temporada.css?v=4">
-<script src="/assets/temporada.js?v=4"></script>
+<script src="/assets/pruebas.js?v=8"></script>
+<link rel="stylesheet" href="/assets/temporada.css?v=5">
+<script src="/assets/temporada.js?v=9"></script>
 </head>
 <body class="light">
 <!-- Black Friday (vie 27 nov 2026, 50 latas) + segunda oportunidad (sáb 28 nov, 10 latas); lo maneja tienda.js (BF) -->
@@ -190,7 +191,7 @@
           <span id="quoteBox" class="quote">El envío aparece al marcar la ubicación</span>
         </div>
         <label class="f" for="address">Dirección <span class="req" aria-hidden="true">*</span></label>
-        <input class="in" id="address" aria-required="true" autocomplete="address-line1" enterkeyhint="next" placeholder="Manzana y villa, o calle y número">
+        <input class="in" id="address" aria-required="true" autocomplete="address-line1" enterkeyhint="next" placeholder="Ciudadela, calle o edificio">
         <label class="f" for="reference">Referencia <span class="hint">(opcional)</span></label>
         <input class="in" id="reference" autocomplete="address-line2" enterkeyhint="next" placeholder="Color de casa, garita, local cercano">
         <div id="saveAddrBox" hidden>
@@ -323,6 +324,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module" src="/assets/muro-tienda.js?v=15"></script>
-<script type="module" src="/assets/tienda.js?v=58"></script>
+<script type="module" src="/assets/tienda.js?v=100"></script>
 </body>
 </html>

@@ -96,8 +96,7 @@ async function init() {
   if (fsc.min > 0) {
     const m0 = (n) => Number.isInteger(Number(n)) ? `$${Number(n)}` : moneyEs(n);
     $("#shipStripTxt").textContent = `en pedidos desde ${m0(fsc.min)}`;
-    // el envío gratis va dentro del paso 2 (ahorra una franja en la portada del celular)
-    $("#stFee").innerHTML = `<b class="st-free">gratis</b> desde ${m0(fsc.min)}`;
+    // Propuesta 14 dic: el envío gratis ya no se anuncia en la portada; el paso 2 dice «desde $2» y el gratis se ve en la bota
   }
   try { state.signedIn = Boolean(await currentUser()); } catch {}
   // cuenta del equipo (admin o master): este navegador queda como de prueba para el embudo
@@ -254,10 +253,10 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#wel
 function renderCats() {
   const cy = !bfOn() && cyberOn() && CYBER.left != null;
   const bf = bfOn() || cy;
-  const fav = favs().length > 0;
+  const fav = false; // Propuesta 14 dic: sin «Favoritos» en el menú (repetía latas); van en «Las más pedidas»
   $("#cats").innerHTML = (bfOn() ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="bf">🔥 ${isL() ? "Lanzamiento" : "Black Friday"}</button>` : cy ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="cy">🔥 Cyber Monday</button>` : "")
     + (fav ? `<button type="button" aria-pressed="${!bf}" data-cat="fav">★ Favoritos</button>` : "")
-    + state.cats.map((c, i) => { const d = isComboCat(c) ? comboDeal(c.id) : 0; return `<button type="button" aria-pressed="${!bf && !fav && i === 0}" data-cat="${c.id}">${esc(c.name)}${d ? ` <span class="cat-off">−${d} %</span>` : ""}</button>`; }).join("");
+    + state.cats.map((c, i) => { const d = isComboCat(c) ? comboDeal(c.id) : 0; if (isComboCat(c) && !bfOn()) return `<button type="button" aria-pressed="false" data-cat="gifts" class="cat-gifts">🎁 Combos</button>`; return `<button type="button" aria-pressed="${!bf && !fav && i === 0}" data-cat="${c.id}">${esc(c.name)}${d ? ` <span class="cat-off">−${d} %</span>` : ""}</button>`; }).join("");
 }
 const stickyTop = () => $(".topbar").offsetHeight + $("#cats").offsetHeight + 8;
 $("#cats").addEventListener("click", (e) => {
@@ -285,7 +284,7 @@ addEventListener("scroll", () => {
     const line = stickyTop() + 4;
     let cur = null;
     for (const h of $$("#menu .cat-title")) { if (h.getBoundingClientRect().top <= line) cur = h.id.slice(4); }
-    setActiveCat(cur ?? (bfOn() ? "bf" : favs().length ? "fav" : state.cats[0]?.id));
+    setActiveCat(cur ?? (bfOn() ? "bf" : state.cats[0]?.id));
   });
 }, { passive: true });
 
@@ -350,9 +349,16 @@ const isComboCat = (c) => /^combos/i.test(c?.name || "");
 const isCombo = (p) => isComboCat(state.cats?.find((c) => c.id === p.category_id));
 const comboDeal = (catId) => Math.max(0, ...state.products.filter((p) => p.category_id === catId).map((p) => offPct(p)));
 // Favoritos: las 4 latas más vendidas que hoy se pueden pedir (sin dulces por encargo)
+// Envío gratis: productos que solos llegan al mínimo (hasta 6 km). Chocobombs x12 ya lo trae en su foto.
+const shipTagHtml = `<span class="ship-tag" title="Este producto solo ya llega con envío gratis"><i class="st-hole" aria-hidden="true"></i><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 16h15a3 3 0 0 0 3-3M6 16v-5h9l2 5M8 11V8h5v3"/></svg><span>Envío<b>gratis</b></span></span>`;
+const freeShipTag = (p) => { const m = Number(state.cfg?.free_ship?.min) || 0; return m > 0 && Number(p.price) >= m && p.id !== 62 && !/x12/i.test(p.name); };
 const favs = () => state.products.filter((p) => isCans(p) && sold(p) > 0 && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a)).slice(0, 4);
 // "Más pedida": las 2 latas que más se venden
-const topTwo = () => new Set(state.products.filter((p) => isCans(p) && sold(p) > 0).sort((a, b) => sold(b) - sold(a)).slice(0, 2).map((p) => p.id));
+// «★ Más pedida»: las 3 latas más vendidas de verdad (Boris, 14 dic)
+const topTwo = () => new Set(state.products.filter((p) => isCans(p) && sold(p) > 0).sort((a, b) => sold(b) - sold(a)).slice(0, 3).map((p) => p.id));
+// «✨ ¡Nuevo!»: un mes desde que se lanza (products.nuevo_hasta; la base la pone sola a 30 días al crear un producto)
+const hoyGye = () => new Date(Date.now() - 5 * 3600e3).toISOString().slice(0, 10);
+const isNuevo = (p) => p.id === lnPid() || (!!p.nuevo_hasta && hoyGye() <= String(p.nuevo_hasta).slice(0, 10));
 // Reseña destacada en la tarjeta: se lee sin tocar nada
 function snipRow(p) {
   const x = state.snips?.get(p.id); if (!x) return "";
@@ -396,7 +402,8 @@ function itemCard(p) {
   const lead = p.lead_hours ? `<span class="tag">${p.lead_hours < 24 ? "¡Agenda para mañana!" : `Pedir con ${p.lead_hours} h de anticipación`}</span>` : "";
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
   const hint = opts ? `<span class="optnote">Eliges ${listY([...new Set(groupsOf(p.id).map((g) => (pickN(g) ? `tus ${g.name.toLowerCase()}` : g.name.toLowerCase())))])} al agregar</span>` : "";
-  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${wasPrice(p) && !isCombo(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${p.id === lnPid() ? `<span class="hot-tag">✨ ¡Nuevo!</span>` : topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
+  const shipRib = freeShipTag(p) ? shipTagHtml : "";
+  return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${wasPrice(p) && !isCombo(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${isNuevo(p) ? `<span class="hot-tag">✨ ¡Nuevo!</span>` : ""}${topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${shipRib}${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
 const byName = (a, b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" });
@@ -407,7 +414,10 @@ const byPriceDesc = (a, b) => Number(b.price) - Number(a.price) || byName(a, b);
 const bySales = (a, b) => sold(b) - sold(a) || byName(a, b);
 const lnFirst = (f) => (a, b) => (b.id === lnPid() ? 1 : 0) - (a.id === lnPid() ? 1 : 0) || f(a, b);
 const pinFirst = (a, b) => ((a.sort ?? 0) < 0 ? (a.sort ?? 0) : 0) - ((b.sort ?? 0) < 0 ? (b.sort ?? 0) : 0);
-const menuOrder = (c) => /^combos/i.test(c.name) ? (a, b) => pinFirst(a, b) || byPriceDesc(a, b) : /^cans?$/i.test(c.name) ? lnFirst(bySales) : (a, b) => (b.seasonal ? 1 : 0) - (a.seasonal ? 1 : 0) || (a.seasonal && b.seasonal ? (a.sort ?? 0) - (b.sort ?? 0) : baseOrder(c)(a, b));
+// Cans (14 dic): las tres navideñas juntas y primero (Tres Leches de Rompope a la cabeza), luego las nuevas (la más reciente primero) y el resto por ventas
+const xmasRank = (p) => (p.seasonal ? (/tres leches/i.test(p.name) ? 0 : 1) : 2);
+const cansOrder = (a, b) => xmasRank(a) - xmasRank(b) || (isNuevo(b) ? 1 : 0) - (isNuevo(a) ? 1 : 0) || (isNuevo(a) && isNuevo(b) ? String(b.nuevo_hasta || "").localeCompare(String(a.nuevo_hasta || "")) : 0) || bySales(a, b);
+const menuOrder = (c) => /^combos/i.test(c.name) ? (a, b) => pinFirst(a, b) || byPriceDesc(a, b) : /^cans?$/i.test(c.name) ? cansOrder : (a, b) => (b.seasonal ? 1 : 0) - (a.seasonal ? 1 : 0) || (a.seasonal && b.seasonal ? (a.sort ?? 0) - (b.sort ?? 0) : baseOrder(c)(a, b));
 // ---------- Black Friday (viernes 27 nov 2026, hora de Guayaquil) ----------
 // La lata nueva sale en grande arriba del menú, con contador hasta la medianoche y las latas que quedan.
 // Viernes 27: 50 latas. Sábado 28: "segunda oportunidad" con 10 latas. Se apaga sola el domingo 00:00.
@@ -687,10 +697,29 @@ function milHtml() {
     </div>
     <p class="mil-firma">Con cariño, Ale y Boris 🤍</p></div>`;
 }
+function milMiniHtml() {
+  const d = MIL.d, n = d.sumadas, faltan = 10 - (n % 10), dia = milDia(), pct = Math.min(100, (n / 1000) * 100);
+  const sub = dia === "sumando" ? (n ? `Faltan <b>${faltan}</b> para compartir otra latita` : "Cada 10 latitas, compartimos una") : dia === "hoy" ? "Hoy salimos a compartirlas" : "Mira cómo nos fue";
+  const lights = Array.from({ length: 14 }, (_, i) => `<i style="--d:${(i * 0.37) % 2.2}s"></i>`).join("");
+  return `<button type="button" class="mil-mini" aria-expanded="false" aria-label="Mil latitas para compartir: ${nf(n)} sumadas. Abrir">
+    <span class="mil-mini-lights" aria-hidden="true">${lights}</span>
+    <span class="mil-mini-top"><b class="mil-mini-n tabnum">${nf(n)}</b><span class="mil-mini-tx"><i>Mil latitas para compartir</i><small>${sub}</small></span></span>
+    <span class="mil-mini-bar" aria-hidden="true"><span style="width:${Math.max(pct, n ? 2 : 0)}%"></span><em style="left:${MIL_META / 10}%">★</em></span>
+    ${dia === "sumando" ? `<span class="mil-mini-lema">Que nadie pase la Navidad sin algo dulce</span>` : ""}
+    <span class="mil-mini-cta">Ver las lucecitas y nuestra promesa <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+  </button>`;
+}
 function renderMil() {
   let el = $("#milCard");
   if (!milOn() || !MIL.d) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement("section"); el.id = "milCard"; el.className = "mil"; el.setAttribute("aria-label", "Mil latitas para compartir"); ($("#cyPortada") || $("#bfPortada") || $(".hero-b"))?.after(el); }
+  // Propuesta 14 dic: arriba va como franja; al tocarla se abre la tarjeta de siempre
+  if (MIL.mini !== false) {
+    el.classList.add("mil-is-mini"); el.innerHTML = milMiniHtml(); el.hidden = false;
+    el.querySelector(".mil-mini").onclick = () => { MIL.mini = false; renderMil(); };
+    return;
+  }
+  el.classList.remove("mil-is-mini");
   const open = el.querySelector("details")?.open;
   el.innerHTML = milHtml(); el.hidden = false;
   if (open) el.querySelector("details").open = true;
@@ -831,16 +860,108 @@ function updateCard(id) {
   else if (!rate && freshRate) el.querySelector(".body > p")?.after(freshRate);
   }
 }
+// ---------- Propuesta 14 dic: «Las más pedidas» y «Regalos que llegan bajo el árbol» (antes de los pasos) ----------
+function renderPicks() {
+  if (!$(".steps") || bfOn()) return;
+  let el = $("#homePicks");
+  if (!el) {
+    el = document.createElement("div"); el.id = "homePicks";
+    // Orden (14 dic, 15:50): portada → los 3 pasos → Mil latitas → Las más pedidas → pestañas del menú
+    const hero = $(".intro"), st = $(".steps");
+    if (hero && st && hero.nextElementSibling !== st) hero.after(st);
+    ($("#proofStrip") || $(".layout")).before(el);
+  }
+  const tl = state.products.find((p) => isCans(p) && /tres leches/i.test(p.name) && leftToday(p) !== 0);
+  const ranked = state.products.filter((p) => isCans(p) && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a));
+  // por ventas reales (Boris, 17:07: ya no Tres Leches primero)
+  const top = ranked.slice(0, 6), cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
+  const fam = state.products.find((p) => p.category_id === comboCat?.id && /4 latas/i.test(p.name));
+  const minCan = Math.min(...state.products.filter(isCans).map((p) => Number(p.price)).filter((x) => x > 0));
+  const pr = (n) => `$${Number(n).toFixed(2).replace(".", ",").replace(",00", "")}`;
+  if (Number.isFinite(minCan) && $("#hbPrice")) $("#hbPrice").textContent = `Latitas desde ${pr(minCan)}`;
+  const card = (p) => `<div class="pk-card${p.seasonal ? " pk-xmas" : ""}">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="140" height="140" decoding="async">` : `<span class="pk-ph"></span>`}<b>${esc(p.name)}</b>${pkProof(p)}<span class="pk-foot"><span class="pk-price tabnum">${money(p.price)}</span>${pkCtrl(p)}</span></div>`;
+  el.innerHTML = top.length ? `<section class="picks" aria-labelledby="pkT"><div class="pk-head"><h2 id="pkT" class="display">Las más pedidas</h2><button type="button" class="pk-all" data-gf="menu">Ver todo</button></div><div class="pk-row">${top.map(card).join("")}</div></section>` : "";
+  void fam;
+}
+// Prueba social en «Las más pedidas» (14 dic, estilo Amazon «100+ bought in past month» + DoorDash «#1 Most liked»):
+// cifra REAL de los últimos 30 días (menu_rank), redondeada hacia abajo; con menos de 20 no se muestra número.
+function pkProof(p) {
+  const n = sold(p); if (n < 20) return "";
+  const r = n >= 100 ? Math.floor(n / 50) * 50 : Math.floor(n / 10) * 10;
+  const pos = [...topTwo()].indexOf(p.id);
+  // dos líneas iguales en todas: qué es (negrita) y la cifra
+  const line = (t, c = "") => `<span class="pk-proof${c}"><b>${t}</b><span>+${r} ${isNuevo(p) ? "desde que salió" : "este mes"}</span></span>`;
+  if (isNuevo(p)) return line("✨ Nueva", " pk-new");
+  if (pos >= 0) return line(`#${pos + 1} más pedida`);
+  if (p.seasonal) return line("🎄 Favorita navideña", " pk-xm");
+  return line("Favorita");
+}
+// Botón + con el numerito de cuántas lleva (− N +). Con opciones (combos), el − abre la bota para elegir cuál quitar.
+function pkCtrl(p) {
+  const q = qtyOf(p.id);
+  if (!q) return `<span class="pk-ctrl" data-pkc="${p.id}"><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span>`;
+  return `<span class="pk-ctrl on" data-pkc="${p.id}"><button type="button" class="pk-min" data-pkm="${p.id}" aria-label="Quitar uno">−</button><b class="tabnum" aria-live="polite">${q}</b><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar otro">+</button></span>`;
+}
+function syncPk() {
+  document.querySelectorAll("[data-pkc]").forEach((el) => { const p = product(Number(el.dataset.pkc)); if (!p) return; const t = document.createElement("template"); t.innerHTML = pkCtrl(p).trim(); el.replaceWith(t.content.firstElementChild); });
+}
+// Combos con la misma presentación (14 dic, 16:25): etiqueta «para quién», nombre corto, qué trae en una línea
+// y foto armada con las fotos de cada producto (sin precios pegados en la imagen). Para un combo nuevo sin entrada aquí:
+// nombre antes de «·», lo de después como «qué trae» y su propia foto.
+const COMBO_UI = {
+  38: { tag: "Para ti", title: "Combo Antojo", sub: "Browncheese + bebida a elección", imgs: ["/assets/products/combo-antojo-foto.webp?v=3"] },
+  64: { tag: "Para ti", title: "Combo Baker", sub: "1 lata + 1 bebida a elección", imgs: ["/assets/products/combo-baker.webp?v=2"] },
+  75: { tag: "Para regalar", title: "Regalo listo", sub: "1 lata navideña + Christmas Cocoa", imgs: ["/assets/products/combo-regalo-listo.webp?v=2"] },
+  76: { tag: "Para regalar", title: "Dúo para regalar", sub: "2 latas a elección", imgs: ["/assets/products/combo-duo-regalar.webp?v=2"] },
+  59: { tag: "Para brindar", title: "Brindis navideño", sub: "Tres Leches de Rompope + Rompope", imgs: ["/assets/products/combo-brindis.webp?v=2"] },
+  65: { tag: "Para compartir", title: "Combo Familiar", sub: "4 latas + 2 bebidas a elección", imgs: [31, 2, 6], badge: "4 + 2" },
+  77: { tag: "Casa u oficina", title: "Caja para compartir", sub: "6 latas a elección, para la familia o el equipo", imgs: [63, 2, 31], badge: "× 6" },
+};
+function comboUI(p) {
+  const u = COMBO_UI[p.id], [nm, rest] = String(p.name).split("·").map((x) => x.trim());
+  // imgs: una foto armada (ruta) o, para Familiar y Caja, ids de productos para el mosaico
+  const imgs = (u?.imgs || []).map((x) => typeof x === "string" ? x : product(x)?.image_url).filter(Boolean);
+  const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : "";
+  return { tag: u?.tag || "Combo", title: u?.title || nm, sub: u?.sub || cap(rest || String(p.description || "").split(/[.:]/)[0]), badge: u?.badge || "", imgs: imgs.length ? imgs : [p.image_url].filter(Boolean) };
+}
+// «Regalos que llegan bajo el árbol»: los combos, en el lugar de la sección Combos del menú (tarjetas grandes con foto)
+function giftsSection(comboCat) {
+  // de menor a mayor precio (Boris, 14 dic)
+  const gifts = state.products.filter((p) => p.category_id === comboCat?.id).sort((x, y) => Number(x.price) - Number(y.price) || (x.sort ?? 0) - (y.sort ?? 0));
+  if (!gifts.length) return "";
+  const gcard = (p) => {
+    const u = comboUI(p), was = Number(p.price_before) > Number(p.price) ? Number(p.price_before) : 0;
+    const pics = u.imgs.map((src, i) => `<img src="${esc(media(src))}" alt="" class="gf-pic gf-pic-${i + 1}" width="150" height="150" decoding="async"${i ? ' loading="lazy"' : ""}>`).join("");
+    return `<article class="gf-card">`
+      + `<div class="gf-ph gf-n${u.imgs.length}">${pics}${u.badge ? `<span class="gf-badge">${esc(u.badge)}</span>` : ""}<span class="gf-tag">${esc(u.tag)}</span>${freeShipTag(p) ? shipTagHtml : ""}</div>`
+      + `<div class="gf-body"><h4 class="gf-name">${esc(u.title)}</h4><p class="gf-sub">${esc(u.sub)}</p>`
+      + `<div class="gf-foot"><div class="gf-price tabnum"><b>${money(p.price)}</b>${was ? `<span><s>${money(was)}</s> · ahorras ${money(was - Number(p.price))}</span>` : ""}</div>${pkCtrl(p)}</div></div></article>`;
+  };
+  return `<section class="gifts" aria-labelledby="cat-gifts"><h3 class="cat-title gf-title" id="cat-gifts">Combos</h3><p class="gf-lead">Para disfrutar o compartir: puedes colocarle una tarjetita con tu mensaje directo a quien lo recibe.</p>`
+    + `<div class="pk-row gf-row">${gifts.map(gcard).join("")}</div>`
+    + `<button type="button" class="gf-office" data-gf="office"><span>¿Son más de 10? Para la casa, la oficina o una reunión</span><b>Escríbenos y armamos tu pedido</b></button></section>`;
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("#homePicks [data-pk], #homePicks [data-pkm], #homePicks [data-gf], .gifts [data-pk], .gifts [data-pkm], .gifts [data-gf]"); if (!a) return;
+  const go = (id) => { const cc = state.cats.find(isComboCat); if (cc && String(id) === String(cc.id) && !bfOn()) id = "gifts"; const sec = document.getElementById(`cat-${id}`); if (!sec) return; spyLock = Date.now() + 700; setActiveCat(String(id)); scrollTo({ top: sec.getBoundingClientRect().top + scrollY - stickyTop(), behavior: "smooth" }); };
+  if (a.dataset.pkm) { const id = Number(a.dataset.pkm); if (groupsOf(id).length) { openCart(); return; } changeQty(String(id), -1); return; }
+  if (a.dataset.pk) { const id = Number(a.dataset.pk); if (groupsOf(id).length) openPicker(product(id)); else changeQty(String(id), 1); return; }
+  const g = a.dataset.gf, cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
+  if (g === "cans" || g === "xmas" || g === "menu") return go((cans || state.cats[0])?.id);
+  if (g === "fam") { const fam = state.products.find((p) => p.category_id === comboCat?.id && /4 latas/i.test(p.name)); if (fam) return groupsOf(fam.id).length ? openPicker(fam) : changeQty(String(fam.id), 1); return go(comboCat?.id); }
+  if (g === "office") { const w = waLink(state.cfg.whatsapp, "Hola The Bakery Side 🎄 Quiero un pedido grande. Somos ___ personas y lo necesitamos para el día ___."); if (w) window.open(w, "_blank", "noopener"); }
+});
 function renderMenu() {
+  renderPicks();
   const bf = bfOn();
   const groups = state.cats
     .map((c) => ({ c, items: state.products.filter((p) => p.category_id === c.id && !(bf && p.id === BF.pid)).sort(menuOrder(c)) }))
     .filter((g) => g.items.length || !bf || g.c.id !== bfProduct()?.category_id);
   if (bf) { clearTimeout(bfAnim); bfShown = null; }
-  const fv = favs();
+  const fv = [];
   const favHtml = fv.length ? `<h3 class="cat-title" id="cat-fav">Favoritos</h3><div class="menu-grid fav-grid">${fv.map(itemCard).join("")}</div>` : "";
   $("#menu").innerHTML = (bf ? bfSection() : cySection()) + favHtml + (groups.length
-    ? groups.map((g) => { const d = isComboCat(g.c) ? comboDeal(g.c.id) : 0; return `<h3 class="cat-title${d ? " deal-title" : ""}" id="cat-${g.c.id}">${esc(g.c.name)}${d ? `<span class="cat-deal">Ahorra hasta ${d} %</span>` : ""}</h3>${g.items.length
+    ? groups.map((g) => { if (isComboCat(g.c) && !bf) { const gs = giftsSection(g.c); if (gs) return gs; } const d = isComboCat(g.c) ? comboDeal(g.c.id) : 0; return `<h3 class="cat-title${d ? " deal-title" : ""}" id="cat-${g.c.id}">${esc(g.c.name)}${d ? `<span class="cat-deal">Ahorra hasta ${d} %</span>` : ""}</h3>${g.items.length
         ? `<div class="menu-grid">${g.items.map(itemCard).join("")}</div>`
         : `<div class="soon"><span class="display">Próximamente</span><span class="muted small">Estamos preparando esta sección.</span></div>`}`; }).join("")
     : `<p class="muted">Pronto publicaremos el menú.</p>`);
@@ -887,6 +1008,11 @@ function changeQty(key, d) {
   if (d > 0 && left != null && qtyOf(id) + d > left) { toast(product(id)?.block_note || (left ? `Solo quedan ${left} hoy` : "Agotado por hoy")); return; }
   if (q <= 0) state.cart.delete(key); else state.cart.set(key, Math.min(q, 50));
   if (d > 0) track("agregar", { data: { id } });
+  // Cracked Franuí: ¡crack! al agregarla (Boris, 17:08)
+  if (d > 0 && /cracked/i.test(product(id)?.name || "")) {
+    try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !window.__tbsAC) window.__tbsAC = new AC(); window.__tbsAC?.resume?.(); } catch {}
+    import("./celebra.js?v=8").then((m) => m.crack()).catch(() => {});
+  }
   try { localStorage.setItem(CART_KEY, JSON.stringify([...state.cart])); } catch {}
   updateCard(id); renderCart(); if (state.loc) requestQuote();
 }
@@ -903,6 +1029,14 @@ const choiceOf = (cid) => { for (const gs of Object.values(state.opts || {})) fo
 const applies = (g, chosen) => !g.only_if || g.only_if.some((c) => chosen.includes(c));
 // Grupos "por cantidad" (pick_total): se eligen N unidades repartidas entre las opciones; en la clave del carrito cada unidad repite su opción
 const pickN = (g) => (Number(g?.pick_total) > 0 ? Number(g.pick_total) : 0);
+// Endulzante por bebida (Boris, 14 dic): si un grupo condicional depende de un grupo "por cantidad"
+// (ej.: el Combo Familiar con 2 bebidas), se elige uno por cada bebida que lo lleva. En la clave van en el mismo orden que las bebidas.
+// Mientras la función «api» nueva no esté desplegada, en la web real se elige un solo endulzante (como antes)
+const PER_DRINK = () => !!window.TBS_PRUEBAS;
+const perGroup = (g, gs) => PER_DRINK() && !!g.only_if && gs.some((x) => pickN(x) && x.option_choices.some((c) => g.only_if.includes(c.id)));
+// unidades que necesitan endulzante, en orden: [{ c: opción, i: número de esa bebida }]
+const perUnits = (g, gs, opts) => { const t = gs.find((x) => pickN(x) && x.option_choices.some((c) => g.only_if.includes(c.id))); return opts.filter((o) => g.only_if.includes(o) && t.option_choices.some((c) => c.id === o)).map((o, n, a) => ({ c: o, i: a.slice(0, n + 1).filter((x) => x === o).length })); };
+const sweetTxt = (drink, sw) => { const n = cName(sw).toLowerCase(); return /^sin\b/.test(n) ? `${drink} ${n}` : `${drink} con ${n}`; };
 // "Classic Christmas · cocoa con canela": lo que va antes del " · " es el nombre; lo de después, la pista que se ve al elegir
 const cName = (c) => String(c?.name || "").split(" · ")[0];
 const cHint = (c) => String(c?.name || "").split(" · ").slice(1).join(" · ");
@@ -910,17 +1044,39 @@ function validKey(k) {
   const gs = groupsOf(keyId(k)), opts = keyOpts(k);
   return gs.every((g) => {
     if (pickN(g)) return opts.filter((o) => g.option_choices.some((c) => c.id === o)).length === pickN(g);
+    if (perGroup(g, gs)) { const n = opts.filter((o) => g.option_choices.some((c) => c.id === o)).length; return !g.required || n === perUnits(g, gs, opts).length || n === 1; }
     return !g.required || !applies(g, opts) || g.option_choices.some((c) => opts.includes(c.id));
   });
 }
 const lineName = (k) => {
+  const gs0 = groupsOf(keyId(k)), dg = gs0.find((g) => perGroup(g, gs0)), o0 = keyOpts(k);
+  if (dg) {
+    const sws = o0.filter((o) => dg.option_choices.some((c) => c.id === o)), units = perUnits(dg, gs0, o0);
+    if (sws.length > 1 && sws.length === units.length) {
+      const pair = new Map(units.map((u, i) => [`${u.c}#${u.i}`, sws[i]])), parts = [], seen = new Map();
+      for (const g of gs0) {
+        if (g === dg || !pickN(g)) continue;
+        const run = new Map();
+        o0.filter((o) => g.option_choices.some((c) => c.id === o)).forEach((o) => { seen.set(o, (seen.get(o) || 0) + 1); const sw = pair.get(`${o}#${seen.get(o)}`); const t = sw ? sweetTxt(cName(choiceOf(o)), choiceOf(sw)) : cName(choiceOf(o)); run.set(t, (run.get(t) || 0) + 1); });
+        run.forEach((q, t) => parts.push(`${q} ${t}`));
+      }
+      gs0.filter((g) => !pickN(g) && g !== dg).forEach((g) => o0.filter((o) => g.option_choices.some((c) => c.id === o)).forEach((o) => parts.push(cName(choiceOf(o)))));
+      return product(keyId(k)).name + ` (${parts.join(", ")})`;
+    }
+  }
   const cnt = new Map(); keyOpts(k).forEach((c) => cnt.set(c, (cnt.get(c) || 0) + 1));
   const n = [...cnt].map(([c, q]) => { const ch = choiceOf(c); return ch ? (q > 1 || isPickChoice(c) ? `${q} ${cName(ch)}` : cName(ch)) : null; }).filter(Boolean);
   return product(keyId(k)).name + (n.length ? ` (${n.join(", ")})` : "");
 };
 function isPickChoice(cid) { for (const gs of Object.values(state.opts || {})) for (const g of gs) if (pickN(g) && g.option_choices.some((x) => x.id === cid)) return true; return false; }
 const linePrice = (k) => Number(product(keyId(k)).price) + keyOpts(k).reduce((s, c) => s + Number(choiceOf(c)?.price_delta || 0), 0);
-const cartItems = (keys = [...state.cart.keys()]) => keys.map((k) => ({ product_id: keyId(k), quantity: state.cart.get(k), options: keyOpts(k) }));
+const cartItems = (keys = [...state.cart.keys()]) => keys.map((k) => ({ product_id: keyId(k), quantity: state.cart.get(k), options: apiOpts(k) }));
+// Mientras la API nueva (un endulzante por bebida) no esté publicada, en pruebas se cotiza con uno solo
+function apiOpts(k) {
+  const o = keyOpts(k); if (!window.TBS_PRUEBAS) return o;
+  const gs = groupsOf(keyId(k)), dg = gs.find((g) => perGroup(g, gs)); if (!dg) return o;
+  let first = true; return o.filter((x) => !dg.option_choices.some((c) => c.id === x) || (first && !(first = false)));
+}
 const product = (id) => state.products.find((p) => p.id === id);
 const rawSubtotal = () => [...state.cart].reduce((s, [k, q]) => s + linePrice(k) * q, 0);
 // Complemento a precio especial (misma regla que la API): si el resto del pedido suma al menos addon_min,
@@ -971,14 +1127,20 @@ function openPicker(p) {
   const gs = groupsOf(p.id);
   const box = $("#optModal");
   const qc = {}; // grupos por cantidad: { grupo: { opción: unidades } }
+  const sw = {}; // endulzante por bebida: { "grupo:opción#n": opción de endulzante }
   box.querySelector(".opt-title").textContent = p.name;
-  box.querySelector(".opt-body").innerHTML = gs.map((g) => {
+  // Al elegir (Boris, 14 dic): sabores y bebidas de la MENOS vendida a la más vendida, para mover las que menos salen
+  const prodOf = (c) => { const n = cName(c).toLowerCase(); return state.products.find((p) => p.name.toLowerCase() === n || p.name.toLowerCase().startsWith(n + " (")); };
+  const byLow = (g) => g.option_choices.some((c) => prodOf(c)) ? [...g.option_choices].sort((x, y) => sold(prodOf(x) || {}) - sold(prodOf(y) || {})) : g.option_choices;
+  box.querySelector(".opt-body").innerHTML = gs.map((g0) => {
+    const g = { ...g0, option_choices: byLow(g0) };
     if (pickN(g)) {
       qc[g.id] = {};
       return `<fieldset class="optgroup qgroup" data-g="${g.id}"><legend>Elige tus ${pickN(g)} ${esc(g.name.toLowerCase())}</legend>
       <p class="qleft" aria-live="polite"></p>
       ${g.option_choices.map((c) => `<div class="qrow" data-c="${c.id}"><span class="qn"><b>${esc(cName(c))}</b>${cHint(c) ? `<small>${esc(cHint(c))}</small>` : ""}</span><div class="pc-step qstep"><button type="button" data-q="-" aria-label="Quitar una ${esc(cName(c))}">${MINUS}</button><b class="qc">0</b><button type="button" data-q="+" aria-label="Agregar una ${esc(cName(c))}">${PLUS}</button></div></div>`).join("")}</fieldset>`;
     }
+    if (perGroup(g, gs)) return `<fieldset class="optgroup pergroup" data-g="${g.id}" hidden><legend>${esc(g.name)} para cada bebida</legend><div class="per-rows"></div></fieldset>`;
     return `<fieldset class="optgroup" data-g="${g.id}"${g.only_if ? " hidden" : ""}><legend>${esc(g.name)}${g.required ? "" : ' <span class="muted small">(opcional)</span>'}</legend>
     ${g.option_choices.map((c) => `<label class="optchoice"><input type="radio" name="g${g.id}" value="${c.id}"><span>${esc(c.name)}</span>${Number(c.price_delta) > 0 ? `<span class="muted small">+${money(c.price_delta)}</span>` : `<span class="free">${g.option_choices.some((x) => Number(x.price_delta) > 0) ? "Incluido" : "+$0.00"}</span>`}</label>`).join("")}
     ${g.option_choices.every((c) => !Number(c.price_delta)) ? `<p class="freenote">🎁 Cualquier opción, sin recargo adicional.</p>` : ""}</fieldset>`;
@@ -987,6 +1149,9 @@ function openPicker(p) {
   const addTxt = "Agregar al pedido";
   const picked = (g) => (pickN(g) ? 0 : Number(box.querySelector(`input[name="g${g.id}"]:checked`)?.value || 0));
   const qsum = (g) => Object.values(qc[g.id] || {}).reduce((a, b) => a + b, 0);
+  const qOpts = () => gs.filter(pickN).flatMap((g) => g.option_choices.flatMap((c) => Array(qc[g.id]?.[c.id] || 0).fill(c.id)));
+  const pUnits = (g) => perUnits(g, gs, qOpts());
+  const pKey = (g, u) => `${g.id}:${u.c}#${u.i}`;
   // grupos que aplican según lo elegido (el endulzante aparece solo si la bebida lo lleva)
   // lo elegido incluye las unidades de los grupos "elige N" (ej.: las 2 bebidas del pack), igual que en la API
   const live = () => {
@@ -997,7 +1162,7 @@ function openPicker(p) {
   };
   const sync = () => {
     const on = live();
-    let falta = 0;
+    let falta = 0, perMiss = 0;
     gs.forEach((g) => {
       const fs = box.querySelector(`[data-g="${g.id}"]`), show = on.includes(g);
       if (pickN(g)) {
@@ -1010,11 +1175,23 @@ function openPicker(p) {
         });
         return;
       }
+      if (perGroup(g, gs)) {
+        const us = pUnits(g), sig = us.map((u) => pKey(g, u)).join("|"), rows = fs.querySelector(".per-rows");
+        if (rows.dataset.sig !== sig) {
+          rows.dataset.sig = sig;
+          rows.innerHTML = us.map((u) => { const k = pKey(g, u), same = us.filter((x) => x.c === u.c).length > 1; return `<div class="per-row"><b>${esc(cName(choiceOf(u.c)))}${same ? ` ${u.i}` : ""}</b><div class="per-chips">${g.option_choices.map((c) => `<label class="per-chip"><input type="radio" name="${k}" value="${c.id}"${sw[k] === c.id ? " checked" : ""}><span>${esc(cName(c))}</span></label>`).join("")}</div></div>`; }).join("");
+          rows.querySelectorAll("input").forEach((i) => (i.onchange = () => { sw[i.name] = Number(i.value); sync(); }));
+        }
+        const showP = us.length > 0;
+        if (fs.hidden === showP) { fs.hidden = !showP; if (showP) fs.animate?.([{ opacity: 0 }, { opacity: 1 }], 200); }
+        if (g.required) perMiss += us.filter((u) => !sw[pKey(g, u)]).length;
+        return;
+      }
       if (fs.hidden === show) { fs.hidden = !show; if (show) fs.animate?.([{ opacity: 0 }, { opacity: 1 }], 200); }
       if (!show) fs.querySelectorAll("input").forEach((i) => (i.checked = false));
     });
-    add.disabled = falta > 0 || on.some((g) => !pickN(g) && g.required && !picked(g));
-    add.textContent = falta > 0 ? `Elige ${falta} más para agregar` : addTxt;
+    add.disabled = falta > 0 || perMiss > 0 || on.some((g) => !pickN(g) && !perGroup(g, gs) && g.required && !picked(g));
+    add.textContent = falta > 0 ? `Elige ${falta} más para agregar` : perMiss > 0 ? `Elige el endulzante de ${perMiss === 1 ? "1 bebida" : `${perMiss} bebidas`}` : addTxt;
   };
   box.querySelectorAll("input").forEach((i) => (i.onchange = sync));
   box.querySelectorAll(".qrow [data-q]").forEach((b) => (b.onclick = () => {
@@ -1025,6 +1202,7 @@ function openPicker(p) {
   add.onclick = () => {
     const ids = live().flatMap((g) => pickN(g)
       ? g.option_choices.flatMap((c) => Array(qc[g.id][c.id] || 0).fill(c.id))
+      : perGroup(g, gs) ? pUnits(g).map((u) => sw[pKey(g, u)])
       : [picked(g)]).filter(Boolean);
     box.hidden = true;
     changeQty(ids.length ? `${p.id}:${ids.join(".")}` : String(p.id), 1);
@@ -1036,6 +1214,7 @@ function openPicker(p) {
 }
 
 function renderCart() {
+  syncPk();
   const n = [...state.cart.values()].reduce((a, b) => a + b, 0);
   const lines = [...state.cart].map(([k, q]) => {
     const p = product(keyId(k)), left = leftToday(p), nm = lineName(k);
@@ -1101,8 +1280,21 @@ function chooseUpsell() {
   }
   return null;
 }
+function bakerHint() {
+  let no = false; try { no = sessionStorage.getItem("tbs_no_baker") === "1"; } catch {}
+  if (no || state.cart.size !== 1) return null;
+  const [[k, q]] = [...state.cart], p = product(keyId(k));
+  if (q !== 1 || !p || !isCans(p)) return null;
+  const combo = state.products.find((x) => isComboCat(state.cats.find((c) => c.id === x.category_id)) && /baker|lata \+ bebida|favorita/i.test(x.name));
+  return combo ? { k, combo } : null;
+}
 function renderUpsell() {
   const box = $("#upsell"); if (!box) return;
+  const bh = bakerHint();
+  if (bh) {
+    box.innerHTML = `<div class="baker-hint"><p>Con una bebida fría te sale como <b>${esc(bh.combo.name.split("·")[0].trim())}</b> en <b class="tabnum">${money(bh.combo.price)}</b>.</p><button type="button" class="btn small" data-bk="yes">Sumar bebida</button><button type="button" class="bk-no" data-bk="no">No, gracias</button></div>`;
+    return;
+  }
   const pick = state.cart.size ? chooseUpsell() : null;
   if (!pick) { box.innerHTML = ""; return; }
   const p = product(pick.id), deal = pick.rule === "complemento";
@@ -1116,6 +1308,13 @@ function renderUpsell() {
   if (!upsellSeen.has(key)) { upsellSeen.add(key); logUpsell("shown", pick); }
 }
 $("#upsell")?.addEventListener("click", (e) => {
+  const bk = e.target.closest("[data-bk]");
+  if (bk) {
+    const bh = bakerHint(); if (!bh) return;
+    if (bk.dataset.bk === "no") { try { sessionStorage.setItem("tbs_no_baker", "1"); } catch {} renderUpsell(); return; }
+    // cambia la lata suelta por el combo: el cliente elige su lata y su bebida en la ventana del combo
+    changeQty(bh.k, -1); openPicker(bh.combo); return;
+  }
   const b = e.target.closest("[data-up]"); if (!b || !upsellPick) return;
   const id = Number(b.dataset.up); logUpsell("added", upsellPick);
   if (groupsOf(id).length) openPicker(product(id)); else changeQty(String(id), 1);
@@ -1413,8 +1612,19 @@ $("#schedDate").addEventListener("change", fillTimes);
 $("#schedTime").addEventListener("change", renderSummary);
 
 // ---------- mapa ----------
+// Ambiente de pruebas: el mapa de Google no carga fuera de thebakeryside.com, así que se pone una ubicación
+// de prueba (≈ 3 km de la cocina) para poder seguir hasta confirmar y ver la animación.
+function pruebaLoc() {
+  if (!window.TBS_PRUEBAS || state.loc) return;
+  const k = state.cfg.kitchen?.lat ? state.cfg.kitchen : { lat: -2.1700, lng: -79.9000 };
+  state.loc = { lat: Number(k.lat) + 0.022, lng: Number(k.lng) + 0.012 };
+  state.giftLoc = true;
+  setLocLabel("Ubicación de prueba");
+  requestQuote();
+}
 async function setupMap() {
   if (mapCtl) { mapCtl.resize(); return; }
+  if (window.TBS_PRUEBAS) setTimeout(pruebaLoc, 1500);
   const k = state.cfg.kitchen?.lat ? { lat: state.cfg.kitchen.lat, lng: state.cfg.kitchen.lng } : null;
   mapCtl = await createMap($("#map"), {
     start: state.loc, center: k, searchSlot: $("#searchSlot"),
@@ -1486,21 +1696,57 @@ async function saveNewOnes(body) {
   }
   await Promise.all(jobs).catch(() => {});
 }
-function setLocLabel(t) { state.locLabel = t; $("#locLabel").textContent = t; $("#locLabel").classList.add("set"); }
+function setLocLabel(t) {
+  state.locLabel = t; $("#locLabel").textContent = t; $("#locLabel").classList.add("set");
+  // Propuesta 14 dic: la dirección (opcional) se llena sola con lo que dice el mapa, si el cliente no escribió la suya
+  const a = $("#address");
+  if (a && t && t !== "Ubicación marcada en el mapa" && (!a.value.trim() || a.dataset.auto === "1")) { a.value = t; a.dataset.auto = "1"; }
+}
+$("#address")?.addEventListener("input", () => { $("#address").dataset.auto = ""; });
+
 // Al servidor va todo junto para que cocina y motorizado vean ambas cosas
 function fullAddress() {
-  const dir = $("#address").value.trim().slice(0, 130);
+  // si la dirección es la que llenó el mapa, no se repite (ya va como «Ubicación del mapa»)
+  const dir = ($("#address").dataset.auto === "1" ? "" : $("#address").value.trim()).slice(0, 130);
   const loc = state.locLabel && state.locLabel !== "Ubicación marcada en el mapa" ? state.locLabel : "";
   return loc ? (dir + LOC_SEP + loc).slice(0, 200) : dir;
 }
 const splitAddr = (a) => String(a || "").split(LOC_SEP)[0];
+// Propuesta 14 dic: el GPS se toma unos segundos para ser exacto. Muestra la precisión en vivo y un círculo que se achica.
 $("#locateMe").onclick = () => {
   if (!navigator.geolocation) return toast("Tu navegador no permite compartir ubicación. Busca tu dirección o mueve el mapa.");
-  $("#locateMe").disabled = true;
-  navigator.geolocation.getCurrentPosition(
-    (p) => { $("#locateMe").disabled = false; mapCtl?.setView(p.coords.latitude, p.coords.longitude, 18); toast("Ajusta el mapa para que el pin quede en tu puerta."); },
-    () => { $("#locateMe").disabled = false; toast("No pudimos obtener tu ubicación. Busca tu dirección o mueve el mapa."); },
-    { enableHighAccuracy: true, timeout: 12000 },
+  const btn = $("#locateMe"), wrap = $(".map-wrap");
+  btn.disabled = true;
+  let box = $("#gpsBox"); if (!box) { box = document.createElement("div"); box.id = "gpsBox"; box.className = "gps-box"; wrap.after(box); }
+  let ring = $(".gps-ring", wrap); if (!ring) { ring = document.createElement("span"); ring.className = "gps-ring"; ring.setAttribute("aria-hidden", "true"); wrap.append(ring); }
+  const GOOD = 20, MAX_MS = 10000, t0 = Date.now();
+  let best = null, done = false, id = null;
+  const paint = (acc, fin) => {
+    const pct = Math.min(100, Math.round(((Date.now() - t0) / MAX_MS) * 100));
+    ring.style.setProperty("--r", `${Math.max(14, Math.min(130, acc / 0.6))}px`); ring.hidden = !!fin && acc <= GOOD;
+    box.className = `gps-box${fin ? (acc <= GOOD * 1.5 ? " ok" : " meh") : ""}`;
+    box.innerHTML = fin
+      ? (acc <= GOOD * 1.5 ? `<b>✓ Ubicación exacta (± ${Math.round(acc)} m)</b><span>Si el punto no está justo en la puerta, mueve el mapa un poquito.</span>`
+        : `<b>Te ubicamos más o menos (± ${Math.round(acc)} m)</b><span>Mueve el mapa hasta tu puerta para que el trineo llegue directo.</span>`)
+      : `<span class="gps-spin" aria-hidden="true"></span><b>Buscando tu ubicación exacta…</b><span>Precisión: ± ${acc ? Math.round(acc) + " m" : "…"} · se va afinando</span><i class="gps-bar"><i style="width:${pct}%"></i></i>`;
+  };
+  const finish = () => {
+    if (done) return; done = true; if (id != null) navigator.geolocation.clearWatch(id); clearTimeout(timer); btn.disabled = false;
+    if (!best) { box.remove(); ring.hidden = true; toast("No pudimos obtener tu ubicación. Busca tu dirección o mueve el mapa."); return; }
+    state.locAcc = Math.round(best.accuracy); paint(best.accuracy, true);
+    track("gps", { data: { acc: state.locAcc, ms: Date.now() - t0 } });
+  };
+  const timer = setTimeout(finish, MAX_MS);
+  paint(0, false);
+  id = navigator.geolocation.watchPosition(
+    (p) => {
+      if (best && p.coords.accuracy >= best.accuracy) { paint(best.accuracy, false); return; }
+      best = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
+      mapCtl?.setView(best.lat, best.lng, 18); paint(best.accuracy, false);
+      if (best.accuracy <= GOOD && Date.now() - t0 > 2500) finish(); // ya está exacto (le damos al menos 2,5 s)
+    },
+    () => { if (!best) finish(); },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: MAX_MS },
   );
 };
 
@@ -1519,7 +1765,17 @@ function requestQuote() {
       renderQuote(); fillDates(); // las franjas dependen del trayecto real
     } catch (e) {
       if (my !== quoteSeq) return;
-      state.quote = null; $("#quoteBox").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+      state.quote = null;
+      if (window.TBS_PRUEBAS && !/está a ([\d.,]+) km/.test(String(e.message))) {
+        state.quote = { distance_km: 3, delivery_fee: 2.75, promo_fee: 0, welcome_promo_fee: 0, welcome: false, travel_min: 20, eta_if_now: new Date(Date.now() + 50 * 60000).toISOString() };
+        renderQuote(); fillDates(); renderSummary(); return;
+      }
+      const far = String(e.message).match(/está a ([\d.,]+) km/);
+      if (far) {
+        const lines = [...state.cart].map(([k, q]) => `${q} × ${product(keyId(k))?.name || ""}`).join(", ");
+        const w = waLink(state.cfg.whatsapp, `Hola The Bakery Side 🎄 Quiero pedir ${lines} para entregar a ${far[1]} km (${state.locLabel || "mi ubicación"}). ¿Me ayudan con el envío o puedo retirarlo en su taller?`);
+        $("#quoteBox").innerHTML = `<span class="far-box"><b>Estás a ${far[1]} km de nuestro taller</b><span>Hasta allá el trineo no llega con la tarifa de la web. Escríbenos y te decimos el valor real del envío antes de pagar, o coordinamos para que lo retires en nuestro taller.</span>${w ? `<a class="btn small far-wa" href="${esc(w)}" target="_blank" rel="noopener">Consultar por WhatsApp</a>` : ""}</span>`;
+      } else $("#quoteBox").innerHTML = `<span class="err">${esc(e.message)}</span>`;
       if (!OPEN.addr) { OPEN.addr = true; renderRows(); setupMap(); }
       track("error", { data: { msg: `envío: ${String(e.message).slice(0, 120)}` } });
     }
@@ -1615,12 +1871,14 @@ $("#isGift").onchange = (e) => {
   track("regalo", { again: true, data: { on } });
 };
 function giftFromSync() {
-  $("#giftFromTxt").textContent = $("#giftFrom").value.trim() || $("#cName").value.trim() || "ti";
+  // «de parte de Boris»: el primer nombre registrado (o lo que escribió en «cambiar»); «ti» solo si aún no hay nombre
+  const own = ($("#cName").value.trim() || state.acct?.name || state.acct?.full_name || "").split(/\s+/)[0];
+  $("#giftFromTxt").textContent = $("#giftFrom").value.trim() || own || "ti";
   const first = $("#rName").value.trim().split(/\s+/)[0];
   $("#addrTitle").textContent = $("#isGift").checked ? (first ? `¿Dónde lo recibe ${first}?` : "¿Dónde lo recibe?") : "¿Dónde lo entregamos?";
   $("#locateTxt").textContent = $("#isGift").checked ? "Usar mi ubicación" : "Usar mi ubicación actual";
 }
-$("#giftFromChg").onclick = () => { $("#giftFrom").hidden = false; if (!$("#giftFrom").value) $("#giftFrom").value = $("#cName").value.trim(); $("#giftFrom").focus(); };
+$("#giftFromChg").onclick = () => { $("#giftFrom").hidden = false; if (!$("#giftFrom").value) $("#giftFrom").value = $("#giftFromTxt").textContent === "ti" ? "" : $("#giftFromTxt").textContent; $("#giftFrom").focus(); };
 ["cName", "giftFrom", "rName"].forEach((id) => $("#" + id).addEventListener("input", giftFromSync));
 ["cName", "cPhone", "cEmail", "address"].forEach((id) => $("#" + id).addEventListener("change", () => renderRows()));
 
@@ -1629,6 +1887,7 @@ const OPEN = { when: false, addr: false, data: false };
 const PANEL = { whenRow: ["when", "#whenPanel"], addrRow: ["addr", "#addrPanel"], dataRow: ["data", "#dataPanel"] };
 function renderRows() {
   if (!state.cfg || $("#checkout").hidden) return;
+  giftFromSync(); // el nombre puede llegar solo (cuenta o datos guardados) sin que el cliente lo escriba
   const gift = $("#isGift").checked;
   // Entrega: «Lo antes posible» ya elegido, con su hora
   const nowOk = $("#whenNow").checked && !$("#whenNow").disabled && $("#splitChoice").hidden;
@@ -1636,6 +1895,8 @@ function renderRows() {
   if (wc) {
     const r = state.quote?.eta_if_now && state.cfg.open_now ? nowRange() : String($("#nowHint").textContent).replace(/^Llega hoy entre\s*/i, "");
     $("#whenRowV").textContent = `Hoy · ${r}`;
+    // aclara que ya es lo más pronto posible (así nadie toca «Cambiar» buscando que llegue antes)
+    $("#whenRowK").textContent = "Entrega · lo antes posible";
   }
   // Dirección: ya marcada y con envío (no aplica a un regalo sin su dirección)
   const ac = !OPEN.addr && state.loc && $("#address").value.trim() && (!gift || state.giftLoc);
@@ -1687,6 +1948,8 @@ $$('input[name="pay"]').forEach((r) => r.addEventListener("change", () => { trac
 
 // ---------- enviar ----------
 $("#orderForm").addEventListener("submit", async (e) => {
+  // desbloquea el audio con el toque de Pagar (iPhone solo deja sonar si nace de un toque) → la campanita de la animación
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !window.__tbsAC) window.__tbsAC = new AC(); window.__tbsAC?.resume?.(); } catch {}
   e.preventDefault();
   const err = $("#formErr"); err.textContent = "";
   track("enviar", { again: true, value: rawSubtotal() });
@@ -1701,6 +1964,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
   if (gift && !who) return bad("Escribe quién recibe el regalo.", $("#rName"));
   if ((later || split) && !$("#schedTime").value) return bad("Elige un día y una hora de entrega.", $("#schedDate"), "whenRow");
   if (gift && !state.giftLoc) return bad(`Marca en el mapa dónde lo recibe ${who}.`, $("#locateMe"), "addrRow");
+  if (window.TBS_PRUEBAS && !state.loc) { pruebaLoc(); return bad("Pusimos una ubicación de prueba. Espera el envío y toca confirmar otra vez.", null, "addrRow"); }
   if (!state.loc) return bad("Marca tu ubicación en el mapa.", $("#locateMe"), "addrRow");
   if (!state.quote) return bad("Aún no tenemos el costo de envío para esa ubicación.", null, "addrRow");
   if (!$("#address").value.trim()) return bad("Escribe la dirección de entrega.", $("#address"), "addrRow");
@@ -1732,6 +1996,20 @@ $("#orderForm").addEventListener("submit", async (e) => {
   };
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify({ cName: body.customer_name, cPhone: body.customer_phone, cEmail: $("#cEmail").value.trim(), address: $("#address").value.trim(), locLabel: state.locLabel, reference: body.reference, ...state.loc })); } catch {}
 
+  // Ambiente de pruebas: se revisa todo el formulario pero no se crea el pedido (la base es la real)
+  if (window.TBS_PRUEBAS) {
+    err.textContent = ""; console.log("[TBS pruebas] pedido que se enviaría:", body);
+    // muestra la animación que verá el cliente al pagar (en pruebas no se crea el pedido)
+    // y al terminar, lleva solo al estado del pedido (versión de prueba en /pedido?t=demo), como en la web real
+    try {
+      const items = [...state.cart].map(([k, q]) => ({ quantity: q, name: lineName(k), line_total: Math.round((linePrice(k) * q - dealCut(k)) * 100) / 100 }));
+      const fee = shipFee(state.quote, netNow(), true).fee ?? 0, sub = items.reduce((a, i) => a + i.line_total, 0);
+      sessionStorage.setItem("tbs_demo", JSON.stringify({ items, subtotal: sub, delivery_fee: fee, total: Math.round((sub + fee) * 100) / 100, eta: state.quote?.eta_if_now }));
+    } catch {}
+    import("./celebra.js?v=8").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => { location.href = "/pedido?t=demo"; });
+    return;
+  }
+
   const btn = $("#payBtn"); btn.disabled = true; btn.textContent = "Creando tu pedido…";
   try {
     const res = await api("crear", body);
@@ -1754,6 +2032,8 @@ $("#orderForm").addEventListener("submit", async (e) => {
 });
 
 init();
+// precarga la animación y los sonidos para que el «crack» salga al instante
+setTimeout(() => import("./celebra.js?v=8").catch(() => {}), 2500);
 
 // Con una ventana abierta (opciones de un combo, pago, bienvenida) o el carrito abierto en el celular,
 // el fondo no se mueve: solo se desplaza la ventana.

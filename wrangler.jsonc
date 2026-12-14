@@ -11,6 +11,11 @@
     { "pattern": "thebakeryside.com", "custom_domain": true },
     { "pattern": "www.thebakeryside.com", "custom_domain": true }
   ],
+  // Ambiente de pruebas (Worker Previews): cada rama que no es main se publica en su propia dirección.
+  // npx wrangler preview usa este bloque. Las rutas de thebakeryside.com NO aplican a las pruebas.
+  "previews": {
+    "vars": { "AMBIENTE": "pruebas" }
+  },
   "assets": {
     "directory": "./public/",
     "binding": "ASSETS",

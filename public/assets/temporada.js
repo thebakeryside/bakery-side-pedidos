@@ -89,7 +89,7 @@
       return {
         eyebrow: n > 1 && n <= 60 ? n + " días para Navidad" : n === 1 ? "¡Hoy es Nochebuena!" : "Temporada navideña",
         h1: "Navidad hecha a mano, directo a ti",
-        lead: "Regalos dulces, hechos en Guayaquil.",
+        lead: "Postrecitos en lata hechos con cariño, para alguien especial o para consentirte.",
       };
     }
     if (s.act === "fiestas") {
@@ -221,9 +221,17 @@
     }
     setH("#shipStrip > b", "🛷 Envío gratis");
     var strip = $("#shipStrip"), dl = deadline(st, cfg);
-    if (dl && !$(".xmas-deadline")) {
+    // Propuesta 14 dic (v3): etiquetitas de regalo bajo el texto (llega el mismo día, precio y Nochebuena)
+    var lead = $(".hero-b .lead");
+    if (lead && !$(".hb-tags")) {
+      var dlc = dl ? dl.replace(/^\S+\s/, "").replace(/<\/?b>/g, "").replace(" de diciembre", "").replace("Para Nochebuena, pide hasta el", "Nochebuena: pide hasta el") : "";
+      var SL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15h15a3 3 0 0 0 3-3V9"/><path d="M5 15l-1 3h16"/><path d="M6 15V9h9l2 6"/></svg>';
+      var CAN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="15" rx="3"/><path d="M8 3h8v3H8zM6 11h12"/></svg>';
+      var STAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.6 6.1 6.6.6-5 4.4 1.5 6.5L12 16.7 6.3 20.1l1.5-6.5-5-4.4 6.6-.6z"/></svg>';
+      var tag = function (cls, ic, tx) { return '<span class="hb-tag' + cls + '"><i class="hb-hole" aria-hidden="true"></i>' + ic + "<span>" + tx + "</span></span>"; };
+      ($(".hero-b") || lead.parentNode).insertAdjacentHTML("beforeend", '<div class="hb-tags">' + tag("", SL, "Llega el mismo día") + tag(" hb-tag-price", CAN, '<span id="hbPrice">Latitas a domicilio</span>') + (dlc ? tag(" hb-tag-vino", STAR, dlc) : "") + "</div>");
+    } else if (dl && !$(".xmas-deadline") && !lead) {
       var p = document.createElement("p"); p.className = "xmas-deadline"; p.innerHTML = dl;
-      // va dentro de los pasos, como pie (una sola tarjeta en vez de tres franjas)
       if ($(".steps")) $(".steps").appendChild(p); else if (strip) strip.parentNode.insertBefore(p, strip.nextSibling);
     }
     setT("#cartTitle", "Tu bota navideña");

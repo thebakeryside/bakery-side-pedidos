@@ -4,16 +4,58 @@ import { sb, api, $, money, esc, toast, hhmm, when, dayLabel, orderRange, parseB
 const S = (key, normal, vars) => globalThis.TBS_SEASON?.t?.(key, normal, vars) ?? normal;
 const SS = (key, i, normal) => { const v = S(key, null); return Array.isArray(v) && v[i] != null ? v[i] : normal; };
 import { openPayphone } from "./payphone.js";
+import { celebrar, campanita, desbloquearSonido } from "./celebra.js?v=8";
 import { currentUser, loadAccount, signInWithGoogle, STAMPS_TOTAL } from "./account.js";
 
 const token = new URLSearchParams(location.search).get("t") || localStorage.getItem("tbs_ultimo_pedido");
 let cfg = null, timer;
 
+// Ambiente de pruebas: /pedido?t=demo muestra cómo se ve el estado de un pedido recién pagado (con lo que había en la bota)
+const DEMO = token === "demo" && !/(^|\.)thebakeryside\.com$/.test(location.hostname);
+// Avisos cuando el pedido avanza un paso (14 dic): campanita sutil + vibración corta + aviso escrito.
+// El celular solo deja sonar después de un toque: se desbloquea con el primer toque en la página o con «Avísame con sonido».
+const PASOS = ["confirmado", "preparando", "listo", "en_camino", "entregado"];
+const PASO_TXT = { preparando: "Tu pedido ya está en el taller", listo: "Tu pedido está listo", en_camino: "Tu pedido salió en el trineo 🛷", entregado: "¡Tu pedido llegó! Que lo disfrutes 🎄" };
+let lastStatus = null;
+function avisarPaso(st) {
+  campanita(st === "entregado" ? "b" : "paso");
+  try { navigator.vibrate?.(35); } catch {}
+  if (PASO_TXT[st]) toast(PASO_TXT[st]);
+}
+function checkPaso(o) {
+  if (lastStatus && PASOS.indexOf(o.status) > PASOS.indexOf(lastStatus)) avisarPaso(o.status);
+  lastStatus = o.status;
+}
+// Sin botón (Boris, 16:17): el sonido se activa solo con el primer toque en la página (incluido tocar la animación).
+// Los navegadores no dejan sonar nada antes de un toque; esto es lo más cerca de «activado por defecto».
+const unlock = () => { if (desbloquearSonido()) ["click", "touchend", "keydown"].forEach((ev) => removeEventListener(ev, unlock, true)); };
+["click", "touchend", "keydown"].forEach((ev) => addEventListener(ev, unlock, true));
+const sndChip = () => {};
+// Demo (pruebas): el pedido avanza solo cada 8 s para oír los avisos
+let demoIdx = 0;
 async function load() {
+  if (DEMO) {
+    let d = {}; try { d = JSON.parse(sessionStorage.getItem("tbs_demo") || "{}"); } catch {}
+    const now = new Date().toISOString();
+    const st = ["confirmado", "preparando", "en_camino", "entregado"][Math.min(demoIdx, 3)];
+    const o = { code: "BS-PRUEBA", status: st, payment_status: "pagado", paid_at: now, prep_started_at: demoIdx >= 1 ? now : null, picked_at: demoIdx >= 2 ? now : null, delivered_at: demoIdx >= 3 ? now : null, created_at: now, eta: d.eta || new Date(Date.now() + 50 * 60000).toISOString(), eta_window: 30,
+      items: d.items?.length ? d.items : [{ quantity: 1, name: "Tres Leches de Rompope", line_total: 4.5 }], subtotal: d.subtotal ?? 4.5, delivery_fee: d.delivery_fee ?? 2.75, total: d.total ?? 7.25 };
+    render(o); sndChip(); checkPaso(o);
+    clearTimeout(timer);
+    if (demoIdx < 3) timer = setTimeout(() => { demoIdx++; load(); }, 8000);
+    if (!$("#demoBar")) { const b = document.createElement("div"); b.id = "demoBar"; b.textContent = "AMBIENTE DE PRUEBAS · así ve el cliente su pedido después de pagar"; b.style.cssText = "position:sticky;top:0;z-index:50;background:#1C1714;color:#F2C46D;font:600 12px system-ui,sans-serif;text-align:center;padding:8px 10px"; document.body.prepend(b); }
+    return;
+  }
   if (!token) { $("#root").innerHTML = `<p>No encontramos tu pedido. <a href="/">Volver a la tienda</a></p>`; return; }
   const { data, error } = await sb.rpc("track_order", { p_token: token });
   if (error || !data?.length) { $("#root").innerHTML = `<p>No encontramos este pedido. <a href="/">Volver a la tienda</a></p>`; return; }
-  render(data[0]);
+  render(data[0]); sndChip(); checkPaso(data[0]);
+  // Propuesta 14 dic: la primera vez que se ve el pedido ya pagado, animación de «¡Pedido confirmado!»
+  const o = data[0];
+  if (["confirmado", "preparando", "listo", "en_camino"].includes(o.status)) {
+    let seen = false; try { seen = localStorage.getItem(`tbs_celebra_${token}`) === "1"; } catch {}
+    if (!seen) { try { localStorage.setItem(`tbs_celebra_${token}`, "1"); } catch {} let nm = ""; try { nm = JSON.parse(localStorage.getItem("tbs_cliente") || "{}").cName || ""; } catch {} celebrar({ name: nm, code: o.code }); }
+  }
 }
 
 // Mil latitas para compartir (1–23 dic): tarjeta vino con su número de latita, el contador

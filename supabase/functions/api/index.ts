@@ -228,6 +228,23 @@ async function priceCart(items: Item[], addonMin = 0) {
         continue;
       }
       if (g.only_if && !g.only_if.some((c) => chosen.includes(c))) continue; // no aplica a lo elegido
+      // Endulzante por bebida (14 dic): si lo activan unidades de un grupo "por cantidad" (ej.: 2 bebidas del Combo Familiar),
+      // puede venir uno por cada unidad, en el mismo orden. Uno solo sigue valiendo para todas (pedidos manuales y carritos viejos).
+      const trig = g.only_if ? (groups.get(p!.id) ?? []).find((x) => Number(x.pick_total) > 0 && x.option_choices.some((c) => g.only_if!.includes(c.id))) : null;
+      if (trig) {
+        const units = chosen.filter((c) => g.only_if!.includes(c) && trig.option_choices.some((x) => x.id === c));
+        const sws = chosen.filter((c) => g.option_choices.some((x) => x.active && x.id === c));
+        if (sws.length > 1) {
+          if (sws.length !== units.length) fail(`Elige ${g.name.toLowerCase()} para cada bebida de ${p!.name}.`);
+          sws.forEach((sid, i) => {
+            const s = g.option_choices.find((x) => x.id === sid)!, d = trig.option_choices.find((x) => x.id === units[i])!;
+            const sn = String(s.name).split(" · ")[0].toLowerCase(), dn = String(d.name).split(" · ")[0];
+            picked.push({ group: g.name, choice: /^sin\b/.test(sn) ? `${dn} ${sn}` : `${dn} con ${sn}`, choice_id: s.id });
+            delta += Number(s.price_delta);
+          });
+          continue;
+        }
+      }
       const hits = g.option_choices.filter((c) => c.active && chosen.includes(c.id));
       if (hits.length > 1) fail(`Elige solo una opción de ${g.name.toLowerCase()} para ${p!.name}.`);
       if (!hits.length) { if (g.required) fail(`Elige ${g.name.toLowerCase()} para ${p!.name}.`); continue; }
