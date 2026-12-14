@@ -984,3 +984,5 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .item h3 { font-size: 22px; line-height: 1.08; }
 .pk-card > b { font-size: 19px; line-height: 1.08; }
 @media (max-width: 420px) { .item h3 { font-size: 21px; } }
+/* Nombres en negrita (16:43): Cormorant cursiva 700, más fácil de leer */
+.item h3, .pk-card > b, .gf-name { font-weight: 700; }
