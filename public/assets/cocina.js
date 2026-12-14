@@ -524,20 +524,28 @@ function batchCard(b) {
   </article>`;
 }
 
+// Mensajes de WhatsApp de cada paso (Boris, 14 dic): cercanos, muy cortos, en «usted».
+// Si el pedido va por Uber (sin motorizado propio), avisan del PIN de 4 dígitos que Uber manda por SMS
+// a quien recibe y que hay que darle al motorizado. Si es regalo, el SMS le llega a quien recibe.
 function waText(o) {
   const link = `${location.origin}/pedido?t=${o.tracking_token}`;
   const first = o.customer_name.split(" ")[0];
   const r = o.riders?.full_name?.split(" ")[0];
-  const pin = S.pins.get(o.id)?.pin;
+  const pick = o.fulfillment === "pickup", uber = !pick && !o.rider_id;
+  const quien = o.recipient_name && o.recipient_phone ? o.recipient_name.split(" ")[0] : "";
+  const pinTxt = quien
+    ? `A ${quien} le llegará un SMS de Uber con un PIN de 4 dígitos 🔑: debe dárselo al motorizado al recibir.`
+    : `Le llegará un SMS de Uber con un PIN de 4 dígitos 🔑: déselo al motorizado al recibir.`;
+  const cuando = o.scheduled_for ? `Llega ${dayLabel(o.scheduled_for).toLowerCase()} entre ${orderRange(o, win())}.` : `Llega entre ${orderRange(o, win())}.`;
   const msgs = {
-    pendiente_pago: `Hola ${first}, vimos tu pedido ${o.code} en The Bakery Side pero aún no se completó el pago. Puedes pagarlo aquí: ${link}`,
-    por_confirmar: `Hola ${first}, recibimos tu comprobante del pedido ${o.code}. Lo estamos verificando. Seguimiento: ${link}`,
-    confirmado: `Hola ${first}, ¡confirmamos tu pedido ${o.code}! ${o.scheduled_for ? `Lo entregamos ${dayLabel(o.scheduled_for).toLowerCase()} entre ${orderRange(o, win())}.` : `Llega entre ${orderRange(o, win())}.`} Seguimiento: ${link}`,
-    preparando: `Hola ${first}, tu pedido ${o.code} ya se está preparando. Seguimiento: ${link}`,
-    listo: o.fulfillment === "pickup" ? `Hola ${first}, tu pedido ${o.code} ya está listo para retirar en nuestra cocina. Seguimiento: ${link}` : `Hola ${first}, tu pedido ${o.code} está listo y sale en minutos. Seguimiento: ${link}`,
-    en_camino: `Hola ${first}, tu pedido ${o.code} va en camino${r ? ` con ${r}` : ""}. Seguimiento: ${link}`,
-    entregado: `Hola ${first}, gracias por tu pedido ${o.code}. ¡Que lo disfrutes!`,
-    cancelado: `Hola ${first}, tu pedido ${o.code} fue cancelado. Escríbenos si tienes dudas.`,
+    pendiente_pago: `Hola, ${first} 🤍 Su pedido ${o.code} está guardado, solo falta el pago:\n${link}`,
+    por_confirmar: `Hola, ${first} 🤍 Recibimos su comprobante del pedido ${o.code}. Lo revisamos y le confirmamos enseguida.`,
+    confirmado: `¡Pedido confirmado, ${first}! 🎄 ${cuando}${uber ? `\n${pinTxt}` : ""}\nSígalo aquí: ${link}`,
+    preparando: `${first}, ya estamos preparando su pedido con mucho cariño 🧁\n${link}`,
+    listo: pick ? `¡Su pedido ${o.code} está listo para retirar, ${first}! 🤍` : `¡Su pedido está listo, ${first}! 🛵 Sale en minutos.${uber ? `\n${pinTxt}` : ""}`,
+    en_camino: uber ? `¡Va en camino, ${first}! 🛵 Tenga a mano el PIN de Uber (SMS de 4 dígitos)${quien ? ` que le llegó a ${quien}` : ""} para dárselo al motorizado.\n${link}` : `¡Va en camino${r ? ` con ${r}` : ""}, ${first}! 🛵\n${link}`,
+    entregado: `¡Que lo disfrute, ${first}! 🤍 Gracias por elegirnos.\nThe Bakery Side · ¡Qué dulce!`,
+    cancelado: `Hola, ${first}. Su pedido ${o.code} fue cancelado. Cualquier duda, aquí estamos 🤍`,
   };
   return msgs[o.status];
 }
