@@ -947,7 +947,10 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .per-chip span { display: inline-block; padding: 7px 12px; border: 1px solid var(--line, #ccc); border-radius: 999px; font-size: 13.5px; cursor: pointer; background: var(--surface, #fff); }
 .per-chip input:checked + span { background: #1F5C3F; border-color: #1F5C3F; color: #fff; font-weight: 700; }
 .per-chip input:focus-visible + span { outline: 2px solid #1F5C3F; outline-offset: 2px; }
-.item .body .ship-tag { position: relative; left: auto; bottom: auto; align-self: flex-start; width: fit-content; margin: 2px 0 6px; transform: rotate(-2deg); }
+/* En el menú, la etiqueta va junto al precio: «este precio ya incluye el envío» (16:40) */
+.item .foot:has(.ship-tag) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.item .foot .ship-tag { position: relative; left: auto; bottom: auto; transform: rotate(-3deg); padding: 4px 8px 3px 14px; }
+.item .foot .ship-tag span b { font-size: 15px; }
 /* Pagar: que un texto largo (dirección, nombre) nunca ensanche la pantalla (14 dic) */
 .checkout, #orderForm { grid-template-columns: minmax(0, 1fr); }
 .checkout > *, #orderForm > * { min-width: 0; }
