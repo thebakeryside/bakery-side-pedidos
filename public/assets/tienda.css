@@ -837,7 +837,7 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .pk-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
 .pk-head h2, .gifts h2 { margin: 0; font-size: 28px; }
 .pk-all { all: unset; cursor: pointer; font-size: 14px; font-weight: 600; text-decoration: underline; padding: 8px 0; }
-.pk-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; margin: 0 -16px; padding-inline: 16px; scrollbar-width: none; }
+.pk-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; padding-bottom: 4px; margin: 0 -16px; padding-inline: 16px; scrollbar-width: none; }
 .pk-row::-webkit-scrollbar { display: none; }
 .pk-card { flex: 0 0 148px; scroll-snap-align: start; background: #fff; border: 1.5px solid #ECEADB; border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .pk-card.pk-xmas { border-color: #B3202A; }
