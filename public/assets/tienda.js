@@ -1963,7 +1963,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
   if (window.TBS_PRUEBAS) {
     err.textContent = ""; console.log("[TBS pruebas] pedido que se enviaría:", body);
     // muestra la animación que verá el cliente al pagar (en pruebas no se crea el pedido)
-    import("./celebra.js?v=2").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => toast("Prueba lista ✓ En pruebas no se crea el pedido."));
+    import("./celebra.js?v=3").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => toast("Prueba lista ✓ En pruebas no se crea el pedido."));
     return;
   }
 

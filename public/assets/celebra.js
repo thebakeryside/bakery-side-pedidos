@@ -38,7 +38,7 @@ const CHECK = `<svg class="cel-check" viewBox="0 0 64 64" aria-hidden="true"><ci
 const SLED = `<svg class="cel-sled" viewBox="0 0 120 60" aria-hidden="true"><path d="M8 48 h96 a8 8 0 0 0 8 -8" fill="none" stroke="#5E241D" stroke-width="4" stroke-linecap="round"/><path d="M22 48 v-6 M88 48 v-6" stroke="#5E241D" stroke-width="4"/><path d="M14 42 h82 l-8 -22 h-58 z" fill="#B3202A"/><rect x="40" y="6" width="22" height="16" rx="3" fill="#F2C46D"/><rect x="62" y="10" width="16" height="12" rx="3" fill="#3E6B4F"/><path d="M51 6v16M40 14h22" stroke="#B3202A" stroke-width="3"/></svg>`;
 
 // Campanita al confirmar (14 dic): se sintetiza en el navegador (sin archivo), suave y corta.
-// A: dos notas (Do6 → Sol6). B: tres notas (Mi6 → Sol#6 → Si6). En pruebas se elige con ?sonido=b.
+// A: dos notas (Do6 → Sol6). B: tres notas (Mi6 → Sol#6 → Si6), la elegida por Boris (14 dic). ?sonido=a para oír la otra.
 const NOTAS = { a: [[1046.5, 0, 0.9], [1568.0, 0.11, 0.75]], b: [[1318.5, 0, 0.8], [1661.2, 0.07, 0.7], [1975.5, 0.14, 0.65]] };
 export function campanita(cual, delay = 0) {
   try {
@@ -50,7 +50,7 @@ export function campanita(cual, delay = 0) {
     const dl = ctx.createDelay(1); dl.delayTime.value = 0.19; const fb = ctx.createGain(); fb.gain.value = 0.22; const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3200;
     master.connect(ctx.destination); master.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(ctx.destination);
     const t0 = ctx.currentTime + delay + 0.02;
-    for (const [f, at, amp] of NOTAS[cual] || NOTAS.a) {
+    for (const [f, at, amp] of NOTAS[cual] || NOTAS.b) {
       for (const [m, a, tau] of [[1, 1, 0.42], [2, 0.16, 0.22], [3, 0.05, 0.12], [4.2, 0.02, 0.06]]) {
         const o = ctx.createOscillator(), g = ctx.createGain(), s = t0 + at;
         o.type = "sine"; o.frequency.value = f * m;
@@ -78,7 +78,7 @@ export function celebrar({ name = "", code = "", line = "Ya lo estamos preparand
   document.body.append(el);
   try { navigator.vibrate?.([30, 60, 30]); } catch {}
   // suena cuando aparece el check (≈ 1 s)
-  campanita(new URLSearchParams(location.search).get("sonido") === "b" ? "b" : "a", 1.0);
+  campanita(new URLSearchParams(location.search).get("sonido") === "a" ? "a" : "b", 1.0);
   return new Promise((resolve) => {
     let done = false;
     const close = () => { if (done) return; done = true; el.classList.add("out"); setTimeout(() => { el.remove(); resolve(); }, 450); };
