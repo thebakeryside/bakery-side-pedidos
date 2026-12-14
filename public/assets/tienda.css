@@ -816,7 +816,8 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 /* ===== Propuesta 14 dic (celular primero): datos bajo el titular, Mil latitas en franja, más pedidas, regalos,
    sugerencia del Combo Baker, Mz y villa, GPS exacto y aviso amable de más de 26 km ===== */
 .hb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.hb-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; background: var(--crema, #F6F7DE); color: var(--tinta, #1C1714); border-radius: 999px; padding: 6px 11px; line-height: 1.2; }
+.hb-chip { display: inline-block; vertical-align: middle; font-size: 12.5px; font-weight: 500; background: var(--crema, #F6F7DE); color: var(--tinta, #1C1714); border-radius: 999px; padding: 6px 11px; line-height: 1.2; }
+.hb-chip svg { vertical-align: -2px; margin-right: 5px; }
 .hb-chip[hidden] { display: none; }
 .hb-chip-red { background: #F7E7E2; color: #5E241D; }
 .hb-chip-red b { font-weight: 700; }
@@ -831,7 +832,8 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .mil-mini-tx small { font-size: 12.5px; opacity: .9; }
 .mil-mini svg { color: var(--oro); flex: none; }
 
-#homePicks { display: grid; gap: 26px; margin: 22px 0 6px; }
+#homePicks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; margin: 22px 0 6px; min-width: 0; }
+#homePicks > section { min-width: 0; }
 .pk-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
 .pk-head h2, .gifts h2 { margin: 0; font-size: 28px; }
 .pk-all { all: unset; cursor: pointer; font-size: 14px; font-weight: 600; text-decoration: underline; padding: 8px 0; }
