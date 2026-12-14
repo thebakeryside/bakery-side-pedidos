@@ -54,11 +54,11 @@ function addTestCombos() {
   const xmas12 = [{ id: 40, name: "Brownie Mint", price_delta: 0, sort: 1, active: true }, { id: 41, name: "Carlota de Mango", price_delta: 0, sort: 2, active: true }, { id: 42, name: "Tres Leches de Rompope", price_delta: 0, sort: 3, active: true }];
   const base = { category_id: comboCatId, active: true, prep_minutes: 25, lead_hours: 0, allergens: [], promo_days: [], theme: null };
   state.products.push(
-    { ...base, id: 9001, sort: -3, seasonal: true, name: "Regalo listo · lata navideña + Christmas Cocoa", price: 7.49, price_before: 8.00, image_url: "/assets/products/tres-leches-rompope.webp",
+    { ...base, id: 9001, sort: -3, seasonal: true, name: "Regalo listo · lata navideña + Christmas Cocoa", price: 7.50, price_before: 8.00, image_url: "/assets/products/tres-leches-rompope.webp",
       description: "Tu lata navideña favorita con un Christmas Cocoa, con lacito y tarjeta. El amigo secreto, resuelto." },
-    { ...base, id: 9002, sort: -2, seasonal: true, name: "Dúo para regalar · 2 latas", price: 7.99, price_before: 8.50, image_url: "/assets/products/brownie-mint.webp",
+    { ...base, id: 9002, sort: -2, seasonal: true, name: "Dúo para regalar · 2 latas", price: 8.00, price_before: 8.50, image_url: "/assets/products/brownie-mint.webp",
       description: "Dos latas a elección en bolsita de regalo, con lacito y tarjeta con tu mensaje." },
-    { ...base, id: 9003, sort: -1, seasonal: true, name: "Caja oficina · 6 latas", price: 23.99, price_before: 25.50, image_url: "/assets/products/alfajor-dulce-de-leche.webp",
+    { ...base, id: 9003, sort: -1, seasonal: true, name: "Caja oficina · 6 latas", price: 25.00, price_before: 25.50, image_url: "/assets/products/alfajor-dulce-de-leche.webp",
       description: "Seis latas a elección con cucharita y tarjeta. Para el equipo, el intercambio o la reunión de fin de año." },
   );
   state.opts ||= {};
@@ -278,7 +278,7 @@ function renderCats() {
   const fav = false; // Propuesta 14 dic: sin «Favoritos» en el menú (repetía latas); van en «Las más pedidas»
   $("#cats").innerHTML = (bfOn() ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="bf">🔥 ${isL() ? "Lanzamiento" : "Black Friday"}</button>` : cy ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="cy">🔥 Cyber Monday</button>` : "")
     + (fav ? `<button type="button" aria-pressed="${!bf}" data-cat="fav">★ Favoritos</button>` : "")
-    + state.cats.map((c, i) => { const d = isComboCat(c) ? comboDeal(c.id) : 0; if (isComboCat(c) && !bfOn()) return `<button type="button" aria-pressed="false" data-cat="gifts" class="cat-gifts">🎁 Regalos${d ? ` <span class="cat-off">−${d} %</span>` : ""}</button>`; return `<button type="button" aria-pressed="${!bf && !fav && i === 0}" data-cat="${c.id}">${esc(c.name)}${d ? ` <span class="cat-off">−${d} %</span>` : ""}</button>`; }).join("");
+    + state.cats.map((c, i) => { const d = isComboCat(c) ? comboDeal(c.id) : 0; if (isComboCat(c) && !bfOn()) return `<button type="button" aria-pressed="false" data-cat="gifts" class="cat-gifts">🎁 Combos</button>`; return `<button type="button" aria-pressed="${!bf && !fav && i === 0}" data-cat="${c.id}">${esc(c.name)}${d ? ` <span class="cat-off">−${d} %</span>` : ""}</button>`; }).join("");
 }
 const stickyTop = () => $(".topbar").offsetHeight + $("#cats").offsetHeight + 8;
 $("#cats").addEventListener("click", (e) => {
@@ -372,6 +372,7 @@ const isCombo = (p) => isComboCat(state.cats?.find((c) => c.id === p.category_id
 const comboDeal = (catId) => Math.max(0, ...state.products.filter((p) => p.category_id === catId).map((p) => offPct(p)));
 // Favoritos: las 4 latas más vendidas que hoy se pueden pedir (sin dulces por encargo)
 // Envío gratis: productos que solos llegan al mínimo (hasta 6 km). Chocobombs x12 ya lo trae en su foto.
+const shipTagHtml = `<span class="ship-tag" title="Este producto solo ya llega con envío gratis"><i class="st-hole" aria-hidden="true"></i><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 16h15a3 3 0 0 0 3-3M6 16v-5h9l2 5M8 11V8h5v3"/></svg><span>Envío<b>gratis</b></span></span>`;
 const freeShipTag = (p) => { const m = Number(state.cfg?.free_ship?.min) || 0; return m > 0 && Number(p.price) >= m && p.id !== 62 && !/x12/i.test(p.name); };
 const favs = () => state.products.filter((p) => isCans(p) && sold(p) > 0 && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a)).slice(0, 4);
 // "Más pedida": las 2 latas que más se venden
@@ -419,7 +420,7 @@ function itemCard(p) {
   const lead = p.lead_hours ? `<span class="tag">${p.lead_hours < 24 ? "¡Agenda para mañana!" : `Pedir con ${p.lead_hours} h de anticipación`}</span>` : "";
   const stock = p.block_note ? `<span class="tag">${esc(p.block_note)}</span>` : left === 0 ? `<span class="tag">Agotado por hoy · vuelve mañana</span>` : left != null ? `<span class="tag">Quedan ${left} hoy</span>` : "";
   const hint = opts ? `<span class="optnote">Eliges ${listY([...new Set(groupsOf(p.id).map((g) => (pickN(g) ? `tus ${g.name.toLowerCase()}` : g.name.toLowerCase())))])} al agregar</span>` : "";
-  const shipRib = freeShipTag(p) ? `<span class="ship-rib">Envío gratis</span>` : "";
+  const shipRib = freeShipTag(p) ? shipTagHtml : "";
   return `<article class="item${p.seasonal || p.theme ? " seasonal" : ""}${p.theme ? ` theme-${esc(p.theme)}` : ""}${left === 0 ? " soldout" : ""}${q ? " incart-on" : ""}" data-pid="${p.id}"><div class="ph">${img}${shipRib}${wasPrice(p) && !isCombo(p) ? `<span class="cy-rib">−${offPct(p)}%</span>` : ""}${photoCtrl(p, q, left, opts)}</div><div class="body">${p.id === lnPid() ? `<span class="hot-tag">✨ ¡Nuevo!</span>` : topTwo().has(p.id) ? `<span class="hot-tag">★ Más pedida</span>` : ""}<h3>${esc(p.name)}</h3>${servChip(p)}<p>${descHtml(p.description)}</p>${rateRow(p)}${hint}${lead}${promoTag(p)}${stock}<div class="foot"><span class="price">${wasPrice(p) ? `<s class="muted">${money(wasPrice(p))}</s> <b class="deal-price">${money(p.price)}</b>` : money(p.price)}</span>${algRow(p)}</div></div></article>`;
 }
 // Orden del menú: dulces enteros de mayor a menor precio; el resto en orden alfabético (x2, x6, x12 en orden)
@@ -903,8 +904,8 @@ function giftsSection(comboCat) {
   // de menor a mayor precio (Boris, 14 dic)
   const gifts = state.products.filter((p) => p.category_id === comboCat?.id).sort((x, y) => Number(x.price) - Number(y.price) || (x.sort ?? 0) - (y.sort ?? 0));
   if (!gifts.length) return "";
-  const gcard = (p) => `<article class="gf-card"><div class="gf-ph">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="220" height="220" loading="lazy" decoding="async">` : ""}${freeShipTag(p) ? `<span class="ship-rib">Envío gratis</span>` : ""}</div><div class="gf-body"><b>${esc(p.name.split("·")[0].trim())}</b><small>${esc((p.name.split("·")[1] || "").trim() || String(p.description || "").split(/[.,:]/)[0])}</small><span class="gf-foot"><span class="gf-price tabnum">${p.price_before ? `<s>${money(p.price_before)}</s> ` : ""}${money(p.price)}</span>${pkCtrl(p)}</span></div></article>`;
-  return `<section class="gifts" aria-labelledby="cat-gifts"><h3 class="cat-title gf-title" id="cat-gifts">Regalos que llegan bajo el árbol</h3><p class="gf-lead">Listos para regalar: con lacito y una tarjeta con tu mensaje. Si quieres, se lo llevamos directo a quien lo recibe.</p>`
+  const gcard = (p) => `<article class="gf-card"><div class="gf-ph">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="220" height="220" loading="lazy" decoding="async">` : ""}${freeShipTag(p) ? shipTagHtml : ""}</div><div class="gf-body"><b>${esc(p.name.split("·")[0].trim())}</b><small>${esc((p.name.split("·")[1] || "").trim() || String(p.description || "").split(/[.,:]/)[0])}</small><span class="gf-foot"><span class="gf-price tabnum">${p.price_before ? `<s>${money(p.price_before)}</s> ` : ""}${money(p.price)}</span>${pkCtrl(p)}</span></div></article>`;
+  return `<section class="gifts" aria-labelledby="cat-gifts"><h3 class="cat-title gf-title" id="cat-gifts">Combos</h3><p class="gf-lead">Para compartir o para regalar: van con lacito y, si quieres, con una tarjeta con tu mensaje directo a quien lo recibe.</p>`
     + `<div class="pk-row gf-row">${gifts.map(gcard).join("")}</div>`
     + `<button type="button" class="gf-office" data-gf="office"><span>¿Son más de 10 en la oficina?</span><b>Escríbenos y armamos su pedido</b></button></section>`;
 }
@@ -991,6 +992,12 @@ const choiceOf = (cid) => { for (const gs of Object.values(state.opts || {})) fo
 const applies = (g, chosen) => !g.only_if || g.only_if.some((c) => chosen.includes(c));
 // Grupos "por cantidad" (pick_total): se eligen N unidades repartidas entre las opciones; en la clave del carrito cada unidad repite su opción
 const pickN = (g) => (Number(g?.pick_total) > 0 ? Number(g.pick_total) : 0);
+// Endulzante por bebida (Boris, 14 dic): si un grupo condicional depende de un grupo "por cantidad"
+// (ej.: el Combo Familiar con 2 bebidas), se elige uno por cada bebida que lo lleva. En la clave van en el mismo orden que las bebidas.
+const perGroup = (g, gs) => !!g.only_if && gs.some((x) => pickN(x) && x.option_choices.some((c) => g.only_if.includes(c.id)));
+// unidades que necesitan endulzante, en orden: [{ c: opción, i: número de esa bebida }]
+const perUnits = (g, gs, opts) => { const t = gs.find((x) => pickN(x) && x.option_choices.some((c) => g.only_if.includes(c.id))); return opts.filter((o) => g.only_if.includes(o) && t.option_choices.some((c) => c.id === o)).map((o, n, a) => ({ c: o, i: a.slice(0, n + 1).filter((x) => x === o).length })); };
+const sweetTxt = (drink, sw) => { const n = cName(sw).toLowerCase(); return /^sin\b/.test(n) ? `${drink} ${n}` : `${drink} con ${n}`; };
 // "Classic Christmas · cocoa con canela": lo que va antes del " · " es el nombre; lo de después, la pista que se ve al elegir
 const cName = (c) => String(c?.name || "").split(" · ")[0];
 const cHint = (c) => String(c?.name || "").split(" · ").slice(1).join(" · ");
@@ -998,17 +1005,39 @@ function validKey(k) {
   const gs = groupsOf(keyId(k)), opts = keyOpts(k);
   return gs.every((g) => {
     if (pickN(g)) return opts.filter((o) => g.option_choices.some((c) => c.id === o)).length === pickN(g);
+    if (perGroup(g, gs)) { const n = opts.filter((o) => g.option_choices.some((c) => c.id === o)).length; return !g.required || n === perUnits(g, gs, opts).length || n === 1; }
     return !g.required || !applies(g, opts) || g.option_choices.some((c) => opts.includes(c.id));
   });
 }
 const lineName = (k) => {
+  const gs0 = groupsOf(keyId(k)), dg = gs0.find((g) => perGroup(g, gs0)), o0 = keyOpts(k);
+  if (dg) {
+    const sws = o0.filter((o) => dg.option_choices.some((c) => c.id === o)), units = perUnits(dg, gs0, o0);
+    if (sws.length > 1 && sws.length === units.length) {
+      const pair = new Map(units.map((u, i) => [`${u.c}#${u.i}`, sws[i]])), parts = [], seen = new Map();
+      for (const g of gs0) {
+        if (g === dg || !pickN(g)) continue;
+        const run = new Map();
+        o0.filter((o) => g.option_choices.some((c) => c.id === o)).forEach((o) => { seen.set(o, (seen.get(o) || 0) + 1); const sw = pair.get(`${o}#${seen.get(o)}`); const t = sw ? sweetTxt(cName(choiceOf(o)), choiceOf(sw)) : cName(choiceOf(o)); run.set(t, (run.get(t) || 0) + 1); });
+        run.forEach((q, t) => parts.push(`${q} ${t}`));
+      }
+      gs0.filter((g) => !pickN(g) && g !== dg).forEach((g) => o0.filter((o) => g.option_choices.some((c) => c.id === o)).forEach((o) => parts.push(cName(choiceOf(o)))));
+      return product(keyId(k)).name + ` (${parts.join(", ")})`;
+    }
+  }
   const cnt = new Map(); keyOpts(k).forEach((c) => cnt.set(c, (cnt.get(c) || 0) + 1));
   const n = [...cnt].map(([c, q]) => { const ch = choiceOf(c); return ch ? (q > 1 || isPickChoice(c) ? `${q} ${cName(ch)}` : cName(ch)) : null; }).filter(Boolean);
   return product(keyId(k)).name + (n.length ? ` (${n.join(", ")})` : "");
 };
 function isPickChoice(cid) { for (const gs of Object.values(state.opts || {})) for (const g of gs) if (pickN(g) && g.option_choices.some((x) => x.id === cid)) return true; return false; }
 const linePrice = (k) => Number(product(keyId(k)).price) + keyOpts(k).reduce((s, c) => s + Number(choiceOf(c)?.price_delta || 0), 0);
-const cartItems = (keys = [...state.cart.keys()]) => keys.map((k) => ({ product_id: keyId(k), quantity: state.cart.get(k), options: keyOpts(k) }));
+const cartItems = (keys = [...state.cart.keys()]) => keys.map((k) => ({ product_id: keyId(k), quantity: state.cart.get(k), options: apiOpts(k) }));
+// Mientras la API nueva (un endulzante por bebida) no esté publicada, en pruebas se cotiza con uno solo
+function apiOpts(k) {
+  const o = keyOpts(k); if (!window.TBS_PRUEBAS) return o;
+  const gs = groupsOf(keyId(k)), dg = gs.find((g) => perGroup(g, gs)); if (!dg) return o;
+  let first = true; return o.filter((x) => !dg.option_choices.some((c) => c.id === x) || (first && !(first = false)));
+}
 const product = (id) => state.products.find((p) => p.id === id);
 const rawSubtotal = () => [...state.cart].reduce((s, [k, q]) => s + linePrice(k) * q, 0);
 // Complemento a precio especial (misma regla que la API): si el resto del pedido suma al menos addon_min,
@@ -1059,6 +1088,7 @@ function openPicker(p) {
   const gs = groupsOf(p.id);
   const box = $("#optModal");
   const qc = {}; // grupos por cantidad: { grupo: { opción: unidades } }
+  const sw = {}; // endulzante por bebida: { "grupo:opción#n": opción de endulzante }
   box.querySelector(".opt-title").textContent = p.name;
   box.querySelector(".opt-body").innerHTML = gs.map((g) => {
     if (pickN(g)) {
@@ -1067,6 +1097,7 @@ function openPicker(p) {
       <p class="qleft" aria-live="polite"></p>
       ${g.option_choices.map((c) => `<div class="qrow" data-c="${c.id}"><span class="qn"><b>${esc(cName(c))}</b>${cHint(c) ? `<small>${esc(cHint(c))}</small>` : ""}</span><div class="pc-step qstep"><button type="button" data-q="-" aria-label="Quitar una ${esc(cName(c))}">${MINUS}</button><b class="qc">0</b><button type="button" data-q="+" aria-label="Agregar una ${esc(cName(c))}">${PLUS}</button></div></div>`).join("")}</fieldset>`;
     }
+    if (perGroup(g, gs)) return `<fieldset class="optgroup pergroup" data-g="${g.id}" hidden><legend>${esc(g.name)} para cada bebida</legend><div class="per-rows"></div></fieldset>`;
     return `<fieldset class="optgroup" data-g="${g.id}"${g.only_if ? " hidden" : ""}><legend>${esc(g.name)}${g.required ? "" : ' <span class="muted small">(opcional)</span>'}</legend>
     ${g.option_choices.map((c) => `<label class="optchoice"><input type="radio" name="g${g.id}" value="${c.id}"><span>${esc(c.name)}</span>${Number(c.price_delta) > 0 ? `<span class="muted small">+${money(c.price_delta)}</span>` : `<span class="free">${g.option_choices.some((x) => Number(x.price_delta) > 0) ? "Incluido" : "+$0.00"}</span>`}</label>`).join("")}
     ${g.option_choices.every((c) => !Number(c.price_delta)) ? `<p class="freenote">🎁 Cualquier opción, sin recargo adicional.</p>` : ""}</fieldset>`;
@@ -1075,6 +1106,9 @@ function openPicker(p) {
   const addTxt = "Agregar al pedido";
   const picked = (g) => (pickN(g) ? 0 : Number(box.querySelector(`input[name="g${g.id}"]:checked`)?.value || 0));
   const qsum = (g) => Object.values(qc[g.id] || {}).reduce((a, b) => a + b, 0);
+  const qOpts = () => gs.filter(pickN).flatMap((g) => g.option_choices.flatMap((c) => Array(qc[g.id]?.[c.id] || 0).fill(c.id)));
+  const pUnits = (g) => perUnits(g, gs, qOpts());
+  const pKey = (g, u) => `${g.id}:${u.c}#${u.i}`;
   // grupos que aplican según lo elegido (el endulzante aparece solo si la bebida lo lleva)
   // lo elegido incluye las unidades de los grupos "elige N" (ej.: las 2 bebidas del pack), igual que en la API
   const live = () => {
@@ -1085,7 +1119,7 @@ function openPicker(p) {
   };
   const sync = () => {
     const on = live();
-    let falta = 0;
+    let falta = 0, perMiss = 0;
     gs.forEach((g) => {
       const fs = box.querySelector(`[data-g="${g.id}"]`), show = on.includes(g);
       if (pickN(g)) {
@@ -1098,11 +1132,23 @@ function openPicker(p) {
         });
         return;
       }
+      if (perGroup(g, gs)) {
+        const us = pUnits(g), sig = us.map((u) => pKey(g, u)).join("|"), rows = fs.querySelector(".per-rows");
+        if (rows.dataset.sig !== sig) {
+          rows.dataset.sig = sig;
+          rows.innerHTML = us.map((u) => { const k = pKey(g, u), same = us.filter((x) => x.c === u.c).length > 1; return `<div class="per-row"><b>${esc(cName(choiceOf(u.c)))}${same ? ` ${u.i}` : ""}</b><div class="per-chips">${g.option_choices.map((c) => `<label class="per-chip"><input type="radio" name="${k}" value="${c.id}"${sw[k] === c.id ? " checked" : ""}><span>${esc(cName(c))}</span></label>`).join("")}</div></div>`; }).join("");
+          rows.querySelectorAll("input").forEach((i) => (i.onchange = () => { sw[i.name] = Number(i.value); sync(); }));
+        }
+        const showP = us.length > 0;
+        if (fs.hidden === showP) { fs.hidden = !showP; if (showP) fs.animate?.([{ opacity: 0 }, { opacity: 1 }], 200); }
+        if (g.required) perMiss += us.filter((u) => !sw[pKey(g, u)]).length;
+        return;
+      }
       if (fs.hidden === show) { fs.hidden = !show; if (show) fs.animate?.([{ opacity: 0 }, { opacity: 1 }], 200); }
       if (!show) fs.querySelectorAll("input").forEach((i) => (i.checked = false));
     });
-    add.disabled = falta > 0 || on.some((g) => !pickN(g) && g.required && !picked(g));
-    add.textContent = falta > 0 ? `Elige ${falta} más para agregar` : addTxt;
+    add.disabled = falta > 0 || perMiss > 0 || on.some((g) => !pickN(g) && !perGroup(g, gs) && g.required && !picked(g));
+    add.textContent = falta > 0 ? `Elige ${falta} más para agregar` : perMiss > 0 ? `Elige el endulzante de ${perMiss === 1 ? "1 bebida" : `${perMiss} bebidas`}` : addTxt;
   };
   box.querySelectorAll("input").forEach((i) => (i.onchange = sync));
   box.querySelectorAll(".qrow [data-q]").forEach((b) => (b.onclick = () => {
@@ -1113,6 +1159,7 @@ function openPicker(p) {
   add.onclick = () => {
     const ids = live().flatMap((g) => pickN(g)
       ? g.option_choices.flatMap((c) => Array(qc[g.id][c.id] || 0).fill(c.id))
+      : perGroup(g, gs) ? pUnits(g).map((u) => sw[pKey(g, u)])
       : [picked(g)]).filter(Boolean);
     box.hidden = true;
     changeQty(ids.length ? `${p.id}:${ids.join(".")}` : String(p.id), 1);
@@ -1522,8 +1569,19 @@ $("#schedDate").addEventListener("change", fillTimes);
 $("#schedTime").addEventListener("change", renderSummary);
 
 // ---------- mapa ----------
+// Ambiente de pruebas: el mapa de Google no carga fuera de thebakeryside.com, así que se pone una ubicación
+// de prueba (≈ 3 km de la cocina) para poder seguir hasta confirmar y ver la animación.
+function pruebaLoc() {
+  if (!window.TBS_PRUEBAS || state.loc) return;
+  const k = state.cfg.kitchen?.lat ? state.cfg.kitchen : { lat: -2.1700, lng: -79.9000 };
+  state.loc = { lat: Number(k.lat) + 0.022, lng: Number(k.lng) + 0.012 };
+  state.giftLoc = true;
+  setLocLabel("Ubicación de prueba (el mapa no carga en pruebas)");
+  requestQuote();
+}
 async function setupMap() {
   if (mapCtl) { mapCtl.resize(); return; }
+  if (window.TBS_PRUEBAS) setTimeout(pruebaLoc, 1500);
   const k = state.cfg.kitchen?.lat ? { lat: state.cfg.kitchen.lat, lng: state.cfg.kitchen.lng } : null;
   mapCtl = await createMap($("#map"), {
     start: state.loc, center: k, searchSlot: $("#searchSlot"),
@@ -1665,6 +1723,10 @@ function requestQuote() {
     } catch (e) {
       if (my !== quoteSeq) return;
       state.quote = null;
+      if (window.TBS_PRUEBAS && !/está a ([\d.,]+) km/.test(String(e.message))) {
+        state.quote = { distance_km: 3, delivery_fee: 2.75, promo_fee: 0, welcome_promo_fee: 0, welcome: false, travel_min: 20, eta_if_now: new Date(Date.now() + 50 * 60000).toISOString() };
+        renderQuote(); fillDates(); renderSummary(); return;
+      }
       const far = String(e.message).match(/está a ([\d.,]+) km/);
       if (far) {
         const lines = [...state.cart].map(([k, q]) => `${q} × ${product(keyId(k))?.name || ""}`).join(", ");
@@ -1857,6 +1919,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
   if (gift && !who) return bad("Escribe quién recibe el regalo.", $("#rName"));
   if ((later || split) && !$("#schedTime").value) return bad("Elige un día y una hora de entrega.", $("#schedDate"), "whenRow");
   if (gift && !state.giftLoc) return bad(`Marca en el mapa dónde lo recibe ${who}.`, $("#locateMe"), "addrRow");
+  if (window.TBS_PRUEBAS && !state.loc) { pruebaLoc(); return bad("Pusimos una ubicación de prueba. Espera el envío y toca confirmar otra vez.", null, "addrRow"); }
   if (!state.loc) return bad("Marca tu ubicación en el mapa.", $("#locateMe"), "addrRow");
   if (!state.quote) return bad("Aún no tenemos el costo de envío para esa ubicación.", null, "addrRow");
   if (!$("#address").value.trim()) return bad("Escribe la dirección de entrega.", $("#address"), "addrRow");

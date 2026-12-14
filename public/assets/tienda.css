@@ -885,8 +885,6 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 
 /* Etiqueta ENVÍO GRATIS sobre la foto (igual a la de Chocobombs x12) */
 .ph, .gf-ph { position: relative; }
-.ship-rib { position: absolute; left: 8px; top: 8px; z-index: 2; background: #B3202A; color: #fff; font-family: "Bebas Neue", Impact, sans-serif; font-size: 15px; letter-spacing: .5px; line-height: 1; padding: 5px 10px 4px; border-radius: 999px; box-shadow: 0 2px 6px rgb(0 0 0 / .18); }
-.ph .ship-rib ~ .cy-rib { top: 36px; }
 
 .baker-hint { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 10px; background: var(--crema, #F6F7DE); border-radius: 14px; padding: 12px; margin: 10px 0; }
 .baker-hint p { margin: 0; font-size: 13.5px; line-height: 1.4; }
@@ -924,3 +922,28 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .pk-ctrl.on b { min-width: 16px; text-align: center; color: var(--crema, #F6F7DE); font-size: 15px; }
 .pk-card .pk-foot { gap: 6px; }
 .pk-card .pk-ctrl.on .pk-add, .pk-card .pk-ctrl.on .pk-min { width: 34px; }
+
+/* Envío gratis (14 dic, v2): etiqueta de regalo verde que cuelga de un hilito en la esquina de la foto */
+.ship-tag { position: absolute; right: 10px; top: 0; z-index: 2; display: inline-flex; align-items: center; gap: 5px; margin-top: 10px;
+  padding: 6px 9px 5px 16px; background: #1F5C3F; color: #F6F7DE; font-size: 11.5px; font-weight: 700; line-height: 1; letter-spacing: .02em;
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 8px 100%, 0 50%); transform: rotate(6deg); transform-origin: 0 50%;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / .22)); pointer-events: none; }
+.ship-tag::after { content: ""; position: absolute; inset: 2px 2px 2px 9px; border: 1px dashed rgb(246 247 222 / .55); border-radius: 2px; }
+.ship-tag .st-hole { position: absolute; left: 6px; top: 50%; width: 4px; height: 4px; margin-top: -2px; border-radius: 50%; background: #F6F7DE; }
+.ship-tag span { display: flex; flex-direction: column; text-transform: uppercase; font-size: 9px; letter-spacing: .08em; opacity: .9; }
+.ship-tag span b { font-family: "Bebas Neue", Impact, sans-serif; font-weight: 400; font-size: 17px; letter-spacing: .04em; opacity: 1; line-height: .9; }
+.ship-tag svg { flex: none; color: #F2C46D; }
+.ship-tag ~ .cy-rib { top: 56px; }
+.gf-ph { position: relative; }
+
+/* Endulzante por bebida (Combo Familiar) */
+.pergroup legend { margin-bottom: 4px; }
+.per-row { display: grid; gap: 6px; padding: 8px 0; border-top: 1px dashed var(--line, #ddd); }
+.per-row:first-child { border-top: 0; }
+.per-row > b { font-size: 14px; }
+.per-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.per-chip { position: relative; }
+.per-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.per-chip span { display: inline-block; padding: 7px 12px; border: 1px solid var(--line, #ccc); border-radius: 999px; font-size: 13.5px; cursor: pointer; background: var(--surface, #fff); }
+.per-chip input:checked + span { background: #1F5C3F; border-color: #1F5C3F; color: #fff; font-weight: 700; }
+.per-chip input:focus-visible + span { outline: 2px solid #1F5C3F; outline-offset: 2px; }
