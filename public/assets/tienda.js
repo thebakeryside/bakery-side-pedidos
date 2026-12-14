@@ -1149,7 +1149,11 @@ function openPicker(p) {
   const qc = {}; // grupos por cantidad: { grupo: { opción: unidades } }
   const sw = {}; // endulzante por bebida: { "grupo:opción#n": opción de endulzante }
   box.querySelector(".opt-title").textContent = p.name;
-  box.querySelector(".opt-body").innerHTML = gs.map((g) => {
+  // Al elegir (Boris, 14 dic): sabores y bebidas de la MENOS vendida a la más vendida, para mover las que menos salen
+  const prodOf = (c) => { const n = cName(c).toLowerCase(); return state.products.find((p) => p.name.toLowerCase() === n || p.name.toLowerCase().startsWith(n + " (")); };
+  const byLow = (g) => g.option_choices.some((c) => prodOf(c)) ? [...g.option_choices].sort((x, y) => sold(prodOf(x) || {}) - sold(prodOf(y) || {})) : g.option_choices;
+  box.querySelector(".opt-body").innerHTML = gs.map((g0) => {
+    const g = { ...g0, option_choices: byLow(g0) };
     if (pickN(g)) {
       qc[g.id] = {};
       return `<fieldset class="optgroup qgroup" data-g="${g.id}"><legend>Elige tus ${pickN(g)} ${esc(g.name.toLowerCase())}</legend>
