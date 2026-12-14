@@ -47,27 +47,6 @@ const state = { cfg: null, cats: [], products: [], cart: new Map(), filter: "Tod
 const CART_KEY = "tbs_cart";
 const PROFILE_KEY = "tbs_cliente";
 
-// ---------- Propuesta 14 dic: combos de regalo (en pruebas viven solo aquí; al aprobarlos se crean en Master → Menú) ----------
-function addTestCombos() {
-  const comboCatId = state.products.find((p) => p.id === 65)?.category_id ?? 6;
-  const cans18 = state.opts?.[65]?.find((g) => Number(g.pick_total) === 4);
-  const xmas12 = [{ id: 40, name: "Brownie Mint", price_delta: 0, sort: 1, active: true }, { id: 41, name: "Carlota de Mango", price_delta: 0, sort: 2, active: true }, { id: 42, name: "Tres Leches de Rompope", price_delta: 0, sort: 3, active: true }];
-  const base = { category_id: comboCatId, active: true, prep_minutes: 25, lead_hours: 0, allergens: [], promo_days: [], theme: null };
-  state.products.push(
-    { ...base, id: 9001, sort: -3, seasonal: true, name: "Regalo listo · lata navideña + Christmas Cocoa", price: 7.49, price_before: 8.00, image_url: "/assets/products/tres-leches-rompope.webp",
-      description: "Tu lata navideña favorita con un Christmas Cocoa, con lacito y tarjeta. El amigo secreto, resuelto." },
-    { ...base, id: 9002, sort: -2, seasonal: true, name: "Dúo para regalar · 2 latas", price: 7.99, price_before: 8.50, image_url: "/assets/products/brownie-mint.webp",
-      description: "Dos latas a elección en bolsita de regalo, con lacito y tarjeta con tu mensaje." },
-    { ...base, id: 9003, sort: -1, seasonal: true, name: "Caja para compartir · 6 latas", price: 23.99, price_before: 27.00, image_url: "/assets/products/alfajor-dulce-de-leche.webp",
-      description: "Seis latas a elección con cucharita y tarjeta. Para el equipo, el intercambio o la reunión de fin de año." },
-  );
-  state.opts ||= {};
-  state.opts[9001] = [{ id: 12, name: "Lata navideña", required: true, sort: 1, pick_total: null, only_if: null, option_choices: xmas12 }];
-  if (cans18) {
-    state.opts[9002] = [{ ...cans18, id: 9918, name: "Tus 2 latas", pick_total: 2 }];
-    state.opts[9003] = [{ ...cans18, id: 9919, name: "Tus 6 latas", pick_total: 6 }];
-  }
-}
 // ---------- carga inicial ----------
 async function init() {
   track("visita", { data: { ref: document.referrer ? new URL(document.referrer).hostname : "", utm: new URLSearchParams(location.search).get("utm_source") || "" } });
@@ -100,7 +79,6 @@ async function init() {
     // Categorías "Solo WhatsApp" (ej.: mini latas para clientes cercanos): existen en cocina y en pedidos de WhatsApp, nunca en la tienda
     const waOnly = new Set(cats.data.filter((c) => /^solo whatsapp/i.test(c.name)).map((c) => c.id));
     state.cfg = cfg; state.products = prods.data.filter((p) => forToday(p) && !waOnly.has(p.category_id));
-    if (window.TBS_PRUEBAS) addTestCombos();
     // Las categorías sin productos activos no se muestran (vuelven solas al cargarles productos)
     state.cats = cats.data.filter((c) => state.products.some((p) => p.category_id === c.id));
   } catch (e) {
@@ -933,11 +911,11 @@ function syncPk() {
 const COMBO_UI = {
   38: { tag: "Para ti", title: "Combo Antojo", sub: "Browncheese + bebida a elección", imgs: ["/assets/products/combo-antojo-foto.webp?v=3"] },
   64: { tag: "Para ti", title: "Combo Baker", sub: "1 lata + 1 bebida a elección", imgs: ["/assets/products/combo-baker.webp?v=2"] },
-  9001: { tag: "Para regalar", title: "Regalo listo", sub: "1 lata navideña + Christmas Cocoa", imgs: ["/assets/products/combo-regalo-listo.webp?v=2"] },
-  9002: { tag: "Para regalar", title: "Dúo para regalar", sub: "2 latas a elección", imgs: ["/assets/products/combo-duo-regalar.webp?v=2"] },
+  75: { tag: "Para regalar", title: "Regalo listo", sub: "1 lata navideña + Christmas Cocoa", imgs: ["/assets/products/combo-regalo-listo.webp?v=2"] },
+  76: { tag: "Para regalar", title: "Dúo para regalar", sub: "2 latas a elección", imgs: ["/assets/products/combo-duo-regalar.webp?v=2"] },
   59: { tag: "Para brindar", title: "Brindis navideño", sub: "Tres Leches de Rompope + Rompope", imgs: ["/assets/products/combo-brindis.webp?v=2"] },
   65: { tag: "Para compartir", title: "Combo Familiar", sub: "4 latas + 2 bebidas a elección", imgs: [31, 2, 6], badge: "4 + 2" },
-  9003: { tag: "Casa u oficina", title: "Caja para compartir", sub: "6 latas a elección, para la familia o el equipo", imgs: [63, 2, 31], badge: "× 6" },
+  77: { tag: "Casa u oficina", title: "Caja para compartir", sub: "6 latas a elección, para la familia o el equipo", imgs: [63, 2, 31], badge: "× 6" },
 };
 function comboUI(p) {
   const u = COMBO_UI[p.id], [nm, rest] = String(p.name).split("·").map((x) => x.trim());
