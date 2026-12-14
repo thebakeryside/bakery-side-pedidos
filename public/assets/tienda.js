@@ -906,12 +906,37 @@ function pkCtrl(p) {
 function syncPk() {
   document.querySelectorAll("[data-pkc]").forEach((el) => { const p = product(Number(el.dataset.pkc)); if (!p) return; const t = document.createElement("template"); t.innerHTML = pkCtrl(p).trim(); el.replaceWith(t.content.firstElementChild); });
 }
+// Combos con la misma presentación (14 dic, 16:25): etiqueta «para quién», nombre corto, qué trae en una línea
+// y foto armada con las fotos de cada producto (sin precios pegados en la imagen). Para un combo nuevo sin entrada aquí:
+// nombre antes de «·», lo de después como «qué trae» y su propia foto.
+const COMBO_UI = {
+  38: { tag: "Para ti", title: "Combo Antojo", sub: "Browncheese + bebida a elección", imgs: [8, 5] },
+  64: { tag: "Para ti", title: "Combo Baker", sub: "1 lata + 1 bebida a elección", imgs: [2, 6] },
+  9001: { tag: "Para regalar", title: "Regalo listo", sub: "1 lata navideña + Christmas Cocoa", imgs: [53, 55] },
+  9002: { tag: "Para regalar", title: "Dúo para regalar", sub: "2 latas a elección", imgs: [52, 54] },
+  59: { tag: "Para brindar", title: "Brindis navideño", sub: "Tres Leches de Rompope + Rompope", imgs: [53, 56] },
+  65: { tag: "Para compartir", title: "Combo Familiar", sub: "4 latas + 2 bebidas a elección", imgs: [31, 2, 6], badge: "4 + 2" },
+  9003: { tag: "Para la oficina", title: "Caja oficina", sub: "6 latas a elección", imgs: [63, 2, 31], badge: "× 6" },
+};
+function comboUI(p) {
+  const u = COMBO_UI[p.id], [nm, rest] = String(p.name).split("·").map((x) => x.trim());
+  const imgs = (u?.imgs || []).map((id) => product(id)?.image_url).filter(Boolean);
+  const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : "";
+  return { tag: u?.tag || "Combo", title: u?.title || nm, sub: u?.sub || cap(rest || String(p.description || "").split(/[.:]/)[0]), badge: u?.badge || "", imgs: imgs.length ? imgs : [p.image_url].filter(Boolean) };
+}
 // «Regalos que llegan bajo el árbol»: los combos, en el lugar de la sección Combos del menú (tarjetas grandes con foto)
 function giftsSection(comboCat) {
   // de menor a mayor precio (Boris, 14 dic)
   const gifts = state.products.filter((p) => p.category_id === comboCat?.id).sort((x, y) => Number(x.price) - Number(y.price) || (x.sort ?? 0) - (y.sort ?? 0));
   if (!gifts.length) return "";
-  const gcard = (p) => `<article class="gf-card"><div class="gf-ph">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="220" height="220" loading="lazy" decoding="async">` : ""}${freeShipTag(p) ? shipTagHtml : ""}</div><div class="gf-body"><b>${esc(p.name.split("·")[0].trim())}</b><small>${esc((p.name.split("·")[1] || "").trim() || String(p.description || "").split(/[.,:]/)[0])}</small><span class="gf-foot"><span class="gf-price tabnum">${p.price_before ? `<s>${money(p.price_before)}</s> ` : ""}${money(p.price)}</span>${pkCtrl(p)}</span></div></article>`;
+  const gcard = (p) => {
+    const u = comboUI(p), was = Number(p.price_before) > Number(p.price) ? Number(p.price_before) : 0;
+    const pics = u.imgs.map((src, i) => `<img src="${esc(media(src))}" alt="" class="gf-pic gf-pic-${i + 1}" width="150" height="150" decoding="async"${i ? ' loading="lazy"' : ""}>`).join("");
+    return `<article class="gf-card">`
+      + `<div class="gf-ph gf-n${u.imgs.length}">${pics}${u.badge ? `<span class="gf-badge">${esc(u.badge)}</span>` : ""}<span class="gf-tag">${esc(u.tag)}</span>${freeShipTag(p) ? shipTagHtml : ""}</div>`
+      + `<div class="gf-body"><h4 class="gf-name">${esc(u.title)}</h4><p class="gf-sub">${esc(u.sub)}</p>`
+      + `<div class="gf-foot"><div class="gf-price tabnum"><b>${money(p.price)}</b>${was ? `<span><s>${money(was)}</s> · ahorras ${money(was - Number(p.price))}</span>` : ""}</div>${pkCtrl(p)}</div></div></article>`;
+  };
   return `<section class="gifts" aria-labelledby="cat-gifts"><h3 class="cat-title gf-title" id="cat-gifts">Combos</h3><p class="gf-lead">Para compartir o para regalar: van con lacito y, si quieres, con una tarjeta con tu mensaje directo a quien lo recibe.</p>`
     + `<div class="pk-row gf-row">${gifts.map(gcard).join("")}</div>`
     + `<button type="button" class="gf-office" data-gf="office"><span>¿Son más de 10 en la oficina?</span><b>Escríbenos y armamos su pedido</b></button></section>`;
