@@ -89,7 +89,7 @@
       return {
         eyebrow: n > 1 && n <= 60 ? n + " días para Navidad" : n === 1 ? "¡Hoy es Nochebuena!" : "Temporada navideña",
         h1: "Navidad hecha a mano, directo a ti",
-        lead: "Regalos dulces, hechos en Guayaquil.",
+        lead: "Postrecitos en lata hechos con cariño, para alguien especial o para consentirte.",
       };
     }
     if (s.act === "fiestas") {
@@ -221,9 +221,13 @@
     }
     setH("#shipStrip > b", "🛷 Envío gratis");
     var strip = $("#shipStrip"), dl = deadline(st, cfg);
-    if (dl && !$(".xmas-deadline")) {
+    // Propuesta 14 dic: datos cortos bajo el titular (llega el mismo día, precio y fecha límite) en vez del pie de los pasos
+    var lead = $(".hero-b .lead");
+    if (lead && !$(".hb-chips")) {
+      var dlc = dl ? dl.replace(/^\S+\s/, "").replace("Para Nochebuena, pide hasta el", "Nochebuena: pide hasta el") : "";
+      lead.insertAdjacentHTML("afterend", '<div class="hb-chips"><span class="hb-chip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Llega el mismo día</span><span class="hb-chip" id="hbPrice" hidden></span>' + (dlc ? '<span class="hb-chip hb-chip-red">' + dlc + "</span>" : "") + "</div>");
+    } else if (dl && !$(".xmas-deadline") && !lead) {
       var p = document.createElement("p"); p.className = "xmas-deadline"; p.innerHTML = dl;
-      // va dentro de los pasos, como pie (una sola tarjeta en vez de tres franjas)
       if ($(".steps")) $(".steps").appendChild(p); else if (strip) strip.parentNode.insertBefore(p, strip.nextSibling);
     }
     setT("#cartTitle", "Tu bota navideña");

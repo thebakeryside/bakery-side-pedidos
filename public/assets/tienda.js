@@ -96,8 +96,7 @@ async function init() {
   if (fsc.min > 0) {
     const m0 = (n) => Number.isInteger(Number(n)) ? `$${Number(n)}` : moneyEs(n);
     $("#shipStripTxt").textContent = `en pedidos desde ${m0(fsc.min)}`;
-    // el envío gratis va dentro del paso 2 (ahorra una franja en la portada del celular)
-    $("#stFee").innerHTML = `<b class="st-free">gratis</b> desde ${m0(fsc.min)}`;
+    // Propuesta 14 dic: el envío gratis ya no se anuncia en la portada; el paso 2 dice «desde $2» y el gratis se ve en la bota
   }
   try { state.signedIn = Boolean(await currentUser()); } catch {}
   // cuenta del equipo (admin o master): este navegador queda como de prueba para el embudo
@@ -254,7 +253,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#wel
 function renderCats() {
   const cy = !bfOn() && cyberOn() && CYBER.left != null;
   const bf = bfOn() || cy;
-  const fav = favs().length > 0;
+  const fav = false; // Propuesta 14 dic: sin «Favoritos» en el menú (repetía latas); van en «Las más pedidas»
   $("#cats").innerHTML = (bfOn() ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="bf">🔥 ${isL() ? "Lanzamiento" : "Black Friday"}</button>` : cy ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="cy">🔥 Cyber Monday</button>` : "")
     + (fav ? `<button type="button" aria-pressed="${!bf}" data-cat="fav">★ Favoritos</button>` : "")
     + state.cats.map((c, i) => { const d = isComboCat(c) ? comboDeal(c.id) : 0; return `<button type="button" aria-pressed="${!bf && !fav && i === 0}" data-cat="${c.id}">${esc(c.name)}${d ? ` <span class="cat-off">−${d} %</span>` : ""}</button>`; }).join("");
@@ -285,7 +284,7 @@ addEventListener("scroll", () => {
     const line = stickyTop() + 4;
     let cur = null;
     for (const h of $$("#menu .cat-title")) { if (h.getBoundingClientRect().top <= line) cur = h.id.slice(4); }
-    setActiveCat(cur ?? (bfOn() ? "bf" : favs().length ? "fav" : state.cats[0]?.id));
+    setActiveCat(cur ?? (bfOn() ? "bf" : state.cats[0]?.id));
   });
 }, { passive: true });
 
@@ -687,10 +686,22 @@ function milHtml() {
     </div>
     <p class="mil-firma">Con cariño, Ale y Boris 🤍</p></div>`;
 }
+function milMiniHtml() {
+  const d = MIL.d, n = d.sumadas, faltan = 10 - (n % 10), dia = milDia();
+  const sub = dia === "sumando" ? (n ? `Faltan ${faltan} para compartir otra · ver lucecitas` : "Cada 10 latitas, compartimos una") : dia === "hoy" ? "Hoy salimos a compartirlas" : "Mira cómo nos fue";
+  return `<button type="button" class="mil-mini" aria-expanded="false"><b class="mil-mini-n tabnum">${nf(n)}</b><span class="mil-mini-tx"><i>Mil latitas para compartir</i><small>${sub}</small></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+}
 function renderMil() {
   let el = $("#milCard");
   if (!milOn() || !MIL.d) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement("section"); el.id = "milCard"; el.className = "mil"; el.setAttribute("aria-label", "Mil latitas para compartir"); ($("#cyPortada") || $("#bfPortada") || $(".hero-b"))?.after(el); }
+  // Propuesta 14 dic: arriba va como franja; al tocarla se abre la tarjeta de siempre
+  if (MIL.mini !== false) {
+    el.classList.add("mil-is-mini"); el.innerHTML = milMiniHtml(); el.hidden = false;
+    el.querySelector(".mil-mini").onclick = () => { MIL.mini = false; renderMil(); };
+    return;
+  }
+  el.classList.remove("mil-is-mini");
   const open = el.querySelector("details")?.open;
   el.innerHTML = milHtml(); el.hidden = false;
   if (open) el.querySelector("details").open = true;
@@ -831,13 +842,43 @@ function updateCard(id) {
   else if (!rate && freshRate) el.querySelector(".body > p")?.after(freshRate);
   }
 }
+// ---------- Propuesta 14 dic: «Las más pedidas» y «Regalos que llegan bajo el árbol» (antes de los pasos) ----------
+function renderPicks() {
+  if (!$(".steps") || bfOn()) return;
+  let el = $("#homePicks");
+  if (!el) { el = document.createElement("div"); el.id = "homePicks"; $(".steps").before(el); }
+  const top = favs().slice(0, 4), cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
+  const fam = state.products.find((p) => p.category_id === comboCat?.id && /4 latas/i.test(p.name));
+  const minCan = Math.min(...state.products.filter(isCans).map((p) => Number(p.price)).filter((x) => x > 0));
+  const pr = (n) => `$${Number(n).toFixed(2).replace(".", ",").replace(",00", "")}`;
+  if (Number.isFinite(minCan) && $("#hbPrice")) { $("#hbPrice").textContent = `Latas desde ${pr(minCan)}`; $("#hbPrice").hidden = false; }
+  const card = (p) => `<div class="pk-card${p.seasonal ? " pk-xmas" : ""}">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" loading="lazy" width="140" height="140">` : `<span class="pk-ph"></span>`}<b>${esc(p.name)}</b><span class="pk-foot"><span class="pk-price tabnum">${money(p.price)}</span><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span></div>`;
+  const tile = (t, s, a) => `<button type="button" class="gf-tile" data-gf="${a}"><span class="gf-stripe" aria-hidden="true"></span><b>${t}</b><small>${s}</small></button>`;
+  el.innerHTML = (top.length ? `<section class="picks" aria-labelledby="pkT"><div class="pk-head"><h2 id="pkT" class="display">Las más pedidas</h2><button type="button" class="pk-all" data-gf="menu">Ver todo</button></div><div class="pk-row">${top.map(card).join("")}</div></section>` : "")
+    + `<section class="gifts" aria-labelledby="gfT"><h2 id="gfT" class="display">Regalos que llegan bajo el árbol</h2><p class="gf-lead">Con moño y una tarjeta con tu mensaje. Si quieres, directo a quien lo recibe.</p><div class="gf-grid">`
+    + tile("Amigo secreto", Number.isFinite(minCan) ? `Desde ${pr(minCan)}` : "Una latita con moño", "cans")
+    + tile("Para la oficina", "Escríbenos cuántos son", "office")
+    + (fam ? tile("Para compartir", `${/4 latas \+ 2 bebidas/i.test(fam.name) ? "4 latas + 2 bebidas · " : ""}${pr(fam.price)}`, "fam") : "")
+    + tile("Navidad en lata", "Edición navideña", "xmas")
+    + `</div></section>`;
+}
+document.addEventListener("click", (e) => {
+  const a = e.target.closest("#homePicks [data-pk], #homePicks [data-gf]"); if (!a) return;
+  const go = (id) => { const sec = document.getElementById(`cat-${id}`); if (!sec) return; spyLock = Date.now() + 700; setActiveCat(String(id)); scrollTo({ top: sec.getBoundingClientRect().top + scrollY - stickyTop(), behavior: "smooth" }); };
+  if (a.dataset.pk) { const id = Number(a.dataset.pk); if (groupsOf(id).length) openPicker(product(id)); else changeQty(String(id), 1); return; }
+  const g = a.dataset.gf, cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
+  if (g === "cans" || g === "xmas" || g === "menu") return go((g === "menu" ? state.cats[0] : cans || state.cats[0])?.id);
+  if (g === "fam") { const fam = state.products.find((p) => p.category_id === comboCat?.id && /4 latas/i.test(p.name)); if (fam) return groupsOf(fam.id).length ? openPicker(fam) : changeQty(String(fam.id), 1); return go(comboCat?.id); }
+  if (g === "office") { const w = waLink(state.cfg.whatsapp, "Hola The Bakery Side 🎄 Quiero un pedido para la oficina. Somos ___ personas y lo necesitamos para el día ___."); if (w) window.open(w, "_blank", "noopener"); }
+});
 function renderMenu() {
+  renderPicks();
   const bf = bfOn();
   const groups = state.cats
     .map((c) => ({ c, items: state.products.filter((p) => p.category_id === c.id && !(bf && p.id === BF.pid)).sort(menuOrder(c)) }))
     .filter((g) => g.items.length || !bf || g.c.id !== bfProduct()?.category_id);
   if (bf) { clearTimeout(bfAnim); bfShown = null; }
-  const fv = favs();
+  const fv = [];
   const favHtml = fv.length ? `<h3 class="cat-title" id="cat-fav">Favoritos</h3><div class="menu-grid fav-grid">${fv.map(itemCard).join("")}</div>` : "";
   $("#menu").innerHTML = (bf ? bfSection() : cySection()) + favHtml + (groups.length
     ? groups.map((g) => { const d = isComboCat(g.c) ? comboDeal(g.c.id) : 0; return `<h3 class="cat-title${d ? " deal-title" : ""}" id="cat-${g.c.id}">${esc(g.c.name)}${d ? `<span class="cat-deal">Ahorra hasta ${d} %</span>` : ""}</h3>${g.items.length
@@ -1101,8 +1142,21 @@ function chooseUpsell() {
   }
   return null;
 }
+function bakerHint() {
+  let no = false; try { no = sessionStorage.getItem("tbs_no_baker") === "1"; } catch {}
+  if (no || state.cart.size !== 1) return null;
+  const [[k, q]] = [...state.cart], p = product(keyId(k));
+  if (q !== 1 || !p || !isCans(p)) return null;
+  const combo = state.products.find((x) => isComboCat(state.cats.find((c) => c.id === x.category_id)) && /baker|lata \+ bebida|favorita/i.test(x.name));
+  return combo ? { k, combo } : null;
+}
 function renderUpsell() {
   const box = $("#upsell"); if (!box) return;
+  const bh = bakerHint();
+  if (bh) {
+    box.innerHTML = `<div class="baker-hint"><p>Con una bebida fría te sale como <b>${esc(bh.combo.name.split("·")[0].trim())}</b> en <b class="tabnum">${money(bh.combo.price)}</b>.</p><button type="button" class="btn small" data-bk="yes">Sumar bebida</button><button type="button" class="bk-no" data-bk="no">No, gracias</button></div>`;
+    return;
+  }
   const pick = state.cart.size ? chooseUpsell() : null;
   if (!pick) { box.innerHTML = ""; return; }
   const p = product(pick.id), deal = pick.rule === "complemento";
@@ -1116,6 +1170,13 @@ function renderUpsell() {
   if (!upsellSeen.has(key)) { upsellSeen.add(key); logUpsell("shown", pick); }
 }
 $("#upsell")?.addEventListener("click", (e) => {
+  const bk = e.target.closest("[data-bk]");
+  if (bk) {
+    const bh = bakerHint(); if (!bh) return;
+    if (bk.dataset.bk === "no") { try { sessionStorage.setItem("tbs_no_baker", "1"); } catch {} renderUpsell(); return; }
+    // cambia la lata suelta por el combo: el cliente elige su lata y su bebida en la ventana del combo
+    changeQty(bh.k, -1); openPicker(bh.combo); return;
+  }
   const b = e.target.closest("[data-up]"); if (!b || !upsellPick) return;
   const id = Number(b.dataset.up); logUpsell("added", upsellPick);
   if (groupsOf(id).length) openPicker(product(id)); else changeQty(String(id), 1);
@@ -1486,21 +1547,60 @@ async function saveNewOnes(body) {
   }
   await Promise.all(jobs).catch(() => {});
 }
-function setLocLabel(t) { state.locLabel = t; $("#locLabel").textContent = t; $("#locLabel").classList.add("set"); }
+function setLocLabel(t) {
+  state.locLabel = t; $("#locLabel").textContent = t; $("#locLabel").classList.add("set");
+  // Propuesta 14 dic: la dirección (opcional) se llena sola con lo que dice el mapa, si el cliente no escribió la suya
+  const a = $("#address");
+  if (a && t && t !== "Ubicación marcada en el mapa" && (!a.value.trim() || a.dataset.auto === "1")) { a.value = t; a.dataset.auto = "1"; }
+}
+$("#address")?.addEventListener("input", () => { $("#address").dataset.auto = ""; });
+const mzVilla = () => {
+  const mz = ($("#mz")?.value || "").trim(), v = ($("#villa")?.value || "").trim();
+  return [mz && (/^mz/i.test(mz) ? mz : `Mz ${mz}`), v && (/^(v|villa|casa|dpto|depto|solar)/i.test(v) ? v : `V ${v}`)].filter(Boolean).join(" ");
+};
 // Al servidor va todo junto para que cocina y motorizado vean ambas cosas
 function fullAddress() {
-  const dir = $("#address").value.trim().slice(0, 130);
+  const auto = $("#address").dataset.auto === "1";
+  const dir = [mzVilla(), auto ? "" : $("#address").value.trim()].filter(Boolean).join(", ").slice(0, 130);
   const loc = state.locLabel && state.locLabel !== "Ubicación marcada en el mapa" ? state.locLabel : "";
   return loc ? (dir + LOC_SEP + loc).slice(0, 200) : dir;
 }
 const splitAddr = (a) => String(a || "").split(LOC_SEP)[0];
+// Propuesta 14 dic: el GPS se toma unos segundos para ser exacto. Muestra la precisión en vivo y un círculo que se achica.
 $("#locateMe").onclick = () => {
   if (!navigator.geolocation) return toast("Tu navegador no permite compartir ubicación. Busca tu dirección o mueve el mapa.");
-  $("#locateMe").disabled = true;
-  navigator.geolocation.getCurrentPosition(
-    (p) => { $("#locateMe").disabled = false; mapCtl?.setView(p.coords.latitude, p.coords.longitude, 18); toast("Ajusta el mapa para que el pin quede en tu puerta."); },
-    () => { $("#locateMe").disabled = false; toast("No pudimos obtener tu ubicación. Busca tu dirección o mueve el mapa."); },
-    { enableHighAccuracy: true, timeout: 12000 },
+  const btn = $("#locateMe"), wrap = $(".map-wrap");
+  btn.disabled = true;
+  let box = $("#gpsBox"); if (!box) { box = document.createElement("div"); box.id = "gpsBox"; box.className = "gps-box"; wrap.after(box); }
+  let ring = $(".gps-ring", wrap); if (!ring) { ring = document.createElement("span"); ring.className = "gps-ring"; ring.setAttribute("aria-hidden", "true"); wrap.append(ring); }
+  const GOOD = 20, MAX_MS = 10000, t0 = Date.now();
+  let best = null, done = false, id = null;
+  const paint = (acc, fin) => {
+    const pct = Math.min(100, Math.round(((Date.now() - t0) / MAX_MS) * 100));
+    ring.style.setProperty("--r", `${Math.max(14, Math.min(130, acc / 0.6))}px`); ring.hidden = !!fin && acc <= GOOD;
+    box.className = `gps-box${fin ? (acc <= GOOD * 1.5 ? " ok" : " meh") : ""}`;
+    box.innerHTML = fin
+      ? (acc <= GOOD * 1.5 ? `<b>✓ Ubicación exacta (± ${Math.round(acc)} m)</b><span>Si el punto no está justo en la puerta, mueve el mapa un poquito.</span>`
+        : `<b>Te ubicamos más o menos (± ${Math.round(acc)} m)</b><span>Mueve el mapa hasta tu puerta para que el trineo llegue directo.</span>`)
+      : `<span class="gps-spin" aria-hidden="true"></span><b>Buscando tu ubicación exacta…</b><span>Precisión: ± ${acc ? Math.round(acc) + " m" : "…"} · se va afinando</span><i class="gps-bar"><i style="width:${pct}%"></i></i>`;
+  };
+  const finish = () => {
+    if (done) return; done = true; if (id != null) navigator.geolocation.clearWatch(id); clearTimeout(timer); btn.disabled = false;
+    if (!best) { box.remove(); ring.hidden = true; toast("No pudimos obtener tu ubicación. Busca tu dirección o mueve el mapa."); return; }
+    state.locAcc = Math.round(best.accuracy); paint(best.accuracy, true);
+    track("gps", { data: { acc: state.locAcc, ms: Date.now() - t0 } });
+  };
+  const timer = setTimeout(finish, MAX_MS);
+  paint(0, false);
+  id = navigator.geolocation.watchPosition(
+    (p) => {
+      if (best && p.coords.accuracy >= best.accuracy) { paint(best.accuracy, false); return; }
+      best = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
+      mapCtl?.setView(best.lat, best.lng, 18); paint(best.accuracy, false);
+      if (best.accuracy <= GOOD && Date.now() - t0 > 2500) finish(); // ya está exacto (le damos al menos 2,5 s)
+    },
+    () => { if (!best) finish(); },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: MAX_MS },
   );
 };
 
@@ -1519,7 +1619,13 @@ function requestQuote() {
       renderQuote(); fillDates(); // las franjas dependen del trayecto real
     } catch (e) {
       if (my !== quoteSeq) return;
-      state.quote = null; $("#quoteBox").innerHTML = `<span class="err">${esc(e.message)}</span>`;
+      state.quote = null;
+      const far = String(e.message).match(/está a ([\d.,]+) km/);
+      if (far) {
+        const lines = [...state.cart].map(([k, q]) => `${q} × ${product(keyId(k))?.name || ""}`).join(", ");
+        const w = waLink(state.cfg.whatsapp, `Hola The Bakery Side 🎄 Quiero pedir ${lines} para entregar a ${far[1]} km (${state.locLabel || "mi ubicación"}). ¿Me ayudan con el envío o puedo retirarlo en su taller?`);
+        $("#quoteBox").innerHTML = `<span class="far-box"><b>Estás a ${far[1]} km de nuestro taller</b><span>Hasta allá el trineo no llega con la tarifa de la web. Escríbenos y te decimos el valor real del envío antes de pagar, o coordinamos para que lo retires en nuestro taller.</span>${w ? `<a class="btn small far-wa" href="${esc(w)}" target="_blank" rel="noopener">Consultar por WhatsApp</a>` : ""}</span>`;
+      } else $("#quoteBox").innerHTML = `<span class="err">${esc(e.message)}</span>`;
       if (!OPEN.addr) { OPEN.addr = true; renderRows(); setupMap(); }
       track("error", { data: { msg: `envío: ${String(e.message).slice(0, 120)}` } });
     }
@@ -1703,7 +1809,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
   if (gift && !state.giftLoc) return bad(`Marca en el mapa dónde lo recibe ${who}.`, $("#locateMe"), "addrRow");
   if (!state.loc) return bad("Marca tu ubicación en el mapa.", $("#locateMe"), "addrRow");
   if (!state.quote) return bad("Aún no tenemos el costo de envío para esa ubicación.", null, "addrRow");
-  if (!$("#address").value.trim()) return bad("Escribe la dirección de entrega.", $("#address"), "addrRow");
+  if (!mzVilla() && !($("#address").value.trim() && $("#address").dataset.auto !== "1")) return bad("Escribe la manzana y villa (o el número de casa o departamento).", $("#mz"), "addrRow");
   if (!$("#cName").value.trim()) return bad("Escribe tu nombre.", $("#cName"), "dataRow");
   if ($("#cPhone").value.replace(/\D/g, "").length < 10) return bad("Escribe tu WhatsApp: 0991234567, o con código de país si es de afuera (+1 305 555 1234).", $("#cPhone"), "dataRow");
   const mail = $("#cEmail").value.trim();

@@ -812,3 +812,68 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .cat-title.deal-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 .cat-title.deal-title::after { order: 1; }
 .cat-deal { order: 2; font-family: var(--body); font-size: 12px; font-weight: 700; letter-spacing: .02em; background: #C68A4E; color: #F6F7DE; padding: 4px 11px; border-radius: 999px; }
+
+/* ===== Propuesta 14 dic (celular primero): datos bajo el titular, Mil latitas en franja, más pedidas, regalos,
+   sugerencia del Combo Baker, Mz y villa, GPS exacto y aviso amable de más de 26 km ===== */
+.hb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.hb-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 500; background: var(--crema, #F6F7DE); color: var(--tinta, #1C1714); border-radius: 999px; padding: 6px 11px; line-height: 1.2; }
+.hb-chip[hidden] { display: none; }
+.hb-chip-red { background: #F7E7E2; color: #5E241D; }
+.hb-chip-red b { font-weight: 700; }
+
+.mil.mil-is-mini { padding: 0; }
+.mil.mil-is-mini::before { inset: 5px; border-radius: 13px; }
+.mil-mini { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 64px; color: #F6F7DE; position: relative; }
+.mil-mini:focus-visible { outline: 2px solid var(--oro); outline-offset: 2px; border-radius: 14px; }
+.mil-mini-n { font-family: "Bebas Neue", Impact, sans-serif; font-weight: 400; font-size: 34px; line-height: 1; color: var(--oro); }
+.mil-mini-tx { flex: 1; display: grid; gap: 2px; line-height: 1.25; }
+.mil-mini-tx i { font-family: var(--serif); font-size: 18px; }
+.mil-mini-tx small { font-size: 12.5px; opacity: .9; }
+.mil-mini svg { color: var(--oro); flex: none; }
+
+#homePicks { display: grid; gap: 26px; margin: 22px 0 6px; }
+.pk-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px; }
+.pk-head h2, .gifts h2 { margin: 0; font-size: 28px; }
+.pk-all { all: unset; cursor: pointer; font-size: 14px; font-weight: 600; text-decoration: underline; padding: 8px 0; }
+.pk-row { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; margin: 0 -16px; padding-inline: 16px; scrollbar-width: none; }
+.pk-row::-webkit-scrollbar { display: none; }
+.pk-card { flex: 0 0 148px; scroll-snap-align: start; background: #fff; border: 1.5px solid #ECEADB; border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.pk-card.pk-xmas { border-color: #B3202A; }
+.pk-card.pk-xmas > b { color: #B3202A; }
+.pk-card img, .pk-ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #F5F5F5; display: block; }
+.pk-card > b { font-size: 14px; line-height: 1.25; min-height: 35px; }
+.pk-foot { display: flex; align-items: center; justify-content: space-between; margin-top: auto; }
+.pk-price { font-family: "Bebas Neue", Impact, sans-serif; font-size: 21px; }
+.pk-add { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--tinta, #1C1714); color: var(--crema, #F6F7DE); font-size: 22px; line-height: 1; cursor: pointer; }
+.gf-lead { margin: 4px 0 12px; font-size: 14px; color: #5B554C; }
+.gf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.gf-tile { all: unset; box-sizing: border-box; cursor: pointer; background: #fff; border: 1px solid #ECEADB; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; min-height: 88px; }
+.gf-tile:focus-visible { outline: 2px solid var(--tinta, #1C1714); outline-offset: 2px; }
+.gf-stripe { height: 8px; background: repeating-linear-gradient(135deg, #B3202A 0 8px, #fff 8px 16px); }
+.gf-tile b { padding: 11px 12px 0; font-size: 15px; }
+.gf-tile small { padding: 3px 12px 12px; font-size: 13px; color: #5B554C; }
+@media (min-width: 900px) { .gf-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } .pk-row { margin: 0; padding-inline: 0; } }
+
+.baker-hint { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 10px; background: var(--crema, #F6F7DE); border-radius: 14px; padding: 12px; margin: 10px 0; }
+.baker-hint p { margin: 0; font-size: 13.5px; line-height: 1.4; }
+.bk-no { all: unset; cursor: pointer; grid-column: 1 / -1; justify-self: end; font-size: 13px; color: #5B554C; text-decoration: underline; padding: 6px 0; }
+
+.mzv { margin-top: 6px; }
+.gps-ring { position: absolute; left: 50%; top: 50%; width: calc(var(--r, 60px) * 2); height: calc(var(--r, 60px) * 2); transform: translate(-50%, -50%); border-radius: 50%; background: rgb(59 111 182 / .16); border: 1.5px dashed #3B6FB6; pointer-events: none; z-index: 1; transition: width .6s ease, height .6s ease; }
+.gps-ring[hidden] { display: none; }
+.gps-box { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; margin-top: 10px; padding: 12px; border-radius: 12px; background: #EEF3FA; font-size: 13.5px; line-height: 1.35; }
+.gps-box b { grid-column: 2; }
+.gps-box > span:not(.gps-spin) { grid-column: 2; color: #3F3A33; }
+.gps-box.ok, .gps-box.meh { grid-template-columns: 1fr; }
+.gps-box.ok b, .gps-box.ok > span, .gps-box.meh b, .gps-box.meh > span { grid-column: 1; }
+.gps-box.ok { background: #E8F3EC; } .gps-box.ok b { color: #1F5C3A; }
+.gps-box.meh { background: #FBF1E3; } .gps-box.meh b { color: #7A4A12; }
+.gps-spin { grid-row: span 2; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #C9D6EA; border-top-color: #3B6FB6; animation: gpsSpin .8s linear infinite; }
+.gps-bar { grid-column: 1 / -1; display: block; height: 5px; border-radius: 999px; background: #D7E1F0; overflow: hidden; margin-top: 6px; }
+.gps-bar i { display: block; height: 100%; background: #3B6FB6; transition: width .5s linear; }
+@keyframes gpsSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .gps-spin { animation: none; } .gps-ring { transition: none; } }
+
+.far-box { display: grid; gap: 6px; text-align: left; font-size: 13.5px; line-height: 1.4; color: var(--tinta, #1C1714); }
+.far-box b { font-size: 15px; }
+.far-wa { justify-self: start; margin-top: 4px; }
