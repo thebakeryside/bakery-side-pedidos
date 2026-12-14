@@ -1766,12 +1766,14 @@ $("#isGift").onchange = (e) => {
   track("regalo", { again: true, data: { on } });
 };
 function giftFromSync() {
-  $("#giftFromTxt").textContent = $("#giftFrom").value.trim() || $("#cName").value.trim() || "ti";
+  // «de parte de Boris»: el primer nombre registrado (o lo que escribió en «cambiar»); «ti» solo si aún no hay nombre
+  const own = ($("#cName").value.trim() || state.acct?.name || state.acct?.full_name || "").split(/\s+/)[0];
+  $("#giftFromTxt").textContent = $("#giftFrom").value.trim() || own || "ti";
   const first = $("#rName").value.trim().split(/\s+/)[0];
   $("#addrTitle").textContent = $("#isGift").checked ? (first ? `¿Dónde lo recibe ${first}?` : "¿Dónde lo recibe?") : "¿Dónde lo entregamos?";
   $("#locateTxt").textContent = $("#isGift").checked ? "Usar mi ubicación" : "Usar mi ubicación actual";
 }
-$("#giftFromChg").onclick = () => { $("#giftFrom").hidden = false; if (!$("#giftFrom").value) $("#giftFrom").value = $("#cName").value.trim(); $("#giftFrom").focus(); };
+$("#giftFromChg").onclick = () => { $("#giftFrom").hidden = false; if (!$("#giftFrom").value) $("#giftFrom").value = $("#giftFromTxt").textContent === "ti" ? "" : $("#giftFromTxt").textContent; $("#giftFrom").focus(); };
 ["cName", "giftFrom", "rName"].forEach((id) => $("#" + id).addEventListener("input", giftFromSync));
 ["cName", "cPhone", "cEmail", "address"].forEach((id) => $("#" + id).addEventListener("change", () => renderRows()));
 
@@ -1780,6 +1782,7 @@ const OPEN = { when: false, addr: false, data: false };
 const PANEL = { whenRow: ["when", "#whenPanel"], addrRow: ["addr", "#addrPanel"], dataRow: ["data", "#dataPanel"] };
 function renderRows() {
   if (!state.cfg || $("#checkout").hidden) return;
+  giftFromSync(); // el nombre puede llegar solo (cuenta o datos guardados) sin que el cliente lo escriba
   const gift = $("#isGift").checked;
   // Entrega: «Lo antes posible» ya elegido, con su hora
   const nowOk = $("#whenNow").checked && !$("#whenNow").disabled && $("#splitChoice").hidden;
