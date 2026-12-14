@@ -895,7 +895,7 @@ function renderPicks() {
   }
   const tl = state.products.find((p) => isCans(p) && /tres leches/i.test(p.name) && leftToday(p) !== 0);
   const ranked = state.products.filter((p) => isCans(p) && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a));
-  const top = [...(tl ? [tl] : []), ...ranked.filter((p) => p !== tl)].slice(0, 6), cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
+  const top = ranked.slice(0, 6), // por ventas reales (Boris, 17:07: ya no Tres Leches primero) cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
   const fam = state.products.find((p) => p.category_id === comboCat?.id && /4 latas/i.test(p.name));
   const minCan = Math.min(...state.products.filter(isCans).map((p) => Number(p.price)).filter((x) => x > 0));
   const pr = (n) => `$${Number(n).toFixed(2).replace(".", ",").replace(",00", "")}`;
@@ -911,7 +911,7 @@ function pkProof(p) {
   const r = n >= 100 ? Math.floor(n / 50) * 50 : Math.floor(n / 10) * 10;
   const pos = [...topTwo()].indexOf(p.id);
   // dos líneas iguales en todas: qué es (negrita) y la cifra
-  const line = (t, c = "") => `<span class="pk-proof${c}"><b>${t}</b><span>+${r} ${isNuevo(p) ? "desde que salió" : "pedidas este mes"}</span></span>`;
+  const line = (t, c = "") => `<span class="pk-proof${c}"><b>${t}</b><span>+${r} ${isNuevo(p) ? "desde que salió" : "este mes"}</span></span>`;
   if (isNuevo(p)) return line("✨ Nueva", " pk-new");
   if (pos >= 0) return line(`#${pos + 1} más pedida`);
   if (p.seasonal) return line("🎄 Favorita navideña", " pk-xm");
