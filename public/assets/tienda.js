@@ -54,11 +54,11 @@ function addTestCombos() {
   const xmas12 = [{ id: 40, name: "Brownie Mint", price_delta: 0, sort: 1, active: true }, { id: 41, name: "Carlota de Mango", price_delta: 0, sort: 2, active: true }, { id: 42, name: "Tres Leches de Rompope", price_delta: 0, sort: 3, active: true }];
   const base = { category_id: comboCatId, active: true, prep_minutes: 25, lead_hours: 0, allergens: [], promo_days: [], theme: null };
   state.products.push(
-    { ...base, id: 9001, sort: -3, seasonal: true, name: "Regalo listo · lata navideña + Christmas Cocoa", price: 7.50, price_before: 8.00, image_url: "/assets/products/tres-leches-rompope.webp",
+    { ...base, id: 9001, sort: -3, seasonal: true, name: "Regalo listo · lata navideña + Christmas Cocoa", price: 7.49, price_before: 8.00, image_url: "/assets/products/tres-leches-rompope.webp",
       description: "Tu lata navideña favorita con un Christmas Cocoa, con lacito y tarjeta. El amigo secreto, resuelto." },
-    { ...base, id: 9002, sort: -2, seasonal: true, name: "Dúo para regalar · 2 latas", price: 8.00, price_before: 8.50, image_url: "/assets/products/brownie-mint.webp",
+    { ...base, id: 9002, sort: -2, seasonal: true, name: "Dúo para regalar · 2 latas", price: 7.99, price_before: 8.50, image_url: "/assets/products/brownie-mint.webp",
       description: "Dos latas a elección en bolsita de regalo, con lacito y tarjeta con tu mensaje." },
-    { ...base, id: 9003, sort: -1, seasonal: true, name: "Caja oficina · 6 latas", price: 25.00, price_before: 25.50, image_url: "/assets/products/alfajor-dulce-de-leche.webp",
+    { ...base, id: 9003, sort: -1, seasonal: true, name: "Caja oficina · 6 latas", price: 23.99, price_before: 25.50, image_url: "/assets/products/alfajor-dulce-de-leche.webp",
       description: "Seis latas a elección con cucharita y tarjeta. Para el equipo, el intercambio o la reunión de fin de año." },
   );
   state.opts ||= {};
