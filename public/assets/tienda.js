@@ -278,7 +278,7 @@ function renderCats() {
   const fav = false; // Propuesta 14 dic: sin «Favoritos» en el menú (repetía latas); van en «Las más pedidas»
   $("#cats").innerHTML = (bfOn() ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="bf">🔥 ${isL() ? "Lanzamiento" : "Black Friday"}</button>` : cy ? `<button type="button" class="cat-bf" aria-pressed="true" data-cat="cy">🔥 Cyber Monday</button>` : "")
     + (fav ? `<button type="button" aria-pressed="${!bf}" data-cat="fav">★ Favoritos</button>` : "")
-    + state.cats.map((c, i) => { const d = isComboCat(c) ? comboDeal(c.id) : 0; return `<button type="button" aria-pressed="${!bf && !fav && i === 0}" data-cat="${c.id}">${esc(c.name)}${d ? ` <span class="cat-off">−${d} %</span>` : ""}</button>`; }).join("");
+    + state.cats.map((c, i) => { const d = isComboCat(c) ? comboDeal(c.id) : 0; if (isComboCat(c) && !bfOn()) return `<button type="button" aria-pressed="false" data-cat="gifts" class="cat-gifts">🎁 Regalos${d ? ` <span class="cat-off">−${d} %</span>` : ""}</button>`; return `<button type="button" aria-pressed="${!bf && !fav && i === 0}" data-cat="${c.id}">${esc(c.name)}${d ? ` <span class="cat-off">−${d} %</span>` : ""}</button>`; }).join("");
 }
 const stickyTop = () => $(".topbar").offsetHeight + $("#cats").offsetHeight + 8;
 $("#cats").addEventListener("click", (e) => {
@@ -879,18 +879,19 @@ function renderPicks() {
   let el = $("#homePicks");
   if (!el) { el = document.createElement("div"); el.id = "homePicks"; $(".steps").before(el); }
   const tl = state.products.find((p) => isCans(p) && /tres leches/i.test(p.name) && leftToday(p) !== 0);
-  const top = [...(tl ? [tl] : []), ...favs().filter((p) => p !== tl)].slice(0, 4), cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
+  const ranked = state.products.filter((p) => isCans(p) && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a));
+  const top = [...(tl ? [tl] : []), ...ranked.filter((p) => p !== tl)].slice(0, 6), cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
   const fam = state.products.find((p) => p.category_id === comboCat?.id && /4 latas/i.test(p.name));
   const minCan = Math.min(...state.products.filter(isCans).map((p) => Number(p.price)).filter((x) => x > 0));
   const pr = (n) => `$${Number(n).toFixed(2).replace(".", ",").replace(",00", "")}`;
   if (Number.isFinite(minCan) && $("#hbPrice")) $("#hbPrice").textContent = `Latitas desde ${pr(minCan)}`;
   const card = (p) => `<div class="pk-card${p.seasonal ? " pk-xmas" : ""}">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="140" height="140" decoding="async">` : `<span class="pk-ph"></span>`}<b>${esc(p.name)}</b><span class="pk-foot"><span class="pk-price tabnum">${money(p.price)}</span><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span></div>`;
-  const gifts = [9001, 9002, 9003].map(product).filter(Boolean)
-    .concat(state.products.filter((p) => p.category_id === comboCat?.id && p.seasonal && ![9001, 9002, 9003].includes(p.id)))
-    .concat(fam ? [fam] : []).concat(state.products.filter((p) => /chocobombs x12/i.test(p.name)));
+  const order = [9001, 9002, 59, 9003, 65];
+  const gifts = state.products.filter((p) => p.category_id === comboCat?.id)
+    .sort((x, y) => ((order.indexOf(x.id) + 1 || 99) - (order.indexOf(y.id) + 1 || 99)) || (y.seasonal ? 1 : 0) - (x.seasonal ? 1 : 0) || (x.sort ?? 0) - (y.sort ?? 0));
   const gcard = (p) => `<article class="gf-card"><div class="gf-ph">${p.image_url ? `<img src="${esc(media(p.image_url))}" alt="" width="220" height="220" decoding="async">` : ""}${freeShipTag(p) || /x12/i.test(p.name) ? `<span class="ship-rib">Envío gratis</span>` : ""}</div><div class="gf-body"><b>${esc(p.name.split("·")[0].trim())}</b><small>${esc((p.name.split("·")[1] || "").trim() || p.description.split(/[.,:]/)[0])}</small><span class="gf-foot"><span class="gf-price tabnum">${p.price_before ? `<s>${money(p.price_before)}</s> ` : ""}${money(p.price)}</span><button type="button" class="pk-add" data-pk="${p.id}" aria-label="Agregar ${esc(p.name)} a la bota">+</button></span></div></article>`;
   el.innerHTML = (top.length ? `<section class="picks" aria-labelledby="pkT"><div class="pk-head"><h2 id="pkT" class="display">Las más pedidas</h2><button type="button" class="pk-all" data-gf="menu">Ver todo</button></div><div class="pk-row">${top.map(card).join("")}</div></section>` : "")
-    + `<section class="gifts" aria-labelledby="gfT"><div class="gf-head"><h2 id="gfT" class="display">Regalos que llegan bajo el árbol</h2><p class="gf-lead">Listos para regalar: con lacito y una tarjeta con tu mensaje. Si quieres, se lo llevamos directo a quien lo recibe.</p></div>`
+    + `<section class="gifts" id="cat-gifts" aria-labelledby="gfT"><div class="gf-head"><h2 id="gfT" class="display">Regalos que llegan bajo el árbol</h2><p class="gf-lead">Listos para regalar: con lacito y una tarjeta con tu mensaje. Si quieres, se lo llevamos directo a quien lo recibe.</p></div>`
     + `<div class="pk-row gf-row">${gifts.map(gcard).join("")}</div>`
     + `<button type="button" class="gf-office" data-gf="office"><span>¿Son más de 10 en la oficina?</span><b>Escríbenos y armamos su pedido</b></button></section>`;
 }
@@ -906,7 +907,7 @@ document.addEventListener("click", (e) => {
 function renderMenu() {
   renderPicks();
   const bf = bfOn();
-  const groups = state.cats
+  const groups = state.cats.filter((c) => !(isComboCat(c) && $("#cat-gifts")))
     .map((c) => ({ c, items: state.products.filter((p) => p.category_id === c.id && !(bf && p.id === BF.pid)).sort(menuOrder(c)) }))
     .filter((g) => g.items.length || !bf || g.c.id !== bfProduct()?.category_id);
   if (bf) { clearTimeout(bfAnim); bfShown = null; }
