@@ -4,7 +4,7 @@ import { sb, api, $, money, esc, toast, hhmm, when, dayLabel, orderRange, parseB
 const S = (key, normal, vars) => globalThis.TBS_SEASON?.t?.(key, normal, vars) ?? normal;
 const SS = (key, i, normal) => { const v = S(key, null); return Array.isArray(v) && v[i] != null ? v[i] : normal; };
 import { openPayphone } from "./payphone.js";
-import { celebrar, campanita, desbloquearSonido } from "./celebra.js?v=6";
+import { celebrar, campanita, desbloquearSonido } from "./celebra.js?v=7";
 import { currentUser, loadAccount, signInWithGoogle, STAMPS_TOTAL } from "./account.js";
 
 const token = new URLSearchParams(location.search).get("t") || localStorage.getItem("tbs_ultimo_pedido");

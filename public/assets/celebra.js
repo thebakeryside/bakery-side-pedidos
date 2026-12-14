@@ -72,21 +72,27 @@ export function campanita(cual, delay = 0) {
     if (own) setTimeout(() => ctx.close?.(), (delay + 3) * 1000);
   } catch {}
 }
-// «Crack» al agregar la Cracked Franuí (14 dic): chocolate que se quiebra. Ruido filtrado en golpecitos muy cortos,
-// un quiebre fuerte y migajitas. Suena al tocar «+» (ese toque deja sonar al navegador).
-export function crack() {
+// «Crack» al agregar la Cracked Franuí (14 dic, v2): quiebre seco de chocolate. Un golpecito de ruido muy corto
+// (filtrado 1,8–9 kHz) + un «toc» que se apaga rápido. B (por defecto) = quiebre + un segundo quiebre chiquito; A = uno solo.
+export function crack(cual) {
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const ctx = window.__tbsAC || (window.__tbsAC = new AC()); ctx.resume?.();
-    const sr = ctx.sampleRate, len = Math.floor(sr * 0.28), buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
-    // [momento (s), fuerza, duración (s)]: un quiebre principal y migajitas
-    const hits = [[0, 1, 0.012], [0.006, 0.7, 0.01], [0.032, 0.45, 0.008], [0.058, 0.3, 0.006], [0.09, 0.22, 0.005], [0.13, 0.14, 0.004], [0.17, 0.09, 0.004]];
-    for (const [t, a, tau] of hits) { const i0 = Math.floor(t * sr); for (let i = 0; i < sr * tau * 6 && i0 + i < len; i++) d[i0 + i] += (Math.random() * 2 - 1) * a * Math.exp(-i / (sr * tau)); }
-    const src = ctx.createBufferSource(); src.buffer = buf;
-    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 900;
-    const bp = ctx.createBiquadFilter(); bp.type = "peaking"; bp.frequency.value = 3200; bp.gain.value = 6; bp.Q.value = 0.9;
-    const g = ctx.createGain(); g.gain.value = 0.32;
-    src.connect(hp); hp.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start();
+    const v = cual || new URLSearchParams(location.search).get("crack") || "b";
+    const hits = v === "a" ? [[0, 1, 2600]] : [[0, 1, 2600], [0.035, 0.45, 3100]];
+    const sr = ctx.sampleRate, len = Math.floor(sr * 0.12), out = ctx.createGain(); out.gain.value = 0.5; out.connect(ctx.destination);
+    const t0 = ctx.currentTime + 0.005;
+    for (const [at, amp, fr] of hits) {
+      const buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.0018));
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 4000; bp.Q.value = 0.5;
+      const gn = ctx.createGain(); gn.gain.value = amp;
+      src.connect(bp); bp.connect(gn); gn.connect(out); src.start(t0 + at);
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = fr;
+      g.gain.setValueAtTime(0.35 * amp, t0 + at); g.gain.setTargetAtTime(0, t0 + at, 0.012);
+      o.connect(g); g.connect(out); o.start(t0 + at); o.stop(t0 + at + 0.1);
+    }
   } catch {}
 }
 export function celebrar({ name = "", code = "", line = "Ya lo estamos preparando con mucho cariño." } = {}) {
