@@ -18,5 +18,16 @@
   }
   if (document.body) put(); else document.addEventListener("DOMContentLoaded", put);
   // ?celebra=1 → muestra la animación de «¡Pedido confirmado!» sin llenar el pedido
-  if (/[?&]celebra=1/.test(location.search)) addEventListener("load", function () { import("/assets/celebra.js").then(function (m) { m.celebrar({ name: "Boris", code: "BS-PRUEBA" }); }); });
+  // ?celebra=1 → botón para ver la animación con sonido (el celular solo deja sonar después de un toque). &sonido=b prueba la otra campanita.
+  if (/[?&]celebra=1/.test(location.search)) addEventListener("load", function () {
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = "▶ Ver la animación con sonido";
+    b.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;border:0;border-radius:999px;padding:14px 22px;background:#1C1714;color:#F6F7DE;font:600 15px system-ui,sans-serif;box-shadow:0 6px 20px rgb(0 0 0 / .25)";
+    b.onclick = function () {
+      try { var AC = window.AudioContext || window.webkitAudioContext; if (AC && !window.__tbsAC) window.__tbsAC = new AC(); window.__tbsAC && window.__tbsAC.resume && window.__tbsAC.resume(); } catch (e) {}
+      b.remove();
+      import("/assets/celebra.js?v=2").then(function (m) { m.celebrar({ name: "Boris", code: "BS-PRUEBA" }).then(function () { document.body.append(b); }); });
+    };
+    document.body.append(b);
+  });
 })();

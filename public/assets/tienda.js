@@ -1911,6 +1911,8 @@ $$('input[name="pay"]').forEach((r) => r.addEventListener("change", () => { trac
 
 // ---------- enviar ----------
 $("#orderForm").addEventListener("submit", async (e) => {
+  // desbloquea el audio con el toque de Pagar (iPhone solo deja sonar si nace de un toque) → la campanita de la animación
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !window.__tbsAC) window.__tbsAC = new AC(); window.__tbsAC?.resume?.(); } catch {}
   e.preventDefault();
   const err = $("#formErr"); err.textContent = "";
   track("enviar", { again: true, value: rawSubtotal() });
@@ -1961,7 +1963,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
   if (window.TBS_PRUEBAS) {
     err.textContent = ""; console.log("[TBS pruebas] pedido que se enviaría:", body);
     // muestra la animación que verá el cliente al pagar (en pruebas no se crea el pedido)
-    import("./celebra.js").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => toast("Prueba lista ✓ En pruebas no se crea el pedido."));
+    import("./celebra.js?v=2").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => toast("Prueba lista ✓ En pruebas no se crea el pedido."));
     return;
   }
 
