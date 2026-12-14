@@ -959,7 +959,7 @@ function giftsSection(comboCat) {
       + `<div class="gf-body"><h4 class="gf-name">${esc(u.title)}</h4><p class="gf-sub">${esc(u.sub)}</p>`
       + `<div class="gf-foot"><div class="gf-price tabnum"><b>${money(p.price)}</b>${was ? `<span><s>${money(was)}</s> · ahorras ${money(was - Number(p.price))}</span>` : ""}</div>${pkCtrl(p)}</div></div></article>`;
   };
-  return `<section class="gifts" aria-labelledby="cat-gifts"><h3 class="cat-title gf-title" id="cat-gifts">Combos</h3><p class="gf-lead">Para compartir o para regalar: van con lacito y, si quieres, con una tarjeta con tu mensaje directo a quien lo recibe.</p>`
+  return `<section class="gifts" aria-labelledby="cat-gifts"><h3 class="cat-title gf-title" id="cat-gifts">Combos</h3><p class="gf-lead">Para disfrutar o compartir: puedes colocarle una tarjetita con tu mensaje directo a quien lo recibe.</p>`
     + `<div class="pk-row gf-row">${gifts.map(gcard).join("")}</div>`
     + `<button type="button" class="gf-office" data-gf="office"><span>¿Son más de 10? Para la casa, la oficina o una reunión</span><b>Escríbenos y armamos tu pedido</b></button></section>`;
 }
