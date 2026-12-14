@@ -1029,6 +1029,11 @@ function changeQty(key, d) {
   if (d > 0 && left != null && qtyOf(id) + d > left) { toast(product(id)?.block_note || (left ? `Solo quedan ${left} hoy` : "Agotado por hoy")); return; }
   if (q <= 0) state.cart.delete(key); else state.cart.set(key, Math.min(q, 50));
   if (d > 0) track("agregar", { data: { id } });
+  // Cracked Franuí: ¡crack! al agregarla (Boris, 17:08)
+  if (d > 0 && /cracked/i.test(product(id)?.name || "")) {
+    try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !window.__tbsAC) window.__tbsAC = new AC(); window.__tbsAC?.resume?.(); } catch {}
+    import("./celebra.js?v=6").then((m) => m.crack()).catch(() => {});
+  }
   try { localStorage.setItem(CART_KEY, JSON.stringify([...state.cart])); } catch {}
   updateCard(id); renderCart(); if (state.loc) requestQuote();
 }
@@ -2016,7 +2021,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
       const fee = shipFee(state.quote, netNow(), true).fee ?? 0, sub = items.reduce((a, i) => a + i.line_total, 0);
       sessionStorage.setItem("tbs_demo", JSON.stringify({ items, subtotal: sub, delivery_fee: fee, total: Math.round((sub + fee) * 100) / 100, eta: state.quote?.eta_if_now }));
     } catch {}
-    import("./celebra.js?v=5").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => { location.href = "/pedido?t=demo"; });
+    import("./celebra.js?v=6").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => { location.href = "/pedido?t=demo"; });
     return;
   }
 
@@ -2042,6 +2047,8 @@ $("#orderForm").addEventListener("submit", async (e) => {
 });
 
 init();
+// precarga la animación y los sonidos para que el «crack» salga al instante
+setTimeout(() => import("./celebra.js?v=6").catch(() => {}), 2500);
 
 // Con una ventana abierta (opciones de un combo, pago, bienvenida) o el carrito abierto en el celular,
 // el fondo no se mueve: solo se desplaza la ventana.

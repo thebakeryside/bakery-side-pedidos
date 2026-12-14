@@ -72,6 +72,23 @@ export function campanita(cual, delay = 0) {
     if (own) setTimeout(() => ctx.close?.(), (delay + 3) * 1000);
   } catch {}
 }
+// «Crack» al agregar la Cracked Franuí (14 dic): chocolate que se quiebra. Ruido filtrado en golpecitos muy cortos,
+// un quiebre fuerte y migajitas. Suena al tocar «+» (ese toque deja sonar al navegador).
+export function crack() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const ctx = window.__tbsAC || (window.__tbsAC = new AC()); ctx.resume?.();
+    const sr = ctx.sampleRate, len = Math.floor(sr * 0.28), buf = ctx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+    // [momento (s), fuerza, duración (s)]: un quiebre principal y migajitas
+    const hits = [[0, 1, 0.012], [0.006, 0.7, 0.01], [0.032, 0.45, 0.008], [0.058, 0.3, 0.006], [0.09, 0.22, 0.005], [0.13, 0.14, 0.004], [0.17, 0.09, 0.004]];
+    for (const [t, a, tau] of hits) { const i0 = Math.floor(t * sr); for (let i = 0; i < sr * tau * 6 && i0 + i < len; i++) d[i0 + i] += (Math.random() * 2 - 1) * a * Math.exp(-i / (sr * tau)); }
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 900;
+    const bp = ctx.createBiquadFilter(); bp.type = "peaking"; bp.frequency.value = 3200; bp.gain.value = 6; bp.Q.value = 0.9;
+    const g = ctx.createGain(); g.gain.value = 0.32;
+    src.connect(hp); hp.connect(bp); bp.connect(g); g.connect(ctx.destination); src.start();
+  } catch {}
+}
 export function celebrar({ name = "", code = "", line = "Ya lo estamos preparando con mucho cariño." } = {}) {
   if (document.querySelector(".cel")) return Promise.resolve();
   if (!document.getElementById("celCss")) { const st = document.createElement("style"); st.id = "celCss"; st.textContent = CSS; document.head.append(st); }
