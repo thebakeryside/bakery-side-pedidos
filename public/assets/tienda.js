@@ -1554,14 +1554,11 @@ function setLocLabel(t) {
   if (a && t && t !== "Ubicación marcada en el mapa" && (!a.value.trim() || a.dataset.auto === "1")) { a.value = t; a.dataset.auto = "1"; }
 }
 $("#address")?.addEventListener("input", () => { $("#address").dataset.auto = ""; });
-const mzVilla = () => {
-  const mz = ($("#mz")?.value || "").trim(), v = ($("#villa")?.value || "").trim();
-  return [mz && (/^mz/i.test(mz) ? mz : `Mz ${mz}`), v && (/^(v|villa|casa|dpto|depto|solar)/i.test(v) ? v : `V ${v}`)].filter(Boolean).join(" ");
-};
+
 // Al servidor va todo junto para que cocina y motorizado vean ambas cosas
 function fullAddress() {
-  const auto = $("#address").dataset.auto === "1";
-  const dir = [mzVilla(), auto ? "" : $("#address").value.trim()].filter(Boolean).join(", ").slice(0, 130);
+  // si la dirección es la que llenó el mapa, no se repite (ya va como «Ubicación del mapa»)
+  const dir = ($("#address").dataset.auto === "1" ? "" : $("#address").value.trim()).slice(0, 130);
   const loc = state.locLabel && state.locLabel !== "Ubicación marcada en el mapa" ? state.locLabel : "";
   return loc ? (dir + LOC_SEP + loc).slice(0, 200) : dir;
 }
@@ -1809,7 +1806,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
   if (gift && !state.giftLoc) return bad(`Marca en el mapa dónde lo recibe ${who}.`, $("#locateMe"), "addrRow");
   if (!state.loc) return bad("Marca tu ubicación en el mapa.", $("#locateMe"), "addrRow");
   if (!state.quote) return bad("Aún no tenemos el costo de envío para esa ubicación.", null, "addrRow");
-  if (!mzVilla() && !($("#address").value.trim() && $("#address").dataset.auto !== "1")) return bad("Escribe la manzana y villa (o el número de casa o departamento).", $("#mz"), "addrRow");
+  if (!$("#address").value.trim()) return bad("Escribe la dirección de entrega.", $("#address"), "addrRow");
   if (!$("#cName").value.trim()) return bad("Escribe tu nombre.", $("#cName"), "dataRow");
   if ($("#cPhone").value.replace(/\D/g, "").length < 10) return bad("Escribe tu WhatsApp: 0991234567, o con código de país si es de afuera (+1 305 555 1234).", $("#cPhone"), "dataRow");
   const mail = $("#cEmail").value.trim();

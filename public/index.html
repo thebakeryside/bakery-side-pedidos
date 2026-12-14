@@ -56,7 +56,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/assets/app.css">
-<link rel="stylesheet" href="/assets/tienda.css?v=45">
+<link rel="stylesheet" href="/assets/tienda.css?v=46">
 <link rel="stylesheet" href="/assets/account.css">
 <!-- Temporada navideña (se activa sola por fecha; ver assets/temporada.js) -->
 <script src="/assets/pruebas.js"></script>
@@ -190,12 +190,8 @@
           <span id="locLabel" class="loc-val">Busca la zona o mueve el mapa</span>
           <span id="quoteBox" class="quote">El envío aparece al marcar la ubicación</span>
         </div>
-        <div class="row2 mzv">
-          <div><label class="f" for="mz">Manzana</label><input class="in" id="mz" autocomplete="off" enterkeyhint="next" placeholder="Mz 63"></div>
-          <div><label class="f" for="villa">Villa / casa / dpto.</label><input class="in" id="villa" autocomplete="off" enterkeyhint="next" placeholder="V 17"></div>
-        </div>
-        <label class="f" for="address">Dirección <span class="hint">(opcional, se llena sola con el mapa)</span></label>
-        <input class="in" id="address" autocomplete="address-line1" enterkeyhint="next" placeholder="Calle, ciudadela o edificio">
+        <label class="f" for="address">Dirección <span class="req" aria-hidden="true">*</span></label>
+        <input class="in" id="address" aria-required="true" autocomplete="address-line1" enterkeyhint="next" placeholder="Ciudadela, calle o edificio">
         <label class="f" for="reference">Referencia <span class="hint">(opcional)</span></label>
         <input class="in" id="reference" autocomplete="address-line2" enterkeyhint="next" placeholder="Color de casa, garita, local cercano">
         <div id="saveAddrBox" hidden>
@@ -328,6 +324,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module" src="/assets/muro-tienda.js?v=15"></script>
-<script type="module" src="/assets/tienda.js?v=60"></script>
+<script type="module" src="/assets/tienda.js?v=61"></script>
 </body>
 </html>
