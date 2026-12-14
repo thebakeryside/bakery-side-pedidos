@@ -12,6 +12,9 @@ const CSS = `
 .cel p{margin:0;font-size:15px;color:#5B554C;max-width:300px;animation:celUp .5s ease 1.6s both}
 .cel .cel-code{font-weight:700;color:#5E241D}
 .cel small{margin-top:14px;font-size:12px;color:#8A8377;animation:celUp .5s ease 2.4s both}
+.cel-prog{display:block;width:120px;height:3px;margin:8px auto 0;border-radius:3px;background:rgb(28 23 20 / .1);overflow:hidden;animation:celUp .5s ease 2.4s both}
+.cel-prog i{display:block;height:100%;width:0;background:#5E241D;border-radius:3px;animation:celProg 2.8s linear 2.4s forwards}
+@keyframes celProg{to{width:100%}}
 .cel-sled{position:absolute;bottom:12%;left:-140px;width:120px;z-index:1;animation:celSled 3.2s ease-in-out 1.7s forwards}
 .cel-bit{position:absolute;top:-20px;width:8px;height:14px;border-radius:3px;z-index:1;animation:celFall linear forwards}
 @keyframes celIn{from{opacity:0}to{opacity:1}}
@@ -68,7 +71,7 @@ export function celebrar({ name = "", code = "", line = "Ya lo estamos preparand
   el.className = "cel"; el.setAttribute("role", "dialog"); el.setAttribute("aria-live", "assertive");
   el.setAttribute("aria-label", "Pedido confirmado");
   const first = String(name).trim().split(/\s+/)[0];
-  el.innerHTML = `<div class="cel-in">${CAN}${CHECK}<h2>¡Pedido confirmado${first ? `,<br>${first.replace(/[<>&]/g, "")}` : ""}!</h2><p>${line}${code ? `<br><span class="cel-code">Pedido ${String(code).replace(/[<>&]/g, "")}</span>` : ""}</p><small>Toca para ver tu pedido</small></div>${SLED}`;
+  el.innerHTML = `<div class="cel-in">${CAN}${CHECK}<h2>¡Pedido confirmado${first ? `,<br>${first.replace(/[<>&]/g, "")}` : ""}!</h2><p>${line}${code ? `<br><span class="cel-code">Pedido ${String(code).replace(/[<>&]/g, "")}</span>` : ""}</p><small>Te llevamos al estado de tu pedido…</small><span class="cel-prog" aria-hidden="true"><i></i></span></div>${SLED}`;
   const cols = ["#B3202A", "#F2C46D", "#3E6B4F", "#C68A4E", "#fff"];
   for (let i = 0; i < 46; i++) {
     const b = document.createElement("span"); b.className = "cel-bit";

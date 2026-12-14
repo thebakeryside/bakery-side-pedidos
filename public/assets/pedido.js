@@ -4,13 +4,24 @@ import { sb, api, $, money, esc, toast, hhmm, when, dayLabel, orderRange, parseB
 const S = (key, normal, vars) => globalThis.TBS_SEASON?.t?.(key, normal, vars) ?? normal;
 const SS = (key, i, normal) => { const v = S(key, null); return Array.isArray(v) && v[i] != null ? v[i] : normal; };
 import { openPayphone } from "./payphone.js";
-import { celebrar } from "./celebra.js?v=3";
+import { celebrar } from "./celebra.js?v=4";
 import { currentUser, loadAccount, signInWithGoogle, STAMPS_TOTAL } from "./account.js";
 
 const token = new URLSearchParams(location.search).get("t") || localStorage.getItem("tbs_ultimo_pedido");
 let cfg = null, timer;
 
+// Ambiente de pruebas: /pedido?t=demo muestra cómo se ve el estado de un pedido recién pagado (con lo que había en la bota)
+const DEMO = token === "demo" && !/(^|\.)thebakeryside\.com$/.test(location.hostname);
 async function load() {
+  if (DEMO) {
+    let d = {}; try { d = JSON.parse(sessionStorage.getItem("tbs_demo") || "{}"); } catch {}
+    const now = new Date().toISOString();
+    render({ code: "BS-PRUEBA", status: "confirmado", payment_status: "pagado", paid_at: now, created_at: now, eta: d.eta || new Date(Date.now() + 50 * 60000).toISOString(), eta_window: 30,
+      items: d.items?.length ? d.items : [{ quantity: 1, name: "Tres Leches de Rompope", line_total: 4.5 }], subtotal: d.subtotal ?? 4.5, delivery_fee: d.delivery_fee ?? 2.75, total: d.total ?? 7.25 });
+    clearTimeout(timer);
+    if (!$("#demoBar")) { const b = document.createElement("div"); b.id = "demoBar"; b.textContent = "AMBIENTE DE PRUEBAS · así ve el cliente su pedido después de pagar"; b.style.cssText = "position:sticky;top:0;z-index:50;background:#1C1714;color:#F2C46D;font:600 12px system-ui,sans-serif;text-align:center;padding:8px 10px"; document.body.prepend(b); }
+    return;
+  }
   if (!token) { $("#root").innerHTML = `<p>No encontramos tu pedido. <a href="/">Volver a la tienda</a></p>`; return; }
   const { data, error } = await sb.rpc("track_order", { p_token: token });
   if (error || !data?.length) { $("#root").innerHTML = `<p>No encontramos este pedido. <a href="/">Volver a la tienda</a></p>`; return; }

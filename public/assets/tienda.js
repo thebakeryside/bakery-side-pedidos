@@ -1963,7 +1963,13 @@ $("#orderForm").addEventListener("submit", async (e) => {
   if (window.TBS_PRUEBAS) {
     err.textContent = ""; console.log("[TBS pruebas] pedido que se enviaría:", body);
     // muestra la animación que verá el cliente al pagar (en pruebas no se crea el pedido)
-    import("./celebra.js?v=3").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => toast("Prueba lista ✓ En pruebas no se crea el pedido."));
+    // y al terminar, lleva solo al estado del pedido (versión de prueba en /pedido?t=demo), como en la web real
+    try {
+      const items = [...state.cart].map(([k, q]) => ({ quantity: q, name: lineName(k), line_total: Math.round((linePrice(k) * q - dealCut(k)) * 100) / 100 }));
+      const fee = shipFee(state.quote, netNow(), true).fee ?? 0, sub = items.reduce((a, i) => a + i.line_total, 0);
+      sessionStorage.setItem("tbs_demo", JSON.stringify({ items, subtotal: sub, delivery_fee: fee, total: Math.round((sub + fee) * 100) / 100, eta: state.quote?.eta_if_now }));
+    } catch {}
+    import("./celebra.js?v=4").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => { location.href = "/pedido?t=demo"; });
     return;
   }
 
