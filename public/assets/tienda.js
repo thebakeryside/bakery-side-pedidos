@@ -1787,6 +1787,8 @@ function renderRows() {
   if (wc) {
     const r = state.quote?.eta_if_now && state.cfg.open_now ? nowRange() : String($("#nowHint").textContent).replace(/^Llega hoy entre\s*/i, "");
     $("#whenRowV").textContent = `Hoy · ${r}`;
+    // aclara que ya es lo más pronto posible (así nadie toca «Cambiar» buscando que llegue antes)
+    $("#whenRowK").textContent = "Entrega · lo antes posible";
   }
   // Dirección: ya marcada y con envío (no aplica a un regalo sin su dirección)
   const ac = !OPEN.addr && state.loc && $("#address").value.trim() && (!gift || state.giftLoc);
