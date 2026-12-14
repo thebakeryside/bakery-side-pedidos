@@ -58,7 +58,7 @@ function addTestCombos() {
       description: "Tu lata navideña favorita con un Christmas Cocoa, con lacito y tarjeta. El amigo secreto, resuelto." },
     { ...base, id: 9002, sort: -2, seasonal: true, name: "Dúo para regalar · 2 latas", price: 7.99, price_before: 8.50, image_url: "/assets/products/brownie-mint.webp",
       description: "Dos latas a elección en bolsita de regalo, con lacito y tarjeta con tu mensaje." },
-    { ...base, id: 9003, sort: -1, seasonal: true, name: "Caja para compartir · 6 latas", price: 23.99, price_before: 25.50, image_url: "/assets/products/alfajor-dulce-de-leche.webp",
+    { ...base, id: 9003, sort: -1, seasonal: true, name: "Caja para compartir · 6 latas", price: 23.99, price_before: 27.00, image_url: "/assets/products/alfajor-dulce-de-leche.webp",
       description: "Seis latas a elección con cucharita y tarjeta. Para el equipo, el intercambio o la reunión de fin de año." },
   );
   state.opts ||= {};

@@ -143,7 +143,7 @@ function render(o) {
   const steps = [
     ["confirmado", SS("st_paid", 0, "Pago confirmado"), o.paid_at, SS("st_paid", 1, "Tu pedido entró a cocina")],
     ["preparando", SS("st_prep", 0, "En preparación"), o.prep_started_at, SS("st_prep", 1, "Lo estamos preparando")],
-    ["en_camino", SS("st_way", 0, "En camino"), o.picked_at, o.rider_name ? `${o.rider_name}${o.rider_plate ? " · placa " + o.rider_plate : ""}` : o.fulfillment === "pickup" ? S("st_way_sub", "Con nuestro servicio de entrega") : "🔑 Uber le enviará un PIN por SMS: déselo al motorizado al recibir"],
+    ["en_camino", SS("st_way", 0, "En camino"), o.picked_at, o.rider_name ? `${o.rider_name}${o.rider_plate ? " · placa " + o.rider_plate : ""}` : S("st_way_sub", "Con nuestro servicio de entrega")],
     ["entregado", SS("st_done", 0, "Entregado"), o.delivered_at, SS("st_done", 1, "¡Que lo disfrutes!")],
   ];
   const unpaid = o.status === "pendiente_pago";
