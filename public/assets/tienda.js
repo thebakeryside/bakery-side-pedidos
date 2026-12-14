@@ -931,7 +931,7 @@ function syncPk() {
 // y foto armada con las fotos de cada producto (sin precios pegados en la imagen). Para un combo nuevo sin entrada aquí:
 // nombre antes de «·», lo de después como «qué trae» y su propia foto.
 const COMBO_UI = {
-  38: { tag: "Para ti", title: "Combo Antojo", sub: "Browncheese + bebida a elección", imgs: ["/assets/products/combo-antojo-foto.webp?v=2"] },
+  38: { tag: "Para ti", title: "Combo Antojo", sub: "Browncheese + bebida a elección", imgs: ["/assets/products/combo-antojo-foto.webp?v=3"] },
   64: { tag: "Para ti", title: "Combo Baker", sub: "1 lata + 1 bebida a elección", imgs: ["/assets/products/combo-baker.webp?v=2"] },
   9001: { tag: "Para regalar", title: "Regalo listo", sub: "1 lata navideña + Christmas Cocoa", imgs: ["/assets/products/combo-regalo-listo.webp?v=2"] },
   9002: { tag: "Para regalar", title: "Dúo para regalar", sub: "2 latas a elección", imgs: ["/assets/products/combo-duo-regalar.webp?v=2"] },
