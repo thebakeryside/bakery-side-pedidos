@@ -895,7 +895,8 @@ function renderPicks() {
   }
   const tl = state.products.find((p) => isCans(p) && /tres leches/i.test(p.name) && leftToday(p) !== 0);
   const ranked = state.products.filter((p) => isCans(p) && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a));
-  const top = ranked.slice(0, 6), // por ventas reales (Boris, 17:07: ya no Tres Leches primero) cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
+  // por ventas reales (Boris, 17:07: ya no Tres Leches primero)
+  const top = ranked.slice(0, 6), cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
   const fam = state.products.find((p) => p.category_id === comboCat?.id && /4 latas/i.test(p.name));
   const minCan = Math.min(...state.products.filter(isCans).map((p) => Number(p.price)).filter((x) => x > 0));
   const pr = (n) => `$${Number(n).toFixed(2).replace(".", ",").replace(",00", "")}`;
