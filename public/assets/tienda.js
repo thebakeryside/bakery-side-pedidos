@@ -436,9 +436,9 @@ const byPriceDesc = (a, b) => Number(b.price) - Number(a.price) || byName(a, b);
 const bySales = (a, b) => sold(b) - sold(a) || byName(a, b);
 const lnFirst = (f) => (a, b) => (b.id === lnPid() ? 1 : 0) - (a.id === lnPid() ? 1 : 0) || f(a, b);
 const pinFirst = (a, b) => ((a.sort ?? 0) < 0 ? (a.sort ?? 0) : 0) - ((b.sort ?? 0) < 0 ? (b.sort ?? 0) : 0);
-// Cans (14 dic, 16:42): las tres navideñas juntas y primero (Tres Leches de Rompope a la cabeza), luego la nueva y el resto por ventas
+// Cans (14 dic): las tres navideñas juntas y primero (Tres Leches de Rompope a la cabeza), luego las nuevas (la más reciente primero) y el resto por ventas
 const xmasRank = (p) => (p.seasonal ? (/tres leches/i.test(p.name) ? 0 : 1) : 2);
-const cansOrder = (a, b) => xmasRank(a) - xmasRank(b) || (isNuevo(b) ? 1 : 0) - (isNuevo(a) ? 1 : 0) || bySales(a, b);
+const cansOrder = (a, b) => xmasRank(a) - xmasRank(b) || (isNuevo(b) ? 1 : 0) - (isNuevo(a) ? 1 : 0) || (isNuevo(a) && isNuevo(b) ? String(b.nuevo_hasta || "").localeCompare(String(a.nuevo_hasta || "")) : 0) || bySales(a, b);
 const menuOrder = (c) => /^combos/i.test(c.name) ? (a, b) => pinFirst(a, b) || byPriceDesc(a, b) : /^cans?$/i.test(c.name) ? cansOrder : (a, b) => (b.seasonal ? 1 : 0) - (a.seasonal ? 1 : 0) || (a.seasonal && b.seasonal ? (a.sort ?? 0) - (b.sort ?? 0) : baseOrder(c)(a, b));
 // ---------- Black Friday (viernes 27 nov 2026, hora de Guayaquil) ----------
 // La lata nueva sale en grande arriba del menú, con contador hasta la medianoche y las latas que quedan.
