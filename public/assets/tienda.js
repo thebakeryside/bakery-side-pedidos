@@ -1031,7 +1031,9 @@ const applies = (g, chosen) => !g.only_if || g.only_if.some((c) => chosen.includ
 const pickN = (g) => (Number(g?.pick_total) > 0 ? Number(g.pick_total) : 0);
 // Endulzante por bebida (Boris, 14 dic): si un grupo condicional depende de un grupo "por cantidad"
 // (ej.: el Combo Familiar con 2 bebidas), se elige uno por cada bebida que lo lleva. En la clave van en el mismo orden que las bebidas.
-const perGroup = (g, gs) => !!g.only_if && gs.some((x) => pickN(x) && x.option_choices.some((c) => g.only_if.includes(c.id)));
+// Mientras la función «api» nueva no esté desplegada, en la web real se elige un solo endulzante (como antes)
+const PER_DRINK = () => !!window.TBS_PRUEBAS;
+const perGroup = (g, gs) => PER_DRINK() && !!g.only_if && gs.some((x) => pickN(x) && x.option_choices.some((c) => g.only_if.includes(c.id)));
 // unidades que necesitan endulzante, en orden: [{ c: opción, i: número de esa bebida }]
 const perUnits = (g, gs, opts) => { const t = gs.find((x) => pickN(x) && x.option_choices.some((c) => g.only_if.includes(c.id))); return opts.filter((o) => g.only_if.includes(o) && t.option_choices.some((c) => c.id === o)).map((o, n, a) => ({ c: o, i: a.slice(0, n + 1).filter((x) => x === o).length })); };
 const sweetTxt = (drink, sw) => { const n = cName(sw).toLowerCase(); return /^sin\b/.test(n) ? `${drink} ${n}` : `${drink} con ${n}`; };
