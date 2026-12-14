@@ -720,6 +720,7 @@ function milMiniHtml() {
     <span class="mil-mini-lights" aria-hidden="true">${lights}</span>
     <span class="mil-mini-top"><b class="mil-mini-n tabnum">${nf(n)}</b><span class="mil-mini-tx"><i>Mil latitas para compartir</i><small>${sub}</small></span></span>
     <span class="mil-mini-bar" aria-hidden="true"><span style="width:${Math.max(pct, n ? 2 : 0)}%"></span><em style="left:${MIL_META / 10}%">★</em></span>
+    ${dia === "sumando" ? `<span class="mil-mini-lema">Que nadie pase la Navidad sin algo dulce</span>` : ""}
     <span class="mil-mini-cta">Ver las lucecitas y nuestra promesa <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
   </button>`;
 }

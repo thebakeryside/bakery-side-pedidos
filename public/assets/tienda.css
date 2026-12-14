@@ -951,3 +951,5 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 /* Pagar: que un texto largo (dirección, nombre) nunca ensanche la pantalla (14 dic) */
 .checkout, #orderForm { grid-template-columns: minmax(0, 1fr); }
 .checkout > *, #orderForm > * { min-width: 0; }
+/* Mil latitas (mini): el lema de la campaña, visible sin abrir (14 dic) */
+.mil-mini-lema { display: block; text-align: center; font-family: var(--serif, "Cormorant Garamond", Georgia, serif); font-style: italic; font-weight: 500; font-size: 19px; line-height: 1.2; color: var(--oro, #F2C46D); text-wrap: balance; margin: 2px 0 -2px; }
