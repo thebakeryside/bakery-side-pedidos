@@ -22,7 +22,7 @@ const CSS = `
 @keyframes celUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes celSled{to{left:calc(100% + 140px)}}
 @keyframes celFall{to{transform:translateY(110vh) rotate(540deg)}}
-@media (prefers-reduced-motion:reduce){.cel *,.cel{animation-duration:.01s!important;animation-delay:0s!important}.cel-bit,.cel-sled{display:none}}
+@media (prefers-reduced-motion:reduce){.cel *,.cel{animation:none!important}.cel-check path{stroke-dashoffset:0}.cel-bit,.cel-sled{display:none}}
 `;
 const CAN = `<svg class="cel-can" viewBox="0 0 120 150" aria-hidden="true">
   <rect x="26" y="20" width="68" height="18" rx="5" fill="#2B221D"/>
