@@ -4,7 +4,7 @@ import { sb, api, $, money, esc, toast, hhmm, when, dayLabel, orderRange, parseB
 const S = (key, normal, vars) => globalThis.TBS_SEASON?.t?.(key, normal, vars) ?? normal;
 const SS = (key, i, normal) => { const v = S(key, null); return Array.isArray(v) && v[i] != null ? v[i] : normal; };
 import { openPayphone } from "./payphone.js";
-import { celebrar } from "./celebra.js?v=4";
+import { celebrar, campanita, desbloquearSonido, sonidoListo } from "./celebra.js?v=5";
 import { currentUser, loadAccount, signInWithGoogle, STAMPS_TOTAL } from "./account.js";
 
 const token = new URLSearchParams(location.search).get("t") || localStorage.getItem("tbs_ultimo_pedido");
@@ -12,20 +12,53 @@ let cfg = null, timer;
 
 // Ambiente de pruebas: /pedido?t=demo muestra cómo se ve el estado de un pedido recién pagado (con lo que había en la bota)
 const DEMO = token === "demo" && !/(^|\.)thebakeryside\.com$/.test(location.hostname);
+// Avisos cuando el pedido avanza un paso (14 dic): campanita sutil + vibración corta + aviso escrito.
+// El celular solo deja sonar después de un toque: se desbloquea con el primer toque en la página o con «Avísame con sonido».
+const PASOS = ["confirmado", "preparando", "listo", "en_camino", "entregado"];
+const PASO_TXT = { preparando: "Tu pedido ya está en el taller", listo: "Tu pedido está listo", en_camino: "Tu pedido salió en el trineo 🛷", entregado: "¡Tu pedido llegó! Que lo disfrutes 🎄" };
+let lastStatus = null;
+function avisarPaso(st) {
+  campanita(st === "entregado" ? "b" : "paso");
+  try { navigator.vibrate?.(35); } catch {}
+  if (PASO_TXT[st]) toast(PASO_TXT[st]);
+}
+function checkPaso(o) {
+  if (lastStatus && PASOS.indexOf(o.status) > PASOS.indexOf(lastStatus)) avisarPaso(o.status);
+  lastStatus = o.status;
+}
+addEventListener("pointerdown", () => { desbloquearSonido(); setTimeout(sndChip, 50); }, { once: true });
+function sndChip() {
+  const ol = document.querySelector("#root ol.steps"); if (!ol) return;
+  let c = document.getElementById("sndChip");
+  if (!c) {
+    c = document.createElement("button"); c.type = "button"; c.id = "sndChip";
+    c.style.cssText = "display:inline-flex;align-items:center;gap:6px;margin:12px auto 0;padding:7px 14px;border:1px solid rgb(28 23 20 / .15);border-radius:999px;background:transparent;font:600 13px inherit;font-family:inherit;color:inherit;cursor:pointer";
+    c.onclick = () => { desbloquearSonido(); campanita("paso"); sndChip(); };
+  }
+  if (ol.nextElementSibling !== c) ol.after(c);
+  const on = sonidoListo();
+  c.textContent = on ? "🔔 Te avisaremos con un sonido suave" : "🔔 Avísame con sonido cuando avance";
+  c.disabled = on; c.style.opacity = on ? ".6" : "1"; c.style.cursor = on ? "default" : "pointer";
+}
+// Demo (pruebas): el pedido avanza solo cada 8 s para oír los avisos
+let demoIdx = 0;
 async function load() {
   if (DEMO) {
     let d = {}; try { d = JSON.parse(sessionStorage.getItem("tbs_demo") || "{}"); } catch {}
     const now = new Date().toISOString();
-    render({ code: "BS-PRUEBA", status: "confirmado", payment_status: "pagado", paid_at: now, created_at: now, eta: d.eta || new Date(Date.now() + 50 * 60000).toISOString(), eta_window: 30,
-      items: d.items?.length ? d.items : [{ quantity: 1, name: "Tres Leches de Rompope", line_total: 4.5 }], subtotal: d.subtotal ?? 4.5, delivery_fee: d.delivery_fee ?? 2.75, total: d.total ?? 7.25 });
+    const st = ["confirmado", "preparando", "en_camino", "entregado"][Math.min(demoIdx, 3)];
+    const o = { code: "BS-PRUEBA", status: st, payment_status: "pagado", paid_at: now, prep_started_at: demoIdx >= 1 ? now : null, picked_at: demoIdx >= 2 ? now : null, delivered_at: demoIdx >= 3 ? now : null, created_at: now, eta: d.eta || new Date(Date.now() + 50 * 60000).toISOString(), eta_window: 30,
+      items: d.items?.length ? d.items : [{ quantity: 1, name: "Tres Leches de Rompope", line_total: 4.5 }], subtotal: d.subtotal ?? 4.5, delivery_fee: d.delivery_fee ?? 2.75, total: d.total ?? 7.25 };
+    render(o); sndChip(); checkPaso(o);
     clearTimeout(timer);
+    if (demoIdx < 3) timer = setTimeout(() => { demoIdx++; load(); }, 8000);
     if (!$("#demoBar")) { const b = document.createElement("div"); b.id = "demoBar"; b.textContent = "AMBIENTE DE PRUEBAS · así ve el cliente su pedido después de pagar"; b.style.cssText = "position:sticky;top:0;z-index:50;background:#1C1714;color:#F2C46D;font:600 12px system-ui,sans-serif;text-align:center;padding:8px 10px"; document.body.prepend(b); }
     return;
   }
   if (!token) { $("#root").innerHTML = `<p>No encontramos tu pedido. <a href="/">Volver a la tienda</a></p>`; return; }
   const { data, error } = await sb.rpc("track_order", { p_token: token });
   if (error || !data?.length) { $("#root").innerHTML = `<p>No encontramos este pedido. <a href="/">Volver a la tienda</a></p>`; return; }
-  render(data[0]);
+  render(data[0]); sndChip(); checkPaso(data[0]);
   // Propuesta 14 dic: la primera vez que se ve el pedido ya pagado, animación de «¡Pedido confirmado!»
   const o = data[0];
   if (["confirmado", "preparando", "listo", "en_camino"].includes(o.status)) {

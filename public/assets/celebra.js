@@ -42,7 +42,15 @@ const SLED = `<svg class="cel-sled" viewBox="0 0 120 60" aria-hidden="true"><pat
 
 // Campanita al confirmar (14 dic): se sintetiza en el navegador (sin archivo), suave y corta.
 // A: dos notas (Do6 → Sol6). B: tres notas (Mi6 → Sol#6 → Si6), la elegida por Boris (14 dic). ?sonido=a para oír la otra.
-const NOTAS = { a: [[1046.5, 0, 0.9], [1568.0, 0.11, 0.75]], b: [[1318.5, 0, 0.8], [1661.2, 0.07, 0.7], [1975.5, 0.14, 0.65]] };
+const NOTAS = { a: [[1046.5, 0, 0.9], [1568.0, 0.11, 0.75]], b: [[1318.5, 0, 0.8], [1661.2, 0.07, 0.7], [1975.5, 0.14, 0.65]],
+  // «paso»: cuando el pedido avanza un paso. Las dos últimas notas de la B, más bajito (sutil)
+  paso: [[1661.2, 0, 0.38], [1975.5, 0.08, 0.32]] };
+// Desbloquea el audio con el primer toque en la página (el celular solo deja sonar después de un toque)
+export function desbloquearSonido() {
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !window.__tbsAC) window.__tbsAC = new AC(); window.__tbsAC?.resume?.(); } catch {}
+  return window.__tbsAC?.state === "running";
+}
+export const sonidoListo = () => window.__tbsAC?.state === "running";
 export function campanita(cual, delay = 0) {
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
