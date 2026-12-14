@@ -65,23 +65,43 @@ const NOTA_KEY = (t) => `tbs_nota_${t}`;
 let ORDER = null;
 async function milPedido() {
   const slot = $("#milSlot"); if (!slot) return;
-  const [{ data }, tot] = await Promise.all([
-    sb.rpc("mil_latitas_pedido", { p_token: token }).then((r) => r, () => ({})),
-    sb.rpc("mil_latitas").then((r) => r.data, () => null),
-  ]);
+  const [{ data }, tot] = DEMO
+    ? [{ data: { n: 10, desde: 229, hasta: 238 } }, { sumadas: 233 }]
+    : await Promise.all([
+      sb.rpc("mil_latitas_pedido", { p_token: token }).then((r) => r, () => ({})),
+      sb.rpc("mil_latitas").then((r) => r.data, () => null),
+    ]);
   if (!data?.hasta || !$("#milSlot")) return;
   const nf = (x) => Number(x).toLocaleString("es-EC");
-  const num = data.n > 1 ? `#${nf(data.desde)} a la #${nf(data.hasta)}` : `#${nf(data.hasta)}`;
-  const regalar = Math.floor(Number(tot?.sumadas ?? data.hasta) / 10);
-  const created = ORDER?.created_at ? new Date(ORDER.created_at) : null;
+  const n = Number(data.n) || 1, desde = Number(data.desde) || Number(data.hasta), hasta = Number(data.hasta);
+  const num = n > 1 ? `#${nf(desde)} a la #${nf(hasta)}` : `#${nf(hasta)}`;
+  const regalar = Math.floor(Number(tot?.sumadas ?? hasta) / 10);
+  // ¿Cuántas latitas para regalar completó este pedido? (cada múltiplo de 10 en su rango)
+  const hechas = Math.floor(hasta / 10) - Math.floor((desde - 1) / 10);
+  const faltan = 10 - (hasta % 10);
+  const titulo = hechas >= 1
+    ? `¡Tu pedido completó ${hechas === 1 ? "una latita" : `<span>${hechas}</span> latitas`} para regalar en Nochebuena!`
+    : `Tu pedido ya ${n > 1 ? `puso <span>${n}</span> latitas` : "puso una latita"} para la próxima que regalaremos.`;
+  const extra = hechas >= 1 ? "" : `<p class="mp-falta">Faltan solo ${faltan} para completarla 🤍</p>`;
+  const created = ORDER?.created_at ? new Date(ORDER.created_at) : (DEMO ? new Date() : null);
   let sent = false; try { sent = !!localStorage.getItem(NOTA_KEY(token)); } catch {}
   const canNote = !sent && created && Date.now() - created < 2 * 3600e3 && created < new Date("2026-12-24T00:00:00-05:00");
   slot.innerHTML = `<section class="mp-mil" aria-label="Mil latitas para compartir">
-    <div class="mp-top"><p class="mp-eyebrow">✦ Mil latitas para compartir ✦</p><p class="mp-count"><b>${nf(regalar)}</b> de 100 para regalar</p></div>
-    <p class="mp-phrase">${data.n > 1 ? "Tus latitas, la" : "Tu latita, la"} <span>${num}</span>, ya ${data.n > 1 ? "suman" : "suma"} para que alguien más tenga algo dulce esta Nochebuena.</p>
-    <div class="mp-bar" role="img" aria-label="${nf(regalar)} de 100 latitas para regalar; la estrella marca la meta de 80"><span style="width:${Math.min(100, regalar)}%"></span><i aria-hidden="true">★</i></div>
+    <p class="mp-eyebrow">✦ Mil latitas para compartir ✦</p>
+    <p class="mp-phrase">${titulo}</p>
+    ${extra}
+    <ol class="mp-how" aria-label="Cómo funciona">
+      <li><b>10</b><span>Por cada 10 latitas que nos piden hasta el 23 de diciembre…</span></li>
+      <li><b>1</b><span>…regalamos una a alguien que pasa la Navidad en la calle.</span></li>
+      <li><b>24</b><span>Ese día las llevamos nosotros mismos, para que nadie se quede sin algo dulce.</span></li>
+    </ol>
+    <div class="mp-prog">
+      <p class="mp-count">Entre todos ya juntamos <b>${nf(regalar)}</b> ${regalar === 1 ? "latita" : "latitas"} para regalar <em>· meta: 80 ★</em></p>
+      <div class="mp-bar" role="img" aria-label="${nf(regalar)} latitas para regalar; la meta son 80 y el sueño 100"><span style="width:${Math.min(100, regalar)}%"></span><i aria-hidden="true">★</i></div>
+      <p class="mp-mine">Las tuyas son la ${num} · el 25 te mostramos cómo llegaron</p>
+    </div>
     ${canNote ? `<form class="mp-note" id="milNote">
-      <label for="milNoteIn"><span class="t">Déjale unas palabras de cariño</span><span class="s">Las escribimos a mano en su latita, para que sepa que alguien pensó en esa persona.</span></label>
+      <label for="milNoteIn"><span class="t">Déjale unas palabras de cariño</span><span class="s">Las escribimos a mano en la latita que regalaremos, para que esa persona sepa que alguien pensó en ella.</span></label>
       <span class="mp-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B08A6A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
         <input id="milNoteIn" type="text" maxlength="160" autocomplete="off" placeholder="Que esta Navidad te abrace fuerte…">
         <button type="submit" aria-label="Enviar mis palabras"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></span>
