@@ -993,3 +993,5 @@ body.in-checkout:has(#payBar:not([hidden])) main { padding-bottom: 120px; }
 .pk-proof { display: grid; gap: 1px; margin: -2px 0 2px; }
 .pk-proof > span { font-size: 11.5px; color: #6B5F57; font-weight: 400; }
 .pk-proof.pk-xm b, .pk-proof.pk-new b { color: #5E241D; }
+.gf-n1 { padding: 0; }
+.gf-n1 .gf-pic { border-radius: 0; }

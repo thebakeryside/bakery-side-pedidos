@@ -931,17 +931,18 @@ function syncPk() {
 // y foto armada con las fotos de cada producto (sin precios pegados en la imagen). Para un combo nuevo sin entrada aquí:
 // nombre antes de «·», lo de después como «qué trae» y su propia foto.
 const COMBO_UI = {
-  38: { tag: "Para ti", title: "Combo Antojo", sub: "Browncheese + bebida a elección", imgs: [8, 5] },
-  64: { tag: "Para ti", title: "Combo Baker", sub: "1 lata + 1 bebida a elección", imgs: [2, 6] },
-  9001: { tag: "Para regalar", title: "Regalo listo", sub: "1 lata navideña + Christmas Cocoa", imgs: [53, 55] },
-  9002: { tag: "Para regalar", title: "Dúo para regalar", sub: "2 latas a elección", imgs: [52, 54] },
-  59: { tag: "Para brindar", title: "Brindis navideño", sub: "Tres Leches de Rompope + Rompope", imgs: [53, 56] },
+  38: { tag: "Para ti", title: "Combo Antojo", sub: "Browncheese + bebida a elección", imgs: ["/assets/products/combo-antojo-foto.webp"] },
+  64: { tag: "Para ti", title: "Combo Baker", sub: "1 lata + 1 bebida a elección", imgs: ["/assets/products/combo-baker.webp"] },
+  9001: { tag: "Para regalar", title: "Regalo listo", sub: "1 lata navideña + Christmas Cocoa", imgs: ["/assets/products/combo-regalo-listo.webp"] },
+  9002: { tag: "Para regalar", title: "Dúo para regalar", sub: "2 latas a elección", imgs: ["/assets/products/combo-duo-regalar.webp"] },
+  59: { tag: "Para brindar", title: "Brindis navideño", sub: "Tres Leches de Rompope + Rompope", imgs: ["/assets/products/combo-brindis.webp"] },
   65: { tag: "Para compartir", title: "Combo Familiar", sub: "4 latas + 2 bebidas a elección", imgs: [31, 2, 6], badge: "4 + 2" },
   9003: { tag: "Casa u oficina", title: "Caja para compartir", sub: "6 latas a elección, para la familia o el equipo", imgs: [63, 2, 31], badge: "× 6" },
 };
 function comboUI(p) {
   const u = COMBO_UI[p.id], [nm, rest] = String(p.name).split("·").map((x) => x.trim());
-  const imgs = (u?.imgs || []).map((id) => product(id)?.image_url).filter(Boolean);
+  // imgs: una foto armada (ruta) o, para Familiar y Caja, ids de productos para el mosaico
+  const imgs = (u?.imgs || []).map((x) => typeof x === "string" ? x : product(x)?.image_url).filter(Boolean);
   const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : "";
   return { tag: u?.tag || "Combo", title: u?.title || nm, sub: u?.sub || cap(rest || String(p.description || "").split(/[.:]/)[0]), badge: u?.badge || "", imgs: imgs.length ? imgs : [p.image_url].filter(Boolean) };
 }
