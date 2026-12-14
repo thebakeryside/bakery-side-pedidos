@@ -878,7 +878,13 @@ function updateCard(id) {
 function renderPicks() {
   if (!$(".steps") || bfOn()) return;
   let el = $("#homePicks");
-  if (!el) { el = document.createElement("div"); el.id = "homePicks"; $(".steps").before(el); }
+  if (!el) {
+    el = document.createElement("div"); el.id = "homePicks";
+    // Orden (14 dic, 15:50): portada → los 3 pasos → Mil latitas → Las más pedidas → pestañas del menú
+    const hero = $(".intro"), st = $(".steps");
+    if (hero && st && hero.nextElementSibling !== st) hero.after(st);
+    ($("#proofStrip") || $(".layout")).before(el);
+  }
   const tl = state.products.find((p) => isCans(p) && /tres leches/i.test(p.name) && leftToday(p) !== 0);
   const ranked = state.products.filter((p) => isCans(p) && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a));
   const top = [...(tl ? [tl] : []), ...ranked.filter((p) => p !== tl)].slice(0, 6), cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
@@ -911,11 +917,11 @@ function giftsSection(comboCat) {
 }
 document.addEventListener("click", (e) => {
   const a = e.target.closest("#homePicks [data-pk], #homePicks [data-pkm], #homePicks [data-gf], .gifts [data-pk], .gifts [data-pkm], .gifts [data-gf]"); if (!a) return;
-  const go = (id) => { const sec = document.getElementById(`cat-${id}`); if (!sec) return; spyLock = Date.now() + 700; setActiveCat(String(id)); scrollTo({ top: sec.getBoundingClientRect().top + scrollY - stickyTop(), behavior: "smooth" }); };
+  const go = (id) => { const cc = state.cats.find(isComboCat); if (cc && String(id) === String(cc.id) && !bfOn()) id = "gifts"; const sec = document.getElementById(`cat-${id}`); if (!sec) return; spyLock = Date.now() + 700; setActiveCat(String(id)); scrollTo({ top: sec.getBoundingClientRect().top + scrollY - stickyTop(), behavior: "smooth" }); };
   if (a.dataset.pkm) { const id = Number(a.dataset.pkm); if (groupsOf(id).length) { openCart(); return; } changeQty(String(id), -1); return; }
   if (a.dataset.pk) { const id = Number(a.dataset.pk); if (groupsOf(id).length) openPicker(product(id)); else changeQty(String(id), 1); return; }
   const g = a.dataset.gf, cans = state.cats.find((c) => /^cans?$/i.test(c.name)), comboCat = state.cats.find(isComboCat);
-  if (g === "cans" || g === "xmas" || g === "menu") return go((g === "menu" ? state.cats[0] : cans || state.cats[0])?.id);
+  if (g === "cans" || g === "xmas" || g === "menu") return go((cans || state.cats[0])?.id);
   if (g === "fam") { const fam = state.products.find((p) => p.category_id === comboCat?.id && /4 latas/i.test(p.name)); if (fam) return groupsOf(fam.id).length ? openPicker(fam) : changeQty(String(fam.id), 1); return go(comboCat?.id); }
   if (g === "office") { const w = waLink(state.cfg.whatsapp, "Hola The Bakery Side 🎄 Quiero un pedido para la oficina. Somos ___ personas y lo necesitamos para el día ___."); if (w) window.open(w, "_blank", "noopener"); }
 });
