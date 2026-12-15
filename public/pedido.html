@@ -16,7 +16,7 @@
   .track { max-width: 560px; margin: 0 auto; display: grid; gap: 14px; padding-block: 28px 60px; }
   .big { font-family: var(--display); font-size: 64px; line-height: 1; letter-spacing: .03em; }
   .steps { list-style: none; margin: 8px 0 0; padding: 0; }
-  .steps li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; text-align: left; padding-bottom: 18px; position: relative; }
+  .steps li { display: grid; grid-template-columns: 22px 1fr; gap: 12px; justify-items: start; text-align: left; padding-bottom: 18px; position: relative; }
   .steps li::before { content: ""; position: absolute; left: 10px; top: 22px; bottom: 0; width: 2px; background: var(--line); }
   .steps li:last-child::before { display: none; }
   .dot { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface); position: relative; z-index: 1; }
@@ -169,6 +169,6 @@
   </div>
 </div>
 
-<script type="module" src="/assets/pedido.js?v=21"></script>
+<script type="module" src="/assets/pedido.js?v=22"></script>
 </body>
 </html>
