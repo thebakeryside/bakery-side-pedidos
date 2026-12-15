@@ -65,23 +65,43 @@ const NOTA_KEY = (t) => `tbs_nota_${t}`;
 let ORDER = null;
 async function milPedido() {
   const slot = $("#milSlot"); if (!slot) return;
-  const [{ data }, tot] = await Promise.all([
-    sb.rpc("mil_latitas_pedido", { p_token: token }).then((r) => r, () => ({})),
-    sb.rpc("mil_latitas").then((r) => r.data, () => null),
-  ]);
+  const [{ data }, tot] = DEMO
+    ? [{ data: { n: 10, desde: 229, hasta: 238 } }, { sumadas: 233 }]
+    : await Promise.all([
+      sb.rpc("mil_latitas_pedido", { p_token: token }).then((r) => r, () => ({})),
+      sb.rpc("mil_latitas").then((r) => r.data, () => null),
+    ]);
   if (!data?.hasta || !$("#milSlot")) return;
   const nf = (x) => Number(x).toLocaleString("es-EC");
-  const num = data.n > 1 ? `#${nf(data.desde)} a la #${nf(data.hasta)}` : `#${nf(data.hasta)}`;
-  const regalar = Math.floor(Number(tot?.sumadas ?? data.hasta) / 10);
-  const created = ORDER?.created_at ? new Date(ORDER.created_at) : null;
+  const n = Number(data.n) || 1, desde = Number(data.desde) || Number(data.hasta), hasta = Number(data.hasta);
+  const num = n > 1 ? `#${nf(desde)} a la #${nf(hasta)}` : `#${nf(hasta)}`;
+  const regalar = Math.floor(Number(tot?.sumadas ?? hasta) / 10);
+  // ¿Cuántas latitas para regalar completó este pedido? (cada múltiplo de 10 en su rango)
+  const hechas = Math.floor(hasta / 10) - Math.floor((desde - 1) / 10);
+  const faltan = 10 - (hasta % 10);
+  const titulo = hechas >= 1
+    ? `¡Tu pedido completó ${hechas === 1 ? "una latita" : `<span>${hechas}</span> latitas`} para regalar en Nochebuena!`
+    : `Tu pedido ya ${n > 1 ? `puso <span>${n}</span> latitas` : "puso una latita"} para la próxima que regalaremos.`;
+  const extra = hechas >= 1 ? "" : `<p class="mp-falta">Faltan solo ${faltan} para completarla 🤍</p>`;
+  const created = ORDER?.created_at ? new Date(ORDER.created_at) : (DEMO ? new Date() : null);
   let sent = false; try { sent = !!localStorage.getItem(NOTA_KEY(token)); } catch {}
   const canNote = !sent && created && Date.now() - created < 2 * 3600e3 && created < new Date("2026-12-24T00:00:00-05:00");
   slot.innerHTML = `<section class="mp-mil" aria-label="Mil latitas para compartir">
-    <div class="mp-top"><p class="mp-eyebrow">✦ Mil latitas para compartir ✦</p><p class="mp-count"><b>${nf(regalar)}</b> de 100 para regalar</p></div>
-    <p class="mp-phrase">${data.n > 1 ? "Tus latitas, la" : "Tu latita, la"} <span>${num}</span>, ya ${data.n > 1 ? "suman" : "suma"} para que alguien más tenga algo dulce esta Nochebuena.</p>
-    <div class="mp-bar" role="img" aria-label="${nf(regalar)} de 100 latitas para regalar; la estrella marca la meta de 80"><span style="width:${Math.min(100, regalar)}%"></span><i aria-hidden="true">★</i></div>
+    <p class="mp-eyebrow">✦ Mil latitas para compartir ✦</p>
+    <p class="mp-phrase">${titulo}</p>
+    ${extra}
+    <ol class="mp-how" aria-label="Cómo funciona">
+      <li><b>10</b><span>Por cada 10 latitas que nos piden hasta el 23 de diciembre…</span></li>
+      <li><b>1</b><span>…regalamos una a alguien que pasa la Navidad en la calle.</span></li>
+      <li><b>24</b><span>Ese día las llevamos nosotros mismos, para que nadie se quede sin algo dulce.</span></li>
+    </ol>
+    <div class="mp-prog">
+      <p class="mp-count">Entre todos ya juntamos <b>${nf(regalar)}</b> ${regalar === 1 ? "latita" : "latitas"} para regalar <em>· meta: 80 ★</em></p>
+      <div class="mp-bar" role="img" aria-label="${nf(regalar)} latitas para regalar; la meta son 80 y el sueño 100"><span style="width:${Math.min(100, regalar)}%"></span><i aria-hidden="true">★</i></div>
+      <p class="mp-mine">Las tuyas son la ${num} · el 25 te mostramos cómo llegaron</p>
+    </div>
     ${canNote ? `<form class="mp-note" id="milNote">
-      <label for="milNoteIn"><span class="t">Déjale unas palabras de cariño</span><span class="s">Las escribimos a mano en su latita, para que sepa que alguien pensó en esa persona.</span></label>
+      <label for="milNoteIn"><span class="t">Déjale unas palabras de cariño</span><span class="s">Las escribimos a mano en la latita que regalaremos, para que esa persona sepa que alguien pensó en ella.</span></label>
       <span class="mp-field"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#B08A6A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
         <input id="milNoteIn" type="text" maxlength="160" autocomplete="off" placeholder="Que esta Navidad te abrace fuerte…">
         <button type="submit" aria-label="Enviar mis palabras"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></span>
@@ -119,17 +139,24 @@ async function sellos(o) {
   const slot = $("#stampSlot"); if (!slot) return;
   let acct = null;
   try { acct = (await currentUser()) ? await loadAccount() : null; } catch { acct = null; }
+  if (DEMO && !acct) { const pr = new URLSearchParams(location.search).has("premio"); acct = { stamps: pr ? 0 : 3, rewards_available: pr ? 1 : 0 }; }
   const name = firstName(acct);
   const th = $("#thanks"); if (th) th.outerHTML = thanksTitle(name).replace('<h1 class="thanks"', '<h1 class="thanks" id="thanks"');
   const earned = Math.floor(Number(o.subtotal || 0) / 10);
   const n = acct ? Math.max(0, Math.min(STAMPS_TOTAL, Number(acct.stamps || 0))) : 0;
-  const dots = Array.from({ length: STAMPS_TOTAL }, (_, i) => i < n ? `<li class="on">${S_LOGO}</li>` : `<li>${i === STAMPS_TOTAL - 1 ? "?" : i + 1}</li>`).join("");
+  const premio = !!acct?.rewards_available;
+  const dots = Array.from({ length: STAMPS_TOTAL }, (_, i) => {
+    const last = i === STAMPS_TOTAL - 1;
+    if (i < n && !last) return `<li class="on">${S_LOGO}</li>`;
+    if (last) return `<li class="gift${premio || n >= STAMPS_TOTAL ? " won" : ""}">🎁</li>`;
+    return `<li>${i + 1}</li>`;
+  }).join("");
   let txt;
   if (acct?.rewards_available) txt = "¡Tienes un postre sorpresa! Actívalo en tu próximo pedido.";
   else if (acct) txt = n >= STAMPS_TOTAL ? "¡Completaste tu tarjeta!" : `Te faltan ${STAMPS_TOTAL - n} para tu postre sorpresa.`;
   else txt = earned ? `Este pedido vale ${earned === 1 ? "1 sello" : `${earned} sellos`}. Entra con Google y lo sumamos a tu tarjeta.` : "Con cuenta, cada $10 te da un sello. A los 8, un postre sorpresa.";
-  slot.innerHTML = `<section class="panel stamp-mini" aria-label="Tu tarjeta de sellos: ${n} de ${STAMPS_TOTAL}">
-    <div class="sm-head"><span class="eyebrow-s">Tu tarjeta de sellos</span><b>${n} de ${STAMPS_TOTAL}</b></div>
+  slot.innerHTML = `<section class="panel stamp-mini" aria-label="Tu tarjeta de sellos: ${premio ? "premio listo" : `${n} de ${STAMPS_TOTAL}`}">
+    <div class="sm-head"><span class="eyebrow-s">Tu tarjeta de sellos</span><b>${premio ? "🎁 ¡Premio listo!" : `${n} de ${STAMPS_TOTAL}`}</b></div>
     <ol class="sm-dots" aria-hidden="true">${dots}</ol>
     <p class="sm-txt">${txt}</p>
     ${acct ? "" : `<button type="button" class="btn-line" id="saveStamp">Guardar mi sello con Google</button>`}
@@ -152,7 +179,8 @@ function render(o) {
   let head;
   if (o.status === "cancelado") head = `<p class="eyebrow">Pedido ${esc(o.code)}</p><div class="big">Cancelado</div><p class="muted">Si tienes dudas, escríbenos por WhatsApp.</p>`;
   else if (o.status === "entregado") head = `<p class="eyebrow">Pedido ${esc(o.code)}</p><div class="big">${S("st_done_big", "Entregado")}</div><p class="muted">${when(o.delivered_at)}</p>`;
-  else if (unpaid) head = `<p class="eyebrow">Pedido ${esc(o.code)}</p><div class="big">Falta el pago</div><p class="muted">${o.payment_status === "fallido" ? "El último intento de pago no se aprobó." : "Tu pedido está guardado, pero aún no recibimos el pago."} Lo preparamos apenas se confirme.</p>`;
+  // «Falta el pago» v2 (14 dic): tono amable, total grande y dos tarjetas para elegir cómo pagar
+  else if (unpaid) head = `<div class="pay-hero"><p class="eyebrow">Pedido ${esc(o.code)}</p><h1 class="pay-h">${o.payment_status === "fallido" ? "Intentemos otra vez" : "¡Ya casi!"}</h1><p class="pay-sub">${o.payment_status === "fallido" ? "El último pago no se aprobó. Su pedido sigue guardado." : "Su pedido está guardado 🤍 Solo falta el pago y empezamos a prepararlo."}</p><div class="pay-total"><span>Total</span><b class="tabnum">${money(o.group_total ?? o.total)}</b></div></div>`;
   else if (o.status === "por_confirmar") head = `<p class="eyebrow">Pedido ${esc(o.code)}</p><div class="big">Verificando tu transferencia</div><p class="muted">Recibimos tu comprobante. Te avisamos por correo apenas lo confirmemos.</p>`;
   else head = `<p class="eyebrow">Pedido ${esc(o.code)} · ${o.scheduled_for ? `Entrega agendada · ${dayLabel(o.scheduled_for)}` : "Llega entre"}</p><div class="big tabnum range">${orderRange(o, o.eta_window || 30)}</div>`;
 
@@ -166,8 +194,8 @@ function render(o) {
     <div class="panel">${head}
       ${unpaid ? `<div class="paybox">
         <div class="payseg" role="tablist" aria-label="Forma de pago">
-          <button type="button" role="tab" id="segCard" aria-selected="${!wantAlt}">Tarjeta</button>
-          <button type="button" role="tab" id="segAlt" aria-selected="${wantAlt}">Transferencia, PeiGo o DeUna</button>
+          <button type="button" role="tab" id="segCard" aria-selected="${!wantAlt}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 10h18M7 15h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><b>Tarjeta</b><small>Débito o crédito</small></button>
+          <button type="button" role="tab" id="segAlt" aria-selected="${wantAlt}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8m4-8v8m6-8v8m4-8v8M3 20h18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Transferencia</b><small>DeUna o PeiGo</small></button>
         </div>
         <div id="altPay" ${wantAlt ? "" : "hidden"}>
           <ol class="paysteps">
@@ -190,7 +218,7 @@ function render(o) {
           <button class="btn primary block" id="payNow">Pagar ${money(o.group_total ?? o.total)} con tarjeta</button>
         </div>
         <p class="err" id="err" role="alert"></p></div>` : ""}
-      ${showSteps ? `<ol class="steps">${steps.map(([k, l, t, sub], i) => `<li class="${o.status === "entregado" || i < idx ? "done" : i === Math.ceil(idx) ? "now" : ""}"><span class="dot"></span><div><b>${l}</b><small>${esc(sub)}</small></div><span class="t">${t ? hhmm(t) : ""}</span></li>`).join("")}</ol>` : ""}
+      ${showSteps ? `<ol class="steps">${steps.map(([k, l, t, sub], i) => `<li class="${o.status === "entregado" || i < idx ? "done" : i === Math.ceil(idx) ? "now" : ""}"><span class="dot"></span><div><b>${l}</b>${t ? ` <span class="t">${hhmm(t)}</span>` : ""}<small>${esc(sub)}</small></div></li>`).join("")}</ol>` : ""}
     </div>
     ${o.status === "entregado" ? `<div class="panel share-card"><h3>¿Te gustó?</h3>
       <p class="small">Compártelo en tus historias y etiquétanos en <b>${SOCIAL.handle}</b>. ¡Nos encanta ver tus fotos!</p>
