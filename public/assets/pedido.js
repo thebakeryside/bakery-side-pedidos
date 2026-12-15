@@ -139,17 +139,24 @@ async function sellos(o) {
   const slot = $("#stampSlot"); if (!slot) return;
   let acct = null;
   try { acct = (await currentUser()) ? await loadAccount() : null; } catch { acct = null; }
+  if (DEMO && !acct) { const pr = new URLSearchParams(location.search).has("premio"); acct = { stamps: pr ? 0 : 3, rewards_available: pr ? 1 : 0 }; }
   const name = firstName(acct);
   const th = $("#thanks"); if (th) th.outerHTML = thanksTitle(name).replace('<h1 class="thanks"', '<h1 class="thanks" id="thanks"');
   const earned = Math.floor(Number(o.subtotal || 0) / 10);
   const n = acct ? Math.max(0, Math.min(STAMPS_TOTAL, Number(acct.stamps || 0))) : 0;
-  const dots = Array.from({ length: STAMPS_TOTAL }, (_, i) => i < n ? `<li class="on">${S_LOGO}</li>` : `<li>${i === STAMPS_TOTAL - 1 ? "?" : i + 1}</li>`).join("");
+  const premio = !!acct?.rewards_available;
+  const dots = Array.from({ length: STAMPS_TOTAL }, (_, i) => {
+    const last = i === STAMPS_TOTAL - 1;
+    if (i < n && !last) return `<li class="on">${S_LOGO}</li>`;
+    if (last) return `<li class="gift${premio || n >= STAMPS_TOTAL ? " won" : ""}">🎁</li>`;
+    return `<li>${i + 1}</li>`;
+  }).join("");
   let txt;
   if (acct?.rewards_available) txt = "¡Tienes un postre sorpresa! Actívalo en tu próximo pedido.";
   else if (acct) txt = n >= STAMPS_TOTAL ? "¡Completaste tu tarjeta!" : `Te faltan ${STAMPS_TOTAL - n} para tu postre sorpresa.`;
   else txt = earned ? `Este pedido vale ${earned === 1 ? "1 sello" : `${earned} sellos`}. Entra con Google y lo sumamos a tu tarjeta.` : "Con cuenta, cada $10 te da un sello. A los 8, un postre sorpresa.";
-  slot.innerHTML = `<section class="panel stamp-mini" aria-label="Tu tarjeta de sellos: ${n} de ${STAMPS_TOTAL}">
-    <div class="sm-head"><span class="eyebrow-s">Tu tarjeta de sellos</span><b>${n} de ${STAMPS_TOTAL}</b></div>
+  slot.innerHTML = `<section class="panel stamp-mini" aria-label="Tu tarjeta de sellos: ${premio ? "premio listo" : `${n} de ${STAMPS_TOTAL}`}">
+    <div class="sm-head"><span class="eyebrow-s">Tu tarjeta de sellos</span><b>${premio ? "🎁 ¡Premio listo!" : `${n} de ${STAMPS_TOTAL}`}</b></div>
     <ol class="sm-dots" aria-hidden="true">${dots}</ol>
     <p class="sm-txt">${txt}</p>
     ${acct ? "" : `<button type="button" class="btn-line" id="saveStamp">Guardar mi sello con Google</button>`}
@@ -211,7 +218,7 @@ function render(o) {
           <button class="btn primary block" id="payNow">Pagar ${money(o.group_total ?? o.total)} con tarjeta</button>
         </div>
         <p class="err" id="err" role="alert"></p></div>` : ""}
-      ${showSteps ? `<ol class="steps">${steps.map(([k, l, t, sub], i) => `<li class="${o.status === "entregado" || i < idx ? "done" : i === Math.ceil(idx) ? "now" : ""}"><span class="dot"></span><div><b>${l}</b><small>${esc(sub)}</small></div><span class="t">${t ? hhmm(t) : ""}</span></li>`).join("")}</ol>` : ""}
+      ${showSteps ? `<ol class="steps">${steps.map(([k, l, t, sub], i) => `<li class="${o.status === "entregado" || i < idx ? "done" : i === Math.ceil(idx) ? "now" : ""}"><span class="dot"></span><div><b>${l}</b>${t ? ` <span class="t">${hhmm(t)}</span>` : ""}<small>${esc(sub)}</small></div></li>`).join("")}</ol>` : ""}
     </div>
     ${o.status === "entregado" ? `<div class="panel share-card"><h3>¿Te gustó?</h3>
       <p class="small">Compártelo en tus historias y etiquétanos en <b>${SOCIAL.handle}</b>. ¡Nos encanta ver tus fotos!</p>
