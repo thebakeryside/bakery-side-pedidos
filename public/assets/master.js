@@ -347,7 +347,7 @@ async function ventas() {
   const ppLast = pp.filter((w) => w.balance_at).sort((a, b) => b.balance_at.localeCompare(a.balance_at))[0];
   const pyPending = py.filter((w) => w.status !== "pagado").reduce((s, w) => s + Number(w.net), 0);
   const lastBy = {}; (lastApp || []).forEach((r) => { if (!lastBy[r.channel]) lastBy[r.channel] = r.placed_at; });
-  const chans = [...new Set(["web", "whatsapp", "pedidosya", ...Object.keys(lastBy), ...rows.map((r) => r.ch)])];
+  const chans = [...new Set(["web", "whatsapp", "pedidosya", ...Object.keys(lastBy), ...rows.map((r) => r.ch), ...prev.map((r) => r.ch)])]; // también los del periodo comparado (p. ej. Aliados vendió el martes pasado y hoy no)
   chans.forEach(chInfo);
   const M = V.metric === "kept" ? "kept" : "sold", mName = M === "kept" ? "Te queda" : "Vendido";
 
