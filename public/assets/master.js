@@ -227,6 +227,18 @@ async function loadSales(from, to) {
   return rows;
 }
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+// Regla de Boris (15 dic): los pedidos de aliados son venta al por mayor. No entran en los números del día a día (ticket, promedio,
+// meta, gráfico, productos): van en su propia franja con el total del negocio. En Gastos sí siguen sumando como ingreso.
+const isAl = (r) => r.ch === "aliados";
+const noAl = (rs) => rs && rs.filter((r) => !isAl(r));
+function alStrip(als, base, name, fmt = money) {
+  if (!als.length) return "";
+  const v = als.reduce((t, r) => t + r.sold, 0);
+  return `<div class="valiados"><div class="val-top">
+      <div><span class="small"><span class="vdot" style="background:${CH.aliados.c}"></span>Aliados · al por mayor</span><b class="tabnum">${fmt(v)}</b><span class="muted small">${als.length} pedido${als.length === 1 ? "" : "s"} · aparte del día a día</span></div>
+      <div><span class="small">Total del negocio</span><b class="tabnum">${fmt(base + v)}</b><span class="muted small">${name} + aliados</span></div></div>
+    <details><summary class="small">Ver pedidos de aliados</summary>${als.map((r) => `<div class="val-row small"><span>${esc(fmtL(r.day, { weekday: "short", day: "numeric", month: "short" }))} · ${esc(r.code)}</span><b class="tabnum">${fmt(r.sold)}</b></div>`).join("")}</details></div>`;
+}
 // ---------- Inicio (celular, estilo Square): lo importante de un vistazo ----------
 S.home ||= "mes";
 const HOME_P = [["hoy", "Hoy"], ["semana", "Semana"], ["mes", "Mes"], ["anio", "Año"]];
@@ -242,6 +254,7 @@ async function inicio() {
   let rows, prev;
   try { [rows, prev] = await Promise.all([loadSales(f, t), loadSales(pf, pt)]); } catch (e) { $("#view").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   if (S.tab !== "inicio") return;
+  const als = rows.filter(isAl); rows = noAl(rows); prev = noAl(prev);
   const sold = sumBy(rows, (r) => r.sold), kept = sumBy(rows, (r) => r.kept), n = rows.length;
   const pSold = sumBy(prev, (r) => r.sold), pN = prev.length;
   // barras: por hora (hoy), por día (semana/mes) o por mes (año)
@@ -276,6 +289,7 @@ async function inicio() {
       <div class="hsub">Te quedan <b>${mm(kept)}</b> después de comisiones${pSold ? ` · antes ${mm(pSold)}` : ""}</div>
       ${svg}
     </section>
+    ${als.length ? `<section class="hcard">${alStrip(als, sold, "Vendido", mm)}</section>` : ""}
     <section class="hgrid">
       <button type="button" class="hcard hmini" data-goto-tab="ventas"><span class="hlabel">Pedidos</span><b class="tabnum">${n}</b>${delta(n, pN)}</button>
       <button type="button" class="hcard hmini" data-goto-tab="ventas"><span class="hlabel">Ticket promedio</span><b class="tabnum">${mm(n ? sold / n : 0)}</b>${delta(n ? sold / n : 0, pN ? pSold / pN : 0)}</button>
@@ -343,11 +357,12 @@ async function ventas() {
       n === 1 ? loadSales(addD(V.from, -28), addD(V.from, -1)) : Promise.resolve(null), // un día: su meta = promedio de las 4 semanas anteriores
     ]);
   } catch (e) { $("#view").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  const als = rows.filter(isAl); rows = noAl(rows); prev = noAl(prev); base = noAl(base);
   const py = (chAll || []).filter((w) => w.channel === "pedidosya"), pp = (chAll || []).filter((w) => w.channel === "payphone");
   const ppLast = pp.filter((w) => w.balance_at).sort((a, b) => b.balance_at.localeCompare(a.balance_at))[0];
   const pyPending = py.filter((w) => w.status !== "pagado").reduce((s, w) => s + Number(w.net), 0);
   const lastBy = {}; (lastApp || []).forEach((r) => { if (!lastBy[r.channel]) lastBy[r.channel] = r.placed_at; });
-  const chans = [...new Set(["web", "whatsapp", "pedidosya", ...Object.keys(lastBy), ...rows.map((r) => r.ch), ...prev.map((r) => r.ch)])]; // también los del periodo comparado (p. ej. Aliados vendió el martes pasado y hoy no)
+  const chans = [...new Set(["web", "whatsapp", "pedidosya", ...Object.keys(lastBy), ...rows.map((r) => r.ch), ...prev.map((r) => r.ch)])]; // también los del periodo comparado (un canal que vendió antes y hoy no)
   chans.forEach(chInfo);
   const M = V.metric === "kept" ? "kept" : "sold", mName = M === "kept" ? "Te queda" : "Vendido";
 
@@ -565,6 +580,7 @@ async function ventas() {
         ${kpi("Ticket promedio", nOrd ? money(sold / nOrd) : "—", nOrd && pN ? pctPill(sold / nOrd, pSold / pN, cmpOk) : "", cmpOk && pN ? `antes ${money(pSold / pN)}` : "", spark(B.filter((b) => b.n).map((b) => b.sold / b.n), "#5C5049"))}
         ${avgCard}
       </div>
+      ${alStrip(als, M === "kept" ? kept : sold, mName)}
       ${notes.length ? `<p class="vnote">${notes.join("<br>")}</p>` : ""}
       ${concl.length ? `<div class="vconcl"><b class="vconcl-t">📝 Conclusiones${isWeekRange(V.from, V.to) ? " de la semana" : isMonthRange(V.from, V.to) ? " del mes" : ""}</b><ul>${concl.map((c) => `<li><span aria-hidden="true">${c.ic}</span><span>${c.t}</span></li>`).join("")}</ul></div>` : ""}
       ${insights.length ? `<div class="vins">${insights.map(([ic, t, v, s]) => `<div><span class="vins-ic" aria-hidden="true">${ic}</span><span class="muted small">${t}</span><b>${v}</b><span class="small">${s}</span></div>`).join("")}</div>` : ""}
@@ -590,7 +606,7 @@ async function ventas() {
         </div>`).join("")}
       </div>
       <details class="vhow"><summary class="small">¿Cómo se calcula?</summary>
-        <p class="muted small">Se cuenta por el día en que se hizo el pedido. Web y WhatsApp: pedidos pagados, sin cancelados. Apps: pedidos no cancelados. <b>Vendido</b> = productos con sus descuentos (en apps, precio de lista menos los descuentos que paga usted; los que pone la app no cuentan). <b>Te queda</b> = vendido menos la comisión de la app con IVA, la tarifa de Payphone (5,75 % aprox. en tarjeta) y el envío gratis que puso usted. Todavía no resta el costo de los productos ni el empaque. Los pedidos de apps salen <b>por confirmar</b> hasta que la tarea del viernes los cuadra con la factura.</p></details>
+        <p class="muted small">Se cuenta por el día en que se hizo el pedido. Web y WhatsApp: pedidos pagados, sin cancelados. Apps: pedidos no cancelados. <b>Vendido</b> = productos con sus descuentos (en apps, precio de lista menos los descuentos que paga usted; los que pone la app no cuentan). <b>Te queda</b> = vendido menos la comisión de la app con IVA, la tarifa de Payphone (5,75 % aprox. en tarjeta) y el envío gratis que puso usted. Todavía no resta el costo de los productos ni el empaque. Los pedidos de apps salen <b>por confirmar</b> hasta que la tarea del viernes los cuadra con la factura. Los pedidos de <b>aliados</b> (al por mayor, sin IVA) van aparte, en su franja, y solo suman en el total del negocio.</p></details>
       ${pyPending > 0.004 || (ppLast && Number(ppLast.balance_end) > 0.004) ? `<div class="vmoney">💰 Dinero por llegar: ${pyPending > 0.004 ? `<b>${money(pyPending)}</b> de PedidosYa por depositar` : ""}${pyPending > 0.004 && ppLast && Number(ppLast.balance_end) > 0.004 ? " · " : ""}${ppLast && Number(ppLast.balance_end) > 0.004 ? `<b>${money(Number(ppLast.balance_end))}</b> en Payphone sin retirar` : ""}</div>` : ""}
     </div>
 
