@@ -527,6 +527,15 @@ p.warn, span.warn, .small.warn { color: var(--aviso); }
 .vtag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgb(240 195 91 / .3); color: #7A5600; white-space: nowrap; justify-self: start; }
 .vhow { margin-top: 12px; }
 .vhow summary { cursor: pointer; color: var(--text-2); }
+/* aliados (al por mayor): aparte de los números del día */
+.valiados { padding: 12px 14px; border-radius: 14px; border: 1px solid rgb(47 92 140 / .35); background: rgb(47 92 140 / .08); }
+.hcard .valiados { padding: 0; border: 0; background: none; }
+.val-top { display: flex; flex-wrap: wrap; gap: 10px 36px; }
+.val-top > div { display: grid; gap: 2px; min-width: 0; }
+.val-top b { font-size: 22px; line-height: 1.15; }
+.valiados details { margin-top: 8px; }
+.valiados summary { cursor: pointer; }
+.val-row { display: flex; justify-content: space-between; gap: 12px; max-width: 460px; padding: 5px 0; }
 .vmoney { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgb(62 122 52 / .1); font-size: 13.5px; }
 .vheat { display: grid; gap: 3px; align-items: center; }
 .vh-h { font-size: 10.5px; color: var(--text-2); text-align: center; white-space: nowrap; overflow: visible; }
