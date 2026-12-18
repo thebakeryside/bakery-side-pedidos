@@ -124,7 +124,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet
 function render() {
   $$(".tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.tab === S.tab));
   mobileSetup();
-  ({ inicio, ventas, nuevo: () => renderManual($("#view")), cotizaciones: () => renderQuotes($("#view")), aliados: () => renderAliados($("#view")), costos, gastos: () => renderGastos($("#view"), { loadSales, presetRange, prevRange, rangeLabel, todayGye, nDays, cap }), motorizados, accesos, menu, clientes, resenas, mil, muro: () => renderMuro($("#view")), horarios, ajustes })[S.tab]();
+  ({ inicio, ventas, pedidos, nuevo: () => renderManual($("#view")), cotizaciones: () => renderQuotes($("#view")), aliados: () => renderAliados($("#view")), costos, gastos: () => renderGastos($("#view"), { loadSales, presetRange, prevRange, rangeLabel, todayGye, nDays, cap }), motorizados, accesos, menu, clientes, resenas, mil, muro: () => renderMuro($("#view")), horarios, ajustes })[S.tab]();
 }
 
 // Confirmación dentro de la página (el navegador no muestra ventanas de confirmar aquí)
@@ -1580,4 +1580,51 @@ async function clientes() {
     if (error) { b.disabled = false; return rpcErr(error); }
     toast(Number(b.dataset.adj) > 0 ? "Sello sumado" : "Sello quitado"); clientes();
   }));
+}
+
+// Buscar pedido: por código (BS-1349, BS1349 o 1349), nombre, teléfono o dirección. Web y WhatsApp.
+const ST = { pendiente_pago: "Esperando pago", pendiente: "Pendiente", confirmado: "Confirmado", preparando: "Preparando", listo: "Listo", en_camino: "En camino", entregado: "Entregado", cancelado: "Cancelado" };
+const fmtDT = (d) => d ? new Date(d).toLocaleString("es-EC", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Guayaquil" }) : "";
+let pedQ = "", pedT = 0, pedN = 0;
+async function pedidos() {
+  $("#view").innerHTML = `<div class="panel">
+    <h2 class="display" style="font-size:30px">Buscar pedido</h2>
+    <input id="pedQ" class="in" type="search" style="width:100%;font-size:16px" placeholder="Código, nombre, teléfono o dirección (ej. 1349)" aria-label="Buscar pedido" autocomplete="off">
+    <p class="muted small" id="pedInfo" style="margin:8px 0"></p>
+    <div id="pedList"></div></div>`;
+  const box = $("#pedQ"); box.value = pedQ; box.focus();
+  box.addEventListener("input", () => { clearTimeout(pedT); pedT = setTimeout(() => { pedQ = box.value.trim(); pedRun(); }, 300); });
+  pedRun();
+}
+async function pedRun() {
+  const n = ++pedN, q = pedQ.replace(/[%,()*]/g, " ").trim();
+  let qb = sb.from("orders").select("code,created_at,scheduled_for,delivered_at,channel,status,payment_status,payment_method,fulfillment,total,delivery_fee,distance_km,customer_name,customer_phone,recipient_name,recipient_phone,address,reference,delivery_note,gift_message,gift_from,lat,lng,riders(full_name),order_items(name,quantity,line_total,options)")
+    .order("created_at", { ascending: false }).limit(q ? 30 : 15);
+  if (q) {
+    const dig = q.replace(/\D/g, "");
+    const f = [`customer_name.ilike.*${q}*`, `recipient_name.ilike.*${q}*`, `address.ilike.*${q}*`];
+    if (/^(bs)?[\s-]*\d{2,5}$/i.test(q)) f.unshift(`code.ilike.*${dig}`);
+    else if (dig.length >= 4) f.push(`customer_phone.ilike.*${dig}*`, `recipient_phone.ilike.*${dig}*`);
+    qb = qb.or(f.join(","));
+  }
+  const { data, error } = await qb;
+  if (n !== pedN || !$("#pedList")) return;
+  if (error) return ($("#pedList").innerHTML = `<p class="err">${esc(error.message)}</p>`);
+  $("#pedInfo").textContent = q ? (data.length ? `${data.length === 30 ? "Primeros 30" : data.length} resultado${data.length === 1 ? "" : "s"}` : "No encontré pedidos con eso.") : "Últimos 15 pedidos. Escribe para buscar.";
+  $("#pedList").innerHTML = data.map((o) => {
+    const map = o.lat && o.lng ? `https://www.google.com/maps?q=${o.lat},${o.lng}` : "";
+    const items = (o.order_items || []).map((i) => `${i.quantity} × ${esc(i.name)}`).join(" · ");
+    const when = o.delivered_at ? `Entregado ${fmtDT(o.delivered_at)}` : o.scheduled_for ? `Para ${fmtDT(o.scheduled_for)}` : "";
+    return `<div class="panel" style="margin:10px 0;padding:14px">
+      <div style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;justify-content:space-between">
+        <b style="font-size:18px">${esc(o.code)}</b>
+        <span class="small">${esc(ST[o.status] || o.status)} · ${o.payment_status === "pagado" ? "Pagado" : "Sin pagar"} · <b>${money(o.total)}</b></span></div>
+      <div class="muted small">${fmtDT(o.created_at)} · ${o.channel === "whatsapp" ? "WhatsApp" : "Web"}${when ? " · " + when : ""}</div>
+      <p style="margin:8px 0 4px"><b>${esc(o.customer_name || "Sin nombre")}</b>${o.customer_phone ? ` · <a href="https://wa.me/593${esc(o.customer_phone.replace(/\D/g, "").replace(/^0/, ""))}">${esc(o.customer_phone)}</a>` : ""}</p>
+      ${o.recipient_name ? `<p class="small" style="margin:2px 0">Recibe: <b>${esc(o.recipient_name)}</b>${o.recipient_phone ? " · " + esc(o.recipient_phone) : ""}</p>` : ""}
+      <p class="small" style="margin:2px 0">${o.fulfillment === "pickup" ? "Retira en cocina" : `${esc(o.address || "Sin dirección")}${o.reference ? " · " + esc(o.reference) : ""}${o.distance_km ? ` · ${Number(o.distance_km).toFixed(1)} km` : ""}${map ? ` · <a href="${map}" target="_blank" rel="noopener">Ver en el mapa</a>` : ""}`}</p>
+      ${o.delivery_note ? `<p class="small muted" style="margin:2px 0">Nota: ${esc(o.delivery_note)}${o.riders?.full_name ? " · Motorizado: " + esc(o.riders.full_name) : ""}</p>` : o.riders?.full_name ? `<p class="small muted" style="margin:2px 0">Motorizado: ${esc(o.riders.full_name)}</p>` : ""}
+      ${o.gift_message ? `<p class="small" style="margin:2px 0">🎁 «${esc(o.gift_message)}»${o.gift_from ? " · de " + esc(o.gift_from) : ""}</p>` : ""}
+      <p class="small" style="margin:6px 0 0">${items}</p></div>`;
+  }).join("");
 }
