@@ -187,9 +187,64 @@ async function llms(asset) {
   });
 }
 
+// ---------- Uber Direct (SOLO ambiente de pruebas, 19 dic) ----------
+// Cotiza un envío con la API de Uber Direct para comparar con lo que cobramos. Nunca crea envíos.
+// Claves en Cloudflare (Workers → bakery-side-pedidos → Settings → Variables and secrets):
+// UBER_DIRECT_CLIENT_ID, UBER_DIRECT_CLIENT_SECRET, UBER_DIRECT_CUSTOMER_ID. Solo personal de cocina/master.
+let uberTok = { at: 0, token: null, ttl: 0 };
+const jres = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+async function uberToken(env) {
+  if (uberTok.token && Date.now() - uberTok.at < uberTok.ttl) return uberTok.token;
+  const r = await fetch("https://auth.uber.com/oauth/v2/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: env.UBER_DIRECT_CLIENT_ID, client_secret: env.UBER_DIRECT_CLIENT_SECRET, grant_type: "client_credentials", scope: "eats.deliveries" }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(`Uber no aceptó las claves (${r.status}${j.error ? `: ${j.error}` : ""}).`);
+  uberTok = { at: Date.now(), token: j.access_token, ttl: Math.max(60, (Number(j.expires_in) || 3600) - 300) * 1000 };
+  return j.access_token;
+}
+async function uberDirectQuote(request, env) {
+  if (request.method !== "POST") return jres({ error: "Usa POST" }, 405);
+  // solo personal: sesión válida de Supabase que puede leer pedidos (RLS de cocina/master)
+  const auth = request.headers.get("authorization") || "";
+  if (!auth.startsWith("Bearer ")) return jres({ error: "Inicia sesión." }, 401);
+  const h = { apikey: SUPABASE_KEY, authorization: auth };
+  const who = await fetch(`${SUPABASE_URL}/rest/v1/orders?select=id&limit=1`, { headers: h });
+  const rows = who.ok ? await who.json().catch(() => []) : [];
+  if (!rows.length) return jres({ error: "Solo para el equipo de cocina." }, 403);
+  if (!env.UBER_DIRECT_CLIENT_ID || !env.UBER_DIRECT_CLIENT_SECRET || !env.UBER_DIRECT_CUSTOMER_ID) return jres({ error: "Faltan las claves de Uber Direct en Cloudflare.", code: "sin_claves" }, 500);
+  const b = await request.json().catch(() => ({}));
+  const n = (v) => Number.isFinite(Number(v)) ? Number(v) : null;
+  const [plat, plng, dlat, dlng] = [n(b.pickup_lat), n(b.pickup_lng), n(b.lat), n(b.lng)];
+  if (plat == null || plng == null || dlat == null || dlng == null) return jres({ error: "Faltan coordenadas." }, 400);
+  try {
+    const token = await uberToken(env);
+    const r = await fetch(`https://api.uber.com/v1/customers/${encodeURIComponent(env.UBER_DIRECT_CUSTOMER_ID)}/delivery_quotes`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        pickup_address: String(b.pickup_address || "Callejón 2A SO, Bellavista, Guayaquil, Ecuador"),
+        dropoff_address: String(b.address || "Guayaquil, Ecuador").slice(0, 200),
+        pickup_latitude: plat, pickup_longitude: plng, dropoff_latitude: dlat, dropoff_longitude: dlng,
+        ...(Number(b.value) > 0 ? { manifest_total_value: Math.round(Number(b.value) * 100) } : {}),
+      }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return jres({ error: j.message || j.code || `Uber respondió ${r.status}`, code: j.code || "uber_error" }, 200);
+    return jres({ fee: Number(j.fee) / 100, currency: j.currency || j.currency_type, duration: j.duration, pickup_duration: j.pickup_duration, dropoff_eta: j.dropoff_eta, expires: j.expires });
+  } catch (e) {
+    return jres({ error: String(e.message || e) }, 200);
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const pruebas = env.AMBIENTE === "pruebas";
+    if (url.pathname === "/api/uber-direct") return pruebas ? uberDirectQuote(request, env) : new Response("No encontrado", { status: 404 });
+    if (!pruebas && /^\/uber-direct(\.html)?\/?$/.test(url.pathname)) return new Response("No encontrado", { status: 404 });
     if (url.pathname.startsWith("/media/")) {
       try { return await media(request, url, ctx); } catch { return Response.redirect(MEDIA_ORIGIN + url.pathname.slice(7) + url.search, 302); }
     }

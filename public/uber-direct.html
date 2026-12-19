@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uber Direct · pruebas · The Bakery Side</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1C1714">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&family=Bebas+Neue&display=swap">
+<link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/panel.css?v=20">
+<script>try{var t=localStorage.getItem("tbs_tema")||"auto";if(matchMedia("(max-width: 700px)").matches&&(t==="oscuro"||(t==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches)))document.documentElement.classList.add("tbs-dark")}catch(e){}</script>
+<style>
+.ud-h{font-family:"Bebas Neue",sans-serif;font-size:34px;letter-spacing:.5px;margin:18px 0 4px}
+.ud-sub{color:#6b5f57;margin:0 0 14px;max-width:760px}
+.ud-sum{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 16px}
+.ud-sum div{background:#fff;border:1px solid #e7e2d6;border-radius:12px;padding:10px 14px;min-width:150px}
+.ud-sum b{display:block;font-size:22px}
+.ud-sum small{color:#6b5f57}
+.ud-t{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;font-size:14px}
+.ud-t th,.ud-t td{padding:9px 10px;border-bottom:1px solid #efeae0;text-align:left;vertical-align:top}
+.ud-t th{background:#1C1714;color:#F6F7DE;font-weight:600;font-size:12px;letter-spacing:.3px}
+.ud-t td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ud-t small{color:#6b5f57}
+.up{color:#B3261E;font-weight:700}.dn{color:#1F5C3F;font-weight:700}
+.ud-free{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid #e7e2d6;border-radius:12px;padding:12px;margin:6px 0 18px}
+.ud-free input{flex:1;min-width:240px}
+.ud-res{width:100%;font-size:15px}
+.ud-wrap{overflow-x:auto}
+</style>
+</head>
+<body class="light panel">
+<header class="topbar panel-top"><div class="wrap"><b style="font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:.5px">UBER DIRECT · COTIZADOR</b>
+<div class="who"><span id="whoami"></span><button class="btn small ghost" id="setPass" type="button" hidden>Contraseña</button><button class="btn small ghost" id="logout" type="button">Salir</button></div></div></header>
+<div id="loginSlot"></div>
+<main id="app" class="wrap" hidden style="padding-bottom:60px">
+  <h1 class="ud-h">¿A cuánto sale cada envío con Uber Direct?</h1>
+  <p class="ud-sub">Cotiza en Uber Direct tus últimos pedidos con envío y lo compara con lo que cobraste y con lo que pagaste en Uber. <b>Solo cotiza: no pide ningún motorizado ni cobra nada.</b> Cada cotización es del momento en que la abres (la tarifa cambia con la hora y el tráfico).</p>
+  <div class="ud-free">
+    <input class="in" id="udPoint" placeholder="Pega una ubicación: enlace de Google Maps o WhatsApp, o «-2.17, -79.90»">
+    <button class="btn primary" id="udGo" type="button">Cotizar este punto</button>
+    <div class="ud-res" id="udRes"></div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <label class="muted small">Pedidos a cotizar</label>
+    <select class="in" id="udN" style="width:auto"><option>10</option><option selected>20</option><option>40</option></select>
+    <button class="btn" id="udReload" type="button">Volver a cotizar</button>
+  </div>
+  <div class="ud-sum" id="udSum"></div>
+  <div class="ud-wrap"><table class="ud-t"><thead><tr><th>Pedido</th><th>Zona</th><th>Km</th><th>Cobramos</th><th>Uber normal</th><th>Uber Direct</th><th>Diferencia vs. cobrado</th><th>Tiempo</th></tr></thead><tbody id="udRows"><tr><td colspan="8">Cargando…</td></tr></tbody></table></div>
+</main>
+<script src="/assets/pruebas.js"></script>
+<script type="module" src="/assets/uber-direct.js?v=1"></script>
+</body>
+</html>
