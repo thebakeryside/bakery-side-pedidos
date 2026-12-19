@@ -239,7 +239,7 @@ async function markClub() {
 // Unirse al Club Bakers (cuenta ya creada)
 async function joinClub() {
   if (!(await markClub())) { toast("No se pudo completar. Intenta otra vez."); return false; }
-  toast(state.firstOrder ? "¡Bienvenido al Club Bakers! Tu primer envío es GRATIS 🎁" : "¡Bienvenido al Club Bakers! 🤍", 6000);
+  toast(state.firstOrder ? "¡Bienvenido al Club Bakers! Tu primer envío es GRATIS 🎁" : "¡Bienvenido al Club Bakers! 🤎", 6000);
   return true;
 }
 function closeWelcome() { $("#welcomeModal").hidden = true; try { sessionStorage.removeItem(WBAR_KEY); } catch {} }
@@ -487,7 +487,7 @@ function bfStockHtml(n) {
   const sold = Math.max(0, BF.total - n), pct = Math.round((sold / BF.total) * 100);
   const big = n === 0 ? `<b class="bf-big">Agotadas</b>` : `<b class="bf-big">Quedan <span class="bf-n tabnum">${n}</span></b>`;
   const sub = isL()
-    ? (n === 0 ? `¡Se fueron las ${BF.total}! Gracias, bakers 🤍` : n <= 3 ? `¡Últimas a este precio! Después vuelve a ${moneyEs(BF.was)}` : sold ? `Ya se llevaron ${sold} · después vuelve a ${moneyEs(BF.was)}` : `Solo las primeras ${BF.total} a este precio`)
+    ? (n === 0 ? `¡Se fueron las ${BF.total}! Gracias, bakers 🤎` : n <= 3 ? `¡Últimas a este precio! Después vuelve a ${moneyEs(BF.was)}` : sold ? `Ya se llevaron ${sold} · después vuelve a ${moneyEs(BF.was)}` : `Solo las primeras ${BF.total} a este precio`)
     : n === 0 ? `Se vendieron las ${BF.total}. ¡Gracias, bakers!` : n <= 10 ? `¡Últimas latas! Cuando se acaban, se acabó` : sold ? `Ya se llevaron ${sold} · cuando se acaban, se acabó` : `Cuando se acaban, se acabó`;
   return `<div class="bf-stock-top"><span class="bf-limit">⚠️ Stock limitado</span>${big}</div><div class="bf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${BF.total}" aria-valuenow="${sold}" aria-label="Latas vendidas"><span style="width:${Math.max(pct, 4)}%"></span></div><p>${sub}</p>`;
 }
@@ -625,7 +625,7 @@ const MIL_META = 800, MIL_META_I = MIL_META / 10 - 1; // meta 800 (lucecita 80 =
 // Quiénes sumaron en la última hora con compras: van rotando con frases cálidas (solo primer nombre)
 const MIL_FRASES = [
   (q, k) => `${q} encendió ${k} ✨`,
-  (q, k, nom, uno) => nom ? `Gracias, ${q}, por ${uno ? "tu latita" : `tus ${k}`} 🤍` : `${q} sumó ${k} 🤍`,
+  (q, k, nom, uno) => nom ? `Gracias, ${q}, por ${uno ? "tu latita" : `tus ${k}`} 🤎` : `${q} sumó ${k} 🤎`,
   (q, k) => `${q} sumó ${k} con cariño`,
   (q, k) => `${q} se unió con ${k} 🎄`,
 ];
@@ -671,7 +671,7 @@ function milHtml() {
       <p class="eq-k">Cada latita que ordenas suma ✨</p>
       <div class="eq-side"><span class="eq-cans">${MIL_CAN.repeat(10)}</span><b>10 latitas</b><small>entre todos</small></div>
       <span class="eq-op" aria-hidden="true">=</span>
-      <div class="eq-side"><span class="eq-gift">${MIL_CAN}<i>🤍</i></span><b>1 abrazo dulce</b><small>para alguien que pasará la Nochebuena sin un hogar</small></div>
+      <div class="eq-side"><span class="eq-gift">${MIL_CAN}<i>🤎</i></span><b>1 abrazo dulce</b><small>para alguien que pasará la Nochebuena sin un hogar</small></div>
     </div>` : ""}
     <div class="mil-bar" role="progressbar" aria-valuemin="0" aria-valuemax="1000" aria-valuenow="${n}" aria-label="Latitas sumadas"><span style="width:${Math.max(pct, n ? 1.5 : 0)}%"></span><i style="left:${MIL_META / 10}%" aria-hidden="true">★</i></div>
     <p class="mil-meta">${n >= MIL_META ? `¡Llegamos a la meta de ${nf(MIL_META)}! Vamos por el sueño: 1.000` : `<b>${nf(n)}</b> de 1.000 · meta <b>${nf(MIL_META)}</b>${dia === "sumando" && n ? ` · faltan ${faltan} para compartir otra` : ""}`}</p>
@@ -695,7 +695,7 @@ function milHtml() {
         <li><b>Te contamos cómo nos fue.</b> El 25 te escribimos con los números reales, porque esta Navidad la hicimos juntos.</li>
       </ul></details>
     </div>
-    <p class="mil-firma">Con cariño, Ale y Boris 🤍</p></div>`;
+    <p class="mil-firma">Con cariño, Ale y Boris 🤎</p></div>`;
 }
 function milMiniHtml() {
   const d = MIL.d, n = d.sumadas, faltan = 10 - (n % 10), dia = milDia(), pct = Math.min(100, (n / 1000) * 100);
@@ -745,7 +745,7 @@ async function milRefresh() {
   const before = MIL.d?.sumadas; MIL.d = data; MIL.grew = false;
   if (milQ && !data.sumadas) { MIL.d = { ...data, sumadas: 347, compartimos: 34, notitas: 12, ultima: new Date(Date.now() - 4 * 60e3).toISOString(), ultima_n: 2, ultima_nombre: "Andrea", recientes: [{ nombre: "Andrea", n: 2, at: new Date(Date.now() - 4 * 60e3).toISOString() }, { nombre: "Carlos", n: 1, at: new Date(Date.now() - 25 * 60e3).toISOString() }, { nombre: "Valeria", n: 3, at: new Date(Date.now() - 48 * 60e3).toISOString() }] }; } // vista previa con números de ejemplo
   if (before != null && MIL.d.sumadas > before) MIL.grew = Math.floor(MIL.d.sumadas / 10) > Math.floor(before / 10);
-  if (before != null && MIL.d.sumadas > before) toast(`🤍 ${MIL.d.ultima_nombre || "Alguien"} acaba de sumar ${MIL.d.sumadas - before === 1 ? "una latita" : `${MIL.d.sumadas - before} latitas`}. Ya van ${nf(MIL.d.sumadas)}`, 3500);
+  if (before != null && MIL.d.sumadas > before) toast(`🤎 ${MIL.d.ultima_nombre || "Alguien"} acaba de sumar ${MIL.d.sumadas - before === 1 ? "una latita" : `${MIL.d.sumadas - before} latitas`}. Ya van ${nf(MIL.d.sumadas)}`, 3500);
   renderMil(); renderCart();
 }
 setInterval(milRefresh, 30000);
@@ -1470,7 +1470,7 @@ function renderClubBox() {
   const show = Boolean(state.acct) && !state.club;
   box.hidden = !show; if (!show) { box.innerHTML = ""; return; }
   const wmin = Number(state.cfg?.free_ship?.welcome_min) || 0, gift = state.firstOrder && wmin > 0;
-  box.innerHTML = `<p class="jm-t"><b>${gift ? "Tu primer envío puede ser GRATIS 🎁" : "Únete al Club Bakers 🤍"}</b> <span>${gift ? `Únete al Club Bakers y tu envío va por nuestra cuenta en pedidos desde ${wMin()}. Además te contamos` : "Te contamos"} antes que nadie de sabores nuevos y promos solo para bakers, por WhatsApp y correo. Sales cuando quieras.</span></p>
+  box.innerHTML = `<p class="jm-t"><b>${gift ? "Tu primer envío puede ser GRATIS 🎁" : "Únete al Club Bakers 🤎"}</b> <span>${gift ? `Únete al Club Bakers y tu envío va por nuestra cuenta en pedidos desde ${wMin()}. Además te contamos` : "Te contamos"} antes que nadie de sabores nuevos y promos solo para bakers, por WhatsApp y correo. Sales cuando quieras.</span></p>
     <button class="btn small" type="button" id="clubJoin">Unirme al Club Bakers</button>`;
   $("#clubJoin").onclick = async (e) => { e.target.disabled = true; if (!(await joinClub())) e.target.disabled = false; };
 }

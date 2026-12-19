@@ -468,7 +468,7 @@ function waMessage(q) {
   const del = q.delivery === "domicilio" ? (gift > 0 ? `Envío: ~${money(dlist)}~ ${fee > 0 ? money(fee) : "*GRATIS* 🎁"}` : `Envío: ${money(fee)}`) : q.delivery === "retiro" ? "Retiro en nuestro local" : "Envío: por confirmar según la dirección";
   const dep = r2(Number(q.total) * Number(q.deposit_pct));
   return [
-    `¡Hola${first ? `, ${first}` : ""}! 🤍 Le comparto su cotización${q.code ? ` ${q.code}` : ""} de The Bakery Side${q.event_date ? ` para el ${fmtDate(q.event_date)}` : ""}:`,
+    `¡Hola${first ? `, ${first}` : ""}! 🤎 Le comparto su cotización${q.code ? ` ${q.code}` : ""} de The Bakery Side${q.event_date ? ` para el ${fmtDate(q.event_date)}` : ""}:`,
     "",
     ...lines,
     "",
