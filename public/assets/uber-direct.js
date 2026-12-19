@@ -10,7 +10,7 @@ $("#logout").onclick = () => sb.auth.signOut();
 const S = { kitchen: null };
 // Uber normal estimado con los viajes reales de nov–dic (delivery-uber): $1,26 + $0,32 por km
 const uberNormal = (km) => 1.26 + 0.32 * Number(km || 0);
-const zona = (a) => String(a || "").split(" · Ubicación del mapa: ")[0].split(",").slice(0, 2).join(",").slice(0, 60);
+const zona = (a) => { const t = String(a || "").trim(); const x = t.startsWith("·") ? t.replace(/^·\s*Ubicación del mapa:\s*/, "") : t.split(" · Ubicación del mapa: ")[0]; return x.split(",").slice(0, 2).join(",").slice(0, 60); };
 const signed = (d) => `<span class="${d > 0.005 ? "up" : d < -0.005 ? "dn" : ""}">${d > 0 ? "+" : d < 0 ? "−" : ""}${money(Math.abs(d))}</span>`;
 
 async function udQuote(lat, lng, address, value) {
