@@ -34,14 +34,14 @@ const first = (n) => String(n || "").trim().split(/\s+/)[0] || "";
 const minFor = (p, d) => (p.pilot_until && d > p.pilot_until && p.min_order_after ? Number(p.min_order_after) : Number(p.min_order));
 
 // ---------- mensajes por WhatsApp (de «usted», cercanos y firmados) ----------
-const SIGN = "\n\nCon cariño,\nBoris y Ale · The Bakery Side 🤍";
+const SIGN = "\n\nCon cariño,\nBoris y Ale · The Bakery Side 🤎";
 const MSG = {
-  invitar: (p) => `¡Hola, ${first(p.owner_name)}! 🤍 Qué alegría empezar a trabajar con ${p.trade_name}.\n\nYa le creamos su espacio en nuestro portal de aliados. Ahí su equipo anota lo que se vende cada día y usted hace el pedido de cada semana, con una recomendación de qué pedir.\n\nPara activarlo (toma 3 minutos):\n1. Entre a ${SITE}/aliados\n2. Ingrese con su correo ${p.owner_email}\n3. Cree su PIN: solo usted lo sabe y con él se confirman los pedidos\n4. Suba el acuerdo firmado\n\nSi algo no le queda claro, nos escribe por aquí y lo vemos juntos.${SIGN}`,
-  cierre: (p) => { const n = nextDelivery(p); return `¡Hola, ${first(p.owner_name)}! 🤍 Un recordatorio con cariño: el pedido para la entrega del ${dLong(n.day)} se recibe hasta el ${n.cutoff ? `${dLong(localDay(n.cutoff))} a las ${hm(new Date(new Date(n.cutoff).getTime() - 5 * 3600000).toISOString().slice(11, 16))}` : "cierre"}.\n\nEn el portal ya le dejamos una recomendación según lo que se vendió esta semana: ${SITE}/aliados${SIGN}`; },
-  ventas: (p, since) => `¡Hola, ${first(p.owner_name)}! 🤍 Vimos que en ${p.trade_name} no se anotan las ventas desde el ${since ? dLong(since) : "inicio"}. ¿Nos ayuda a recordárselo al equipo? Les toma un minuto al cerrar, y así la recomendación de pedido sale justa: que no les falte ni les sobre.\n\n¡Gracias por la ayuda!${SIGN}`,
+  invitar: (p) => `¡Hola, ${first(p.owner_name)}! 🤎 Qué alegría empezar a trabajar con ${p.trade_name}.\n\nYa le creamos su espacio en nuestro portal de aliados. Ahí su equipo anota lo que se vende cada día y usted hace el pedido de cada semana, con una recomendación de qué pedir.\n\nPara activarlo (toma 3 minutos):\n1. Entre a ${SITE}/aliados\n2. Ingrese con su correo ${p.owner_email}\n3. Cree su PIN: solo usted lo sabe y con él se confirman los pedidos\n4. Suba el acuerdo firmado\n\nSi algo no le queda claro, nos escribe por aquí y lo vemos juntos.${SIGN}`,
+  cierre: (p) => { const n = nextDelivery(p); return `¡Hola, ${first(p.owner_name)}! 🤎 Un recordatorio con cariño: el pedido para la entrega del ${dLong(n.day)} se recibe hasta el ${n.cutoff ? `${dLong(localDay(n.cutoff))} a las ${hm(new Date(new Date(n.cutoff).getTime() - 5 * 3600000).toISOString().slice(11, 16))}` : "cierre"}.\n\nEn el portal ya le dejamos una recomendación según lo que se vendió esta semana: ${SITE}/aliados${SIGN}`; },
+  ventas: (p, since) => `¡Hola, ${first(p.owner_name)}! 🤎 Vimos que en ${p.trade_name} no se anotan las ventas desde el ${since ? dLong(since) : "inicio"}. ¿Nos ayuda a recordárselo al equipo? Les toma un minuto al cerrar, y así la recomendación de pedido sale justa: que no les falte ni les sobre.\n\n¡Gracias por la ayuda!${SIGN}`,
   confirmado: (p, o) => `¡Hola, ${first(p.owner_name)}! Recibimos su pedido ${o.code} 🧁 Ya está en nuestra agenda para el ${dLong(o.deliver_on)} a las ${hm(p.delivery_time)}.\n\n${o.items.map((i) => `• ${i.qty} ${i.name}`).join("\n")}\nTotal: ${money(o.total)} (IVA incluido)${SIGN}`,
   camino: (p, o) => `¡Hola, ${first(p.owner_name)}! Su pedido ${o.code} ya va en camino 🛵\n\nAl recibirlo, por favor cuenten las latas y guárdenlas de inmediato en la nevera. Si algo no está bien, nos escriben con una foto dentro de las 24 h y lo solucionamos.${SIGN}`,
-  gracias: (p) => `¡Hola, ${first(p.owner_name)}! 🤍 Solo queríamos agradecerle por confiar en nosotros. Cualquier idea para que las latas se vendan mejor en ${p.trade_name} (ubicación, combos, sabores), aquí estamos para pensarlo juntos.${SIGN}`,
+  gracias: (p) => `¡Hola, ${first(p.owner_name)}! 🤎 Solo queríamos agradecerle por confiar en nosotros. Cualquier idea para que las latas se vendan mejor en ${p.trade_name} (ubicación, combos, sabores), aquí estamos para pensarlo juntos.${SIGN}`,
 };
 const waBtn = (p, text, label, cls = "btn small ghost") => `<a class="${cls}" ${waAttrs(p.owner_phone, text)}>${label}</a>`;
 
@@ -203,7 +203,7 @@ function bindOrders(view) {
     const photoIn = `<label class="btn small ghost" style="cursor:pointer">📷 <span data-fname>Foto de la entrega</span><input type="file" accept="image/*" capture="environment" data-photo hidden></label>`;
     const watchFile = (box) => { const f = box.querySelector("input[type=file]"); if (f) f.onchange = () => { const n = box.querySelector("[data-fname]"); if (n && f.files[0]) n.textContent = f.files[0].name.slice(0, 24); }; };
     const go = (html, run) => { ask(b, html, run); const box = b.closest(".confirm-host").querySelector(".oask"); watchFile(box); };
-    if (act === "confirmar") return save({ status: "confirmado" }, `${o.code} confirmado. Avísale por WhatsApp 🤍`);
+    if (act === "confirmar") return save({ status: "confirmado" }, `${o.code} confirmado. Avísale por WhatsApp 🤎`);
     if (act === "entregar") return go(`<input class="in" style="max-width:200px" placeholder="¿Quién recibió en la tienda?" data-v>${photoIn}`, async (box) => {
       const f = box.querySelector("[data-photo]").files[0];
       let url = null;
@@ -306,7 +306,7 @@ function newForm(box) {
     const ins = await sb.from("partner_items").insert(rows.map((r) => ({ ...r, partner_id: p.id })));
     if (ins.error) toast("El cliente se creó, pero no los productos: " + ins.error.message, 5000);
     await log(p.id, "alta_tbs", { trade_name: p.trade_name, ruc });
-    toast(`${p.trade_name} registrado. Ahora mándale la invitación 🤍`, 4000);
+    toast(`${p.trade_name} registrado. Ahora mándale la invitación 🤎`, 4000);
     A.sel = p.id; renderAliados(box.closest("#view") || document.getElementById("view"));
   };
 }
@@ -339,7 +339,7 @@ async function detail(view, p) {
 
     <div class="panel"><h3 class="group-title" style="margin-top:0">Mensajes por WhatsApp</h3>
       <p class="small muted" style="margin-top:0">Listos para enviar, de «usted» y firmados por ustedes. Puedes editarlos antes de mandarlos.</p>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${waBtn(p, MSG.invitar(p), "📩 Invitación al portal")}${waBtn(p, MSG.cierre(p), "⏰ Recordar el cierre")}${waBtn(p, MSG.ventas(p, I.last), "📝 Recordar anotar ventas")}${waBtn(p, MSG.gracias(p), "🤍 Agradecer")}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${waBtn(p, MSG.invitar(p), "📩 Invitación al portal")}${waBtn(p, MSG.cierre(p), "⏰ Recordar el cierre")}${waBtn(p, MSG.ventas(p, I.last), "📝 Recordar anotar ventas")}${waBtn(p, MSG.gracias(p), "🤎 Agradecer")}</div>
       <p class="small muted" style="margin:10px 0 0">Además, el portal le manda solo un correo a la persona titular cuando pide o cancela, cuando marcas el pedido entregado (con la foto), cuando registras el pago y cuando cambias la fecha; también 24 h y 3 h antes del cierre si aún no pide, y a las 10h00 si ayer no se anotó la venta. A ti te llega un aviso al celular con cada pedido.</p></div>
 
     <div class="panel"><h3 class="group-title" style="margin-top:0">Pedidos</h3>

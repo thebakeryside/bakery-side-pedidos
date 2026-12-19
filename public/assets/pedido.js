@@ -82,7 +82,7 @@ async function milPedido() {
   const titulo = hechas >= 1
     ? `¡Tu pedido completó ${hechas === 1 ? "una latita" : `<span>${hechas}</span> latitas`} para regalar en Nochebuena!`
     : `Tu pedido ya ${n > 1 ? `puso <span>${n}</span> latitas` : "puso una latita"} para la próxima que regalaremos.`;
-  const extra = hechas >= 1 ? "" : `<p class="mp-falta">Faltan solo ${faltan} para completarla 🤍</p>`;
+  const extra = hechas >= 1 ? "" : `<p class="mp-falta">Faltan solo ${faltan} para completarla 🤎</p>`;
   const created = ORDER?.created_at ? new Date(ORDER.created_at) : (DEMO ? new Date() : null);
   let sent = false; try { sent = !!localStorage.getItem(NOTA_KEY(token)); } catch {}
   const canNote = !sent && created && Date.now() - created < 2 * 3600e3 && created < new Date("2026-12-24T00:00:00-05:00");
@@ -180,7 +180,7 @@ function render(o) {
   if (o.status === "cancelado") head = `<p class="eyebrow">Pedido ${esc(o.code)}</p><div class="big">Cancelado</div><p class="muted">Si tienes dudas, escríbenos por WhatsApp.</p>`;
   else if (o.status === "entregado") head = `<p class="eyebrow">Pedido ${esc(o.code)}</p><div class="big">${S("st_done_big", "Entregado")}</div><p class="muted">${when(o.delivered_at)}</p>`;
   // «Falta el pago» v2 (14 dic): tono amable, total grande y dos tarjetas para elegir cómo pagar
-  else if (unpaid) head = `<div class="pay-hero"><p class="eyebrow">Pedido ${esc(o.code)}</p><h1 class="pay-h">${o.payment_status === "fallido" ? "Intentemos otra vez" : "¡Ya casi!"}</h1><p class="pay-sub">${o.payment_status === "fallido" ? "El último pago no se aprobó. Su pedido sigue guardado." : "Su pedido está guardado 🤍 Solo falta el pago y empezamos a prepararlo."}</p><div class="pay-total"><span>Total</span><b class="tabnum">${money(o.group_total ?? o.total)}</b></div></div>`;
+  else if (unpaid) head = `<div class="pay-hero"><p class="eyebrow">Pedido ${esc(o.code)}</p><h1 class="pay-h">${o.payment_status === "fallido" ? "Intentemos otra vez" : "¡Ya casi!"}</h1><p class="pay-sub">${o.payment_status === "fallido" ? "El último pago no se aprobó. Su pedido sigue guardado." : "Su pedido está guardado 🤎 Solo falta el pago y empezamos a prepararlo."}</p><div class="pay-total"><span>Total</span><b class="tabnum">${money(o.group_total ?? o.total)}</b></div></div>`;
   else if (o.status === "por_confirmar") head = `<p class="eyebrow">Pedido ${esc(o.code)}</p><div class="big">Verificando tu transferencia</div><p class="muted">Recibimos tu comprobante. Te avisamos por correo apenas lo confirmemos.</p>`;
   else head = `<p class="eyebrow">Pedido ${esc(o.code)} · ${o.scheduled_for ? `Entrega agendada · ${dayLabel(o.scheduled_for)}` : "Llega entre"}</p><div class="big tabnum range">${orderRange(o, o.eta_window || 30)}</div>`;
 

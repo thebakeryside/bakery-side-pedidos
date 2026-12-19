@@ -149,7 +149,7 @@ function renderRegister() {
     address: m.address || "", reference: m.reference || "", lat: m.lat ?? null, lng: m.lng ?? null, pin: "", pin2: "", accept: false, file: null };
   const r = S.reg, st = S.regStep;
   if (st === -1) {
-    $("#app").innerHTML = `<div class="card dark"><h2 style="font-size:30px">¡Hola, ${esc((r.owner_name || "").split(" ")[0])}! 🤍</h2>
+    $("#app").innerHTML = `<div class="card dark"><h2 style="font-size:30px">¡Hola, ${esc((r.owner_name || "").split(" ")[0])}! 🤎</h2>
         <p class="muted">Qué alegría que seas parte de TBS. Ya preparamos tu espacio; solo faltan 2 cosas y toman 3 minutos.</p></div>
       <div class="card"><h2>Revisa tus datos</h2><p class="small muted">Esto es lo que nos pasaste. Si algo está mal, corrígelo.</p>
         <p class="small"><b>${esc(r.trade_name)}</b><br>${esc(r.legal_name)} · RUC ${esc(r.ruc)}<br>${esc(r.address)}${r.reference ? ` · ${esc(r.reference)}` : ""}<br>${esc(r.owner_name)} · ${esc(r.owner_phone)}</p>
@@ -230,8 +230,8 @@ function renderRegister() {
         pin: r.pin || null, accept_terms: r.accept, terms_version: TERMS_VERSION, ua: navigator.userAgent } });
       if (r.file) await uploadAgreement(r.file);
       S.reg = null; S.regStep = 0; S.me = await rpc("partner_me");
-      if (S.me.status === "activo") { toast(`¡Listo, ${(S.me.owner_name || "").split(" ")[0]}! Te damos la bienvenida 🤍`, 4000); await load(); S.tab = "cuenta"; return render(); }
-      toast("¡Registro enviado! 🤍"); renderPending();
+      if (S.me.status === "activo") { toast(`¡Listo, ${(S.me.owner_name || "").split(" ")[0]}! Te damos la bienvenida 🤎`, 4000); await load(); S.tab = "cuenta"; return render(); }
+      toast("¡Registro enviado! 🤎"); renderPending();
     } catch (x) { $("#regErr").textContent = x.message; btn.disabled = false; btn.textContent = "Enviar registro"; }
   };
 }
@@ -386,8 +386,8 @@ function viewHoy() {
   const chips = [0, -1, -2].map((n) => { const d = addDays(t, n); return `<button class="chip" data-day="${d}" aria-pressed="${d === day}">${n === 0 ? "Hoy" : n === -1 ? "Ayer" : "Anteayer"}<small>${m[d] ? "✓ anotado" : dShort(d)}</small></button>`; }).join("");
   const exp = expiryDay();
   const who = store.get(WHO_NAME);
-  const hello = H.role === "duena" ? `¡Hola, ${esc(H.partner.owner_first)}! 🤍` : who ? `¡Hola, ${esc(who)}! 🤍` : "¡Hola! 🤍";
-  const welcome = H.role !== "duena" && !store.get("tbs_aliado_bienvenida") ? `<div class="card dark"><h2 style="font-size:28px">¡Te damos la bienvenida al equipo TBS! 🤍</h2>
+  const hello = H.role === "duena" ? `¡Hola, ${esc(H.partner.owner_first)}! 🤎` : who ? `¡Hola, ${esc(who)}! 🤎` : "¡Hola! 🤎";
+  const welcome = H.role !== "duena" && !store.get("tbs_aliado_bienvenida") ? `<div class="card dark"><h2 style="font-size:28px">¡Te damos la bienvenida al equipo TBS! 🤎</h2>
       <p class="muted" style="margin-bottom:10px">Gracias por vender nuestros postres. Esto es todo lo que tienes que hacer:</p>
       <ol style="margin:0 0 12px;padding-left:20px;line-height:1.6"><li><b>Cada noche</b>, antes de cerrar, anota cuántas latas se vendieron de cada sabor.</li>
         <li>Si alguna se venció o se dañó, anótala en <b>«¿Se botó alguna?»</b>.</li><li>Revisa en <b>Semana</b> cuánto queda y vende primero las más antiguas.</li></ol>
@@ -420,7 +420,7 @@ function viewHoy() {
     const btn = $("#save"); btn.disabled = true;
     try {
       await rpc("partner_save_sales", { p_key: key || null, p_day: day, p_items: H.items.map((i) => ({ item_id: i.id, ...dr[i.id] })), p_by: who });
-      await load(); delete S.draft[day]; toast(`¡Gracias, ${who.split(" ")[0]}! Venta de ${dName(day)} guardada 🤍`, 3500); viewHoy();
+      await load(); delete S.draft[day]; toast(`¡Gracias, ${who.split(" ")[0]}! Venta de ${dName(day)} guardada 🤎`, 3500); viewHoy();
     } catch (x) { toast(x.message, 4000); btn.disabled = false; }
   };
 }
@@ -551,7 +551,7 @@ function thanks(r) {
   sh.innerHTML = `<div class="panel center"><div style="font-size:46px">🧁</div><h2>¡Gracias, ${esc(P.owner_first)}!</h2>
     <p>Recibimos tu pedido <b>${esc(r.code)}</b> por <b>${money(r.total)}</b>.<br>Lo llevamos ${dName(P.next_delivery)} a las ${P.delivery_time.replace(":", "h")}.</p>
     <p class="muted small">Te llega la confirmación a tu correo. Si necesitas cambiarlo, puedes cancelarlo con tu PIN hasta el cierre.</p>
-    <p class="small" style="margin-top:14px">Con cariño,<br><b>Boris y Ale</b> 🤍</p>
+    <p class="small" style="margin-top:14px">Con cariño,<br><b>Boris y Ale</b> 🤎</p>
     <button class="btn big dark block" id="thx" style="margin-top:10px">Listo</button></div>`;
   sh.hidden = false; $("#thx").onclick = () => { sh.hidden = true; };
 }
@@ -592,7 +592,7 @@ function viewCuenta() {
       <li><i>📦</i><div>Al recibir el pedido, cuenten y revisen. Si falta algo o llegó dañado, avisen por WhatsApp con fotos en las siguientes 24 h.</div></li>
       <li><i>🔒</i><div>Pedidos: entrega ${DOW[P.delivery_weekday]} a las ${P.delivery_time.replace(":", "h")}, cierre 48 h antes. Solo la persona titular confirma con su PIN.</div></li></ul>
       <p><a class="btn block" href="https://wa.me/${WA_TBS}" target="_blank" rel="noopener">Escribir a TBS por WhatsApp</a></p></div>
-    <p class="legal">Hecho con cariño por <b>Boris y Ale</b> · The Bakery Side 🤍<br><a href="/terminos-aliados" target="_blank">Términos para aliados</a></p>`;
+    <p class="legal">Hecho con cariño por <b>Boris y Ale</b> · The Bakery Side 🤎<br><a href="/terminos-aliados" target="_blank">Términos para aliados</a></p>`;
   if (!owner) {
     $("#app").innerHTML = help;
   } else {

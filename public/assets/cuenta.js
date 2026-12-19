@@ -324,7 +324,7 @@ async function paneDatos(acc) {
   $("#dPromo").onchange = async (e) => {
     const { error } = await sb.rpc("set_marketing", { p_opt: e.target.checked });
     if (error) { e.target.checked = !e.target.checked; return toast("No se pudo guardar."); }
-    toast(e.target.checked ? "¡Bienvenido al Club Bakers! 🤍" : "Saliste del Club Bakers: ya no te enviaremos promociones");
+    toast(e.target.checked ? "¡Bienvenido al Club Bakers! 🤎" : "Saliste del Club Bakers: ya no te enviaremos promociones");
   };
   $("#dataForm").onsubmit = async (e) => {
     e.preventDefault();

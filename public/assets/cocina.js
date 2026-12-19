@@ -11,7 +11,7 @@ import { uploadDeliveryPhoto } from "./foto.js?v=1";
 
 $("#loginSlot").innerHTML = loginHTML("Panel de cocina");
 
-const S = { tab: "pedidos", al: [], orders: [], riders: [], products: [], cats: [], settings: null, sound: false, seen: new Set(), pins: new Map(), uberAlerted: new Map() };
+const S = { tab: "pedidos", al: [], orders: [], riders: [], products: [], cats: [], settings: null, sound: false, seen: new Set(), pins: new Map(), uberAlerted: new Map(), ucode: new Map() };
 const ACTIVE = ["por_confirmar", "confirmado", "preparando", "listo", "en_camino"];
 const AGENDA_HOURS = 3; // los agendados aparecen en "Pedidos" desde 3 horas antes
 
@@ -338,7 +338,7 @@ document.addEventListener("click", async (e) => {
   b.disabled = false;
   if (error) return toast(error.message);
   const a = S.al.find((x) => x.id === id);
-  toast(act === "confirmar" ? `${a?.code || "Pedido"} confirmado. Avísale por WhatsApp 🤍` : `${a?.code || "Pedido"} entregado. Ya cuenta en su stock.`);
+  toast(act === "confirmar" ? `${a?.code || "Pedido"} confirmado. Avísale por WhatsApp 🤎` : `${a?.code || "Pedido"} entregado. Ya cuenta en su stock.`);
   await loadPartners(); render(true);
 });
 
@@ -428,6 +428,7 @@ function detailHTML(o) {
   const quick = `<div class="mdet-quick">
     ${ph ? `<a class="mq" href="tel:${esc(ph)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>Llamar</a>` : ""}
     ${o.customer_phone ? `<a class="mq" ${waAttrs(o.customer_phone, waText(o))}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/></svg>WhatsApp</a>` : ""}
+    ${giftOk(o) && ["listo", "en_camino"].includes(o.status) ? `<a class="mq" ${waAttrs(o.recipient_phone, giftText(o))}>🎁 Quien recibe</a>` : ""}
     ${o.fulfillment !== "pickup" && o.lat != null ? `<a class="mq" href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Mapa</a>` : ""}
   </div>`;
   return `<div class="mdet">
@@ -526,34 +527,44 @@ function batchCard(b) {
 
 // Mensajes de WhatsApp de cada paso (Boris, 19 dic): punto medio entre los de noviembre (completos,
 // con código y seguimiento) y los del 14 dic (cercanos). En «usted», un solo emoji por mensaje.
-// El PIN de Uber se menciona UNA sola vez, cuando el pedido sale (en camino). Si es regalo, el SMS le llega a quien recibe.
+// El código del motorizado de Uber (llega por WhatsApp a quien pidió el Uber) se menciona UNA sola vez, cuando el pedido sale
+// (en camino): cocina lo escribe al tocar «Salió con el Uber». Si es regalo con WhatsApp de quien recibe, el código va en
+// el aviso a quien recibe (giftText), no al comprador. Corazón siempre café 🤎 (Boris, 19 dic).
 function waText(o) {
   const link = `${location.origin}/pedido?t=${o.tracking_token}`;
   const first = o.customer_name.split(" ")[0];
   const r = o.riders?.full_name?.split(" ")[0];
   const pick = o.fulfillment === "pickup", uber = !pick && !o.rider_id;
   const quien = o.recipient_name && o.recipient_phone ? o.recipient_name.split(" ")[0] : "";
-  const pinTxt = quien
-    ? `Uber le enviará a ${quien} un PIN de 4 dígitos por SMS; debe dárselo al motorizado al recibir.`
-    : `Uber le enviará un PIN de 4 dígitos por SMS; por favor, déselo al motorizado al recibir.`;
+  const code = S.ucode.get(o.id);
+  const pinTxt = quien ? `Ya le avisamos a ${quien} que su sorpresa va en camino.` : code ? `El código para el motorizado es ${code}; por favor, déselo al recibir.` : "";
   const cuando = o.scheduled_for ? `Lo entregamos ${dayLabel(o.scheduled_for).toLowerCase()} entre ${orderRange(o, win())}.` : `Llega entre ${orderRange(o, win())}.`;
   const msgs = {
     pendiente_pago: `Hola, ${first}. Su pedido ${o.code} en The Bakery Side está registrado, pero aún falta completar el pago. Puede pagarlo aquí: ${link}`,
     por_confirmar: `Hola, ${first}. Recibimos su comprobante del pedido ${o.code}; lo estamos verificando y le confirmamos en breve.\nSeguimiento: ${link}`,
     confirmado: `Hola, ${first}. ¡Su pedido ${o.code} está confirmado! ${cuando}\nSeguimiento: ${link}`,
     preparando: `Hola, ${first}. Ya estamos preparando su pedido ${o.code} 🧁\nSeguimiento: ${link}`,
-    listo: pick ? `Hola, ${first}. Su pedido ${o.code} ya está listo para retirar en nuestra cocina 🤍` : `Hola, ${first}. Su pedido ${o.code} está listo y sale en unos minutos.\nSeguimiento: ${link}`,
-    en_camino: `Hola, ${first}. Su pedido ${o.code} va en camino${!uber && r ? ` con ${r}` : ""} 🛵${uber ? `\n${pinTxt}` : ""}\nSeguimiento: ${link}`,
-    entregado: `Hola, ${first}. Su pedido ${o.code} fue entregado. ¡Que lo disfrute! Gracias por elegirnos 🤍\nThe Bakery Side · ¡Qué dulce!`,
+    listo: pick ? `Hola, ${first}. Su pedido ${o.code} ya está listo para retirar en nuestra cocina 🤎` : `Hola, ${first}. Su pedido ${o.code} está listo y sale en unos minutos.\nSeguimiento: ${link}`,
+    en_camino: `Hola, ${first}. Su pedido ${o.code} va en camino${!uber && r ? ` con ${r}` : ""} 🛵${uber && pinTxt ? `\n${pinTxt}` : ""}\nSeguimiento: ${link}`,
+    entregado: `Hola, ${first}. Su pedido ${o.code} fue entregado. ¡Que lo disfrute! Gracias por elegirnos 🤎\nThe Bakery Side · ¡Qué dulce!`,
     cancelado: `Hola, ${first}. Su pedido ${o.code} fue cancelado. Si tiene alguna duda, con gusto le ayudamos por aquí.`,
   };
   return msgs[o.status];
+}
+// Aviso a QUIEN RECIBE un regalo (no a quien lo compra), cuando el pedido sale. Basado en el mensaje de Ale (19 dic).
+// No revela quién lo envía: la sorpresa la cuenta la tarjeta.
+const giftOk = (o) => o.recipient_name && o.recipient_phone && o.fulfillment !== "pickup";
+function giftText(o) {
+  const name = o.recipient_name.split(" ")[0];
+  const code = S.ucode.get(o.id);
+  const rango = orderRange(o, win());
+  return `¡Hola, ${name}! 🎁 Le escribimos de The Bakery Side, las latitas de postre de Guayaquil. Alguien muy especial le envió una sorpresa dulce con mucho cariño, y ya va en camino 🛵${rango ? `\nLlega aproximadamente entre ${rango}.` : ""}${code ? `\nEl código para el motorizado es ${code}; por favor, déselo al recibir.` : ""}\n\n¡Esperamos que la disfrute! 🤎\nThe Bakery Side · ¡Qué dulce!`;
 }
 // Aviso repentino de retraso por lluvia (botón "🌧️ Lluvia" en la tarjeta); va en "usted"
 function rainText(o) {
   const first = o.customer_name.split(" ")[0];
   const link = `${location.origin}/pedido?t=${o.tracking_token}`;
-  return `Hola, ${first} 🌧️ En este momento estamos experimentando retrasos en las entregas por la fuerte lluvia y el tráfico en la ciudad. Su pedido ${o.code} podría tardar un poco más en llegar; lo estamos cuidando para que llegue perfecto. Gracias por su paciencia 🤍\nSeguimiento: ${link}\n\nThe Bakery Side · ¡Qué dulce!`;
+  return `Hola, ${first} 🌧️ En este momento estamos experimentando retrasos en las entregas por la fuerte lluvia y el tráfico en la ciudad. Su pedido ${o.code} podría tardar un poco más en llegar; lo estamos cuidando para que llegue perfecto. Gracias por su paciencia 🤎\nSeguimiento: ${link}\n\nThe Bakery Side · ¡Qué dulce!`;
 }
 const rainOk = (o) => o.customer_phone && o.fulfillment !== "pickup" && !["entregado", "cancelado", "pendiente_pago"].includes(o.status);
 
@@ -776,6 +787,7 @@ function card(o) {
     </details>
     <div class="kicons">
       <a class="kic" title="WhatsApp del cliente" aria-label="WhatsApp del cliente" ${waAttrs(o.customer_phone, waText(o))}>${ICO.wa}</a>
+      ${giftOk(o) && ["listo", "en_camino"].includes(o.status) ? `<a class="kic" title="Avisar a quien recibe el regalo" aria-label="Avisar a quien recibe el regalo" ${waAttrs(o.recipient_phone, giftText(o))}>🎁</a>` : ""}
       <a class="kic" title="Ver en el mapa" aria-label="Ver en el mapa" href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}" target="_blank" rel="noopener">${ICO.map}</a>
       ${o.status !== "cancelado" && S.editing?.id !== o.id ? `<button type="button" class="kic" title="Editar pedido" aria-label="Editar pedido" data-act="editOpen" data-id="${o.id}">${ICO.edit}</button>` : ""}
       <details class="kmenu" data-kmenu="${o.id}"${S.kmenu === o.id && Date.now() - S.kmenuAt < 30000 ? " open" : ""}><summary class="kic" title="Más acciones" aria-label="Más acciones">${ICO.dots}</summary><div class="kmenu-in">
@@ -833,7 +845,10 @@ function showUndo(o, patch, msg) {
 }
 // Después de cambiar el estado: abre el chat del cliente con el mensaje de ese paso (si está encendido en Tienda)
 function tell(o, status) {
-  if (!waAuto() || !o?.customer_phone) return;
+  if (!waAuto()) return;
+  // regalo: al salir se avisa primero a quien recibe; al comprador se le escribe con el botón de WhatsApp de la tarjeta
+  if (status === "en_camino" && giftOk(o)) return openWa(o.recipient_phone, giftText({ ...o, status }));
+  if (!o?.customer_phone) return;
   const text = waText({ ...o, status });
   if (text) openWa(o.customer_phone, text);
 }
@@ -918,7 +933,14 @@ document.addEventListener("click", async (e) => {
     }
     // Entregas con Uber Courier: cocina marca la salida y la entrega
     case "sentAsk": $(`[data-sent="${id}"]`).hidden = false; break;
-    case "sent": if (await upd(id, { status: "en_camino", picked_at: now }, `${o.code} en camino`, o)) tell(o, "en_camino"); return;
+    case "sent": {
+      if (!o.rider_id && o.fulfillment !== "pickup") {
+        const c = (prompt(`${o.code}: código del motorizado de Uber (4 dígitos, llega por WhatsApp). Déjelo vacío si no lo tiene.`) || "").replace(/\D/g, "").slice(0, 6);
+        if (c) S.ucode.set(id, c);
+      }
+      if (await upd(id, { status: "en_camino", picked_at: now }, `${o.code} en camino`, o)) tell(o, "en_camino");
+      return;
+    }
     case "delivered": if (await upd(id, { status: "entregado", delivered_at: now, picked_at: o.picked_at || now, delivered_by: "cocina", delivery_note: "Uber" }, `${o.code} entregado`, o)) tell(o, "entregado"); return;
     case "cancelAsk": $(`[data-cancel="${id}"]`).hidden = false; $(`[data-reason="${id}"]`).focus(); break;
     case "cancel": {
@@ -999,7 +1021,7 @@ function rescheduleText(o, iso) {
   const link = `${location.origin}/pedido?t=${o.tracking_token}`;
   const day = dayLabel(iso).toLowerCase();
   const verb = o.fulfillment === "pickup" ? "lo puede retirar" : "se lo entregamos";
-  return `Hola, ${first} 🤍 Le confirmamos que su pedido ${o.code} quedó reagendado: ${verb} ${day} a las ${hhmm(iso)}. Gracias por su comprensión.\nSeguimiento: ${link}\n\nThe Bakery Side · ¡Qué dulce!`;
+  return `Hola, ${first} 🤎 Le confirmamos que su pedido ${o.code} quedó reagendado: ${verb} ${day} a las ${hhmm(iso)}. Gracias por su comprensión.\nSeguimiento: ${link}\n\nThe Bakery Side · ¡Qué dulce!`;
 }
 
 async function openEditor(o) {

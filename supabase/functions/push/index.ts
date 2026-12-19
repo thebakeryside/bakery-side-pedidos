@@ -252,7 +252,7 @@ function partnerMail(p: any, m: { title: string; body: string; cta?: string; cta
     <p style="margin:0;font-size:15px;line-height:1.6;color:#554741">Hola, ${first}:</p>
     <div style="font-size:15px;line-height:1.6;color:#554741">${m.body}</div>
     ${m.cta ? `<div style="text-align:center;margin-top:22px"><a href="${m.ctaUrl ?? SITE + "/aliados"}" style="display:inline-block;background:#1C1714;color:#FFFFFF;text-decoration:none;font-weight:bold;padding:13px 26px;border-radius:12px;font-size:15px">${m.cta}</a></div>` : ""}
-    <p style="margin:24px 0 0;font-size:15px;color:#1C1714">Con cariño,<br><b>Boris y Ale</b> · The Bakery Side 🤍</p>
+    <p style="margin:24px 0 0;font-size:15px;color:#1C1714">Con cariño,<br><b>Boris y Ale</b> · The Bakery Side 🤎</p>
     <p style="margin:18px 0 0;font-size:12px;color:#a39a90">${m.foot ?? "Recibe este correo porque su negocio es aliado de The Bakery Side. ¿Dudas? Respóndanos aquí o escríbanos por WhatsApp al 0980726717."}</p>
   </div></body></html>`;
 }

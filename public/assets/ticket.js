@@ -106,7 +106,7 @@ export async function ticketBlob(t) {
   // pie con borde de ticket
   y += 92;
   x.textAlign = "center"; x.fillStyle = C.tinta; x.font = `400 32px ${ARC}`;
-  x.fillText("Gracias por endulzar su día con nosotros 🤍", W / 2, y);
+  x.fillText("Gracias por endulzar su día con nosotros 🤎", W / 2, y);
   y += 50; x.fillStyle = C.gris; x.font = `400 26px ${ARC}`;
   x.fillText("thebakeryside.com  ·  @thebakeryside", W / 2, y);
   // dientes de ticket abajo
@@ -136,7 +136,7 @@ export async function envioBlob(e) {
   x.fillText(`Hasta su ubicación · ${Number(e.km || 0).toFixed(1)} km`, W / 2, 720);
   if (e.place) { x.font = `400 28px ${ARC}`; wrap(x, e.place, W - PAD * 2).slice(0, 2).forEach((l, i) => x.fillText(l, W / 2, 776 + i * 38)); }
   x.fillStyle = C.tinta; x.font = `400 32px ${ARC}`;
-  x.fillText("Escríbanos qué postres desea y le pasamos el total 🤍", W / 2, 920);
+  x.fillText("Escríbanos qué postres desea y le pasamos el total 🤎", W / 2, 920);
   x.fillStyle = C.gris; x.font = `400 26px ${ARC}`; x.fillText("thebakeryside.com  ·  @thebakeryside", W / 2, 975);
   x.fillStyle = C.tinta; const z = 24;
   x.beginPath(); x.moveTo(0, H); for (let i = 0; i <= W / z; i++) { x.lineTo(i * z + z / 2, H - 16); x.lineTo((i + 1) * z, H); } x.closePath(); x.fill();
