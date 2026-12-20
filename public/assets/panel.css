@@ -1209,5 +1209,5 @@ body.is-ipad .tabs { margin-bottom: 14px; }
 .tdet-r .ocard > :is(.ohead, .owhen, .oname, .kitems, .gift) { display: none; }
 .tdet-r .acts.main { flex-direction: column; flex: none; }
 .tdet-r .acts.main > * { flex: 0 0 auto; }
-.tdet-r .acts.main .btn.primary { width: 100%; min-height: 56px; font-size: 17px; border-radius: 12px; }
+.tdet-r .acts.main .btn.primary { flex: 0 0 auto; width: 100%; min-height: 56px; font-size: 17px; border-radius: 12px; }
 @media (max-width: 900px) { .tdet { grid-template-columns: 1fr; } .tdet-r { border-left: 0; border-top: 1px solid #EEEAE4; } }
