@@ -3,7 +3,7 @@ markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, api, $, $$, money, esc, hhmm, when, dayLabel, orderRange, toast, waLink, waAttrs, waMode, setWaMode, waAuto, setWaAuto, openWa, fold, STATUS, todayLocal , tableSearch, localToISO } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
 import { renderManual, manualIncoming } from "./manual.js?v=23";
-import { renderQuotes } from "./cotizaciones.js?v=3";
+import { renderQuotes } from "./cotizaciones.js?v=4";
 import { renderRecipes } from "./recetas.js?v=1";
 import { mobileTables } from "./mtables.js?v=4";
 import { themePref, setTheme } from "./theme.js?v=2";

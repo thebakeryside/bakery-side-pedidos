@@ -102,8 +102,14 @@ function drawList() {
 }
 // Cotización aceptada → pedido: abre «＋ Pedido WhatsApp» con los productos y precios de la cotización.
 // Al registrarlo, el pedido entra a Cocina como cualquier venta y la cotización queda unida a él.
-function payQuote(q) {
+async function payQuote(q) {
   if (q.order_id) return toast(`Esta cotización ya tiene su pedido: ${q.order_code}.`);
+  // si el cliente pagó, la cotización está aceptada: se marca sola (antes había que cambiar el estado a mano)
+  if (q.status !== "aceptada") {
+    const { error } = await sb.from("quotes").update({ status: "aceptada", updated_at: new Date().toISOString() }).eq("id", q.id);
+    if (error) return toast("No se pudo marcar como aceptada: " + error.message);
+    q.status = "aceptada";
+  }
   const back = () => { Q.view = "lista"; renderQuotes(Q.root); };
   renderManual(Q.root, null, { quote: q, back });
   scrollTo(0, 0);
@@ -117,8 +123,8 @@ function qCard(q) {
     <div class="muted small">${n} unidades · ${(q.items || []).length} productos${Number(q.discount) > 0 ? ` · descuento ${money(q.discount)}` : ""} · margen <span class="mchip ${mLevel(m)}">${pct(m)}</span>${expired ? ` · <span class="bad">vencida el ${esc(fmtDate(q.valid_until))}</span>` : q.valid_until ? ` · válida hasta ${esc(fmtDate(q.valid_until))}` : ""}</div>
     <div class="row-btns" style="margin-top:10px">
       ${q.order_id ? `<span class="chip ok" title="El pago ya se registró: el pedido está en Cocina">✓ Pedido ${esc(q.order_code || "")}</span>`
-        : q.status === "aceptada" ? `<button type="button" class="btn small primary" data-qa="pay" data-id="${q.id}">💳 Registrar pago</button>` : ""}
-      <button type="button" class="btn small${q.status === "aceptada" || q.order_id ? "" : " primary"}" data-qa="open" data-id="${q.id}">Abrir</button>
+        : q.status !== "rechazada" ? `<button type="button" class="btn small primary" data-qa="pay" data-id="${q.id}" title="Si aún no está aceptada, queda aceptada al registrar el pago">💳 Registrar pago</button>` : ""}
+      <button type="button" class="btn small${q.status !== "rechazada" || q.order_id ? "" : " primary"}" data-qa="open" data-id="${q.id}">Abrir</button>
       <button type="button" class="btn small" data-qa="wa" data-id="${q.id}"${q.customer_phone ? "" : " disabled"}>WhatsApp</button>
       <a class="btn small" href="/cotizacion?t=${esc(q.public_token)}" target="_blank" rel="noopener">Ver / PDF</a>
       <button type="button" class="btn small ghost" data-qa="dup" data-id="${q.id}">Duplicar</button>
