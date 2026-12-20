@@ -313,13 +313,15 @@ function recommend() {
   const hasData = st.some((s) => s.avg > 0);
   for (const s of st) {
     if (!hasData) { rec[s.id] = 0; continue; }
-    const atDelivery = Math.max(0, s.stock - s.avg * until);
-    const need = Math.ceil(s.avg * 7 * 1.15 - atDelivery);
-    const cap = Math.floor(s.avg * P.shelf_days);
+    // siempre números enteros y redondeando hacia arriba (no se recomienda «2,3 latas»)
+    const atDelivery = Math.max(0, Math.floor(s.stock - s.avg * until));
+    const need = Math.ceil(s.avg * 7 * 1.15 - 1e-9) - atDelivery;
+    const cap = Math.ceil(s.avg * P.shelf_days - 1e-9);
     rec[s.id] = Math.max(0, Math.min(need, cap));
+    const runOut = s.avg > 0 && s.stock > 0 ? addDays(t, Math.floor(s.stock / s.avg)) : null;
     why[s.id] = s.avg > 0
-      ? `Vendes ~${s.avg.toFixed(1).replace(".", ",")} al día. ${atDelivery >= 1 ? `Al llegar el pedido te quedarían ~${Math.round(atDelivery)}.` : "Llegarías al día de entrega sin stock."}`
-      : "Casi no se vendió en estas semanas.";
+      ? `Te quedan ${s.stock}${s.stock === 0 ? " (agotado)" : runOut && runOut < nd ? ` y se acaban ${runOut === t ? "hoy" : dName(runOut)}` : ""}. Vendes ~${s.avg.toFixed(1).replace(".", ",")} al día. ${atDelivery >= 1 ? `Al llegar el pedido te quedarían ${atDelivery}.` : "Llegarías al día de entrega sin stock."} Pedimos para ~7 días.`
+      : `Te quedan ${s.stock}. Casi no se vendió en estas semanas.`;
   }
   const price = (id) => Number(S.H.items.find((i) => i.id === id)?.price || 0);
   const sub = () => Object.entries(rec).reduce((a, [id, q]) => a + price(+id) * q, 0);
@@ -389,9 +391,11 @@ function reminderBanner() {
   const P = S.H.partner, owner = S.H.role === "duena";
   if (anyDay()) {
     const up = upcoming();
-    if (up.length) return `<div class="alert ok"><span class="ic">✓</span><div><b>Pedido ${esc(up[0].code)} para ${dName(up[0].deliver_on)}</b>${plural(up[0].items?.reduce((a, i) => a + i.qty, 0) || 0, "unidad", "unidades")} · ${money(up[0].total)}.${up.length > 1 ? ` Y ${plural(up.length - 1, "pedido más", "pedidos más")} en camino.` : ""} Puedes pedir para otro día cuando quieras.</div></div>`;
-    return `<div class="alert info"><span class="ic">🗓️</span><div><b>Pide para el día que necesites</b>Con 48 h de anticipación. La entrega más pronta es ${dName(P.next_delivery)} a las ${P.delivery_time.replace(":", "h")}.${owner ? "" : " Avísale a la persona titular: solo esa persona confirma con su PIN."}
-      <div class="go"><button class="btn" data-tab-go="pedir">Ver recomendación</button></div></div></div>`;
+    if (up.length) return `<div class="alert ok"><span class="ic">✓</span><div><b>Pedido ${esc(up[0].code)} para ${dName(up[0].deliver_on)}</b>${plural(up[0].items?.reduce((a, i) => a + i.qty, 0) || 0, "unidad", "unidades")} · ${money(up[0].total)}.${up.length > 1 ? ` Y ${plural(up.length - 1, "pedido más", "pedidos más")} en camino.` : ""} Puedes pedir para otro día cuando quieras.${shortage().total ? ` Hoy te quedan ${plural(shortage().total, "lata", "latas")}.` : ""}</div></div>`;
+    const sh = shortage(), soon = sh.st.some((s) => s.avg > 0 && (s.stock === 0 || addDays(S.H.today, Math.floor(s.daysLeft)) <= addDays(P.next_delivery, 2)));
+    const c2 = sh.low.length ? "bad" : soon ? "warn" : "info";
+    return `<div class="alert ${c2}"><span class="ic">${sh.low.length || soon ? "🥫" : "🗓️"}</span><div><b>${sh.low.length ? "¡Ya te toca pedir!" : soon ? "Pronto te toca pedir" : "Pide para el día que necesites"}</b>${stockLine() ? `${stockLine()}<br>` : ""}Se pide con 48 h de anticipación: ${sh.low.length || soon ? "si pides hoy, la entrega más pronta" : "la entrega más pronta"} es ${dName(P.next_delivery)} a las ${P.delivery_time.replace(":", "h")}.${owner ? "" : " Avísale a la persona titular: solo esa persona confirma con su PIN."}
+      <div class="go"><button class="btn ${c2 === "info" ? "" : "dark"}" data-tab-go="pedir">Ver qué pedir</button></div></div></div>`;
   }
   const o = nextOrder();
   const ms = new Date(P.cutoff) - Date.now();
@@ -521,7 +525,7 @@ function viewPedir() {
   const title = anyDay() ? "Entrega" : "Próxima entrega";
   const chips = !anyDay() ? "" : `<div class="card"><h2 style="margin-bottom:4px">¿Para qué día?</h2><p class="muted small" style="margin-top:0">Entrega a las ${P.delivery_time.replace(":", "h")}. Se pide con 48 h de anticipación.</p>
     <div class="days" style="flex-wrap:wrap">${Array.from({ length: 14 }, (_, i) => addDays(P.next_delivery, i)).map((d) => { const has = H.orders.some((x) => x.deliver_on === d && x.status !== "cancelado");
-      return `<button class="chip" data-deliv="${d}" aria-pressed="${d === sd}">${cap(dName(d))}<small>${has ? "✓ pedido" : dShort(d)}</small></button>`; }).join("")}</div></div>`;
+      return `<button class="chip" data-deliv="${d}" aria-pressed="${d === sd}">${cap(DOW[dow(d)])}<small>${has ? "✓ pedido" : dShort(d)}</small></button>`; }).join("")}</div></div>`;
   const hist = H.orders.filter((x) => x !== o);
   const orderCard = (x) => `<div class="ord"><div class="row"><b>${esc(x.code)} · ${cap(dName(x.deliver_on))}</b><span class="st st-${x.status}">${{ recibido: "Recibido", confirmado: "Confirmado", entregado: "Entregado", cancelado: "Cancelado" }[x.status]}</span></div>
     <p class="small muted" style="margin:4px 0">${(x.items || []).map((i) => `${i.qty} ${esc(i.name)}`).join(" · ")}</p>

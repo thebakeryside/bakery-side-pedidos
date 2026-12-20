@@ -6,7 +6,7 @@ import { renderManual } from "./manual.js?v=23";
 import { costos } from "./costos.js";
 import { renderQuotes } from "./cotizaciones.js?v=4";
 import { renderGastos } from "./gastos.js?v=1";
-import { renderAliados } from "./aliados-master.js?v=4";
+import { renderAliados } from "./aliados-master.js?v=5";
 import { renderMuro } from "./muro.js?v=2";
 import { mobileTables } from "./mtables.js?v=4";
 import { themePref, setTheme } from "./theme.js?v=2";
