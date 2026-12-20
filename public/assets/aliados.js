@@ -291,7 +291,13 @@ function lastDelivery() {
   return S.H.orders.filter((o) => o.status === "entregado").sort((a, b) => (a.deliver_on < b.deliver_on ? 1 : -1))[0];
 }
 function expiryDay() { const o = lastDelivery(); return o ? addDays(o.delivered_at ? localDay(o.delivered_at) : o.deliver_on, S.H.partner.shelf_days) : null; }
-const nextOrder = () => S.H.orders.find((o) => o.deliver_on === S.H.partner.next_delivery && o.status !== "cancelado");
+// Entrega en día fijo (delivery_weekday 0–6) o cualquier día con 48 h de anticipación (delivery_weekday null)
+const anyDay = () => S.H.partner.delivery_weekday == null;
+const selDay = () => (anyDay() && S.deliv && S.deliv >= S.H.partner.next_delivery ? S.deliv : S.H.partner.next_delivery);
+const cutOf = (d) => new Date(new Date(`${d}T${S.H.partner.delivery_time}:00-05:00`).getTime() - S.H.partner.lead_hours * 3600000).toISOString();
+const dayTxt = () => (anyDay() ? "el día que elijas" : DOW[S.H.partner.delivery_weekday]);
+const upcoming = () => S.H.orders.filter((o) => o.status !== "cancelado" && o.status !== "entregado" && o.deliver_on >= S.H.today).sort((a, b) => (a.deliver_on > b.deliver_on ? 1 : -1));
+const nextOrder = () => S.H.orders.find((o) => o.deliver_on === selDay() && o.status !== "cancelado");
 function missingDays() {
   const m = salesMap(), t = S.H.today, out = [];
   const started = lastDelivery() || S.H.sales.length;
@@ -299,27 +305,30 @@ function missingDays() {
   for (const d of [addDays(t, -1), addDays(t, -2)]) if (!m[d]) out.push(d);
   return out;
 }
+const STEP = 5; // las recomendaciones van de 5 en 5
 // Recomendación: cubrir 7 días después de la entrega (+15 % de margen), sin pasar de lo que se vende antes de vencer, y llegar al mínimo.
 function recommend() {
-  const P = S.H.partner, st = itemStats(), t = S.H.today, nd = P.next_delivery;
+  const P = S.H.partner, st = itemStats(), t = S.H.today, nd = selDay();
   const until = Math.max(0, diffDays(nd, t));
   const rec = {}, why = {};
   const hasData = st.some((s) => s.avg > 0);
   for (const s of st) {
     if (!hasData) { rec[s.id] = 0; continue; }
-    const atDelivery = Math.max(0, s.stock - s.avg * until);
-    const need = Math.ceil(s.avg * 7 * 1.15 - atDelivery);
-    const cap = Math.floor(s.avg * P.shelf_days);
-    rec[s.id] = Math.max(0, Math.min(need, cap));
+    // de a 5 latas (como pide TBS: 20, 15, 5, 0), al múltiplo de 5 más cercano; nunca «2,3 latas».
+    // Si llegaría sin stock y hace falta algo, al menos 5.
+    const left = Math.max(0, s.stock - s.avg * until), atDelivery = Math.floor(left);
+    const raw = Math.max(0, Math.min(s.avg * 7 * 1.15 - left, s.avg * P.shelf_days));
+    rec[s.id] = Math.round(raw / STEP) * STEP || (raw > 0 && atDelivery < 1 ? STEP : 0);
+    const runOut = s.avg > 0 && s.stock > 0 ? addDays(t, Math.floor(s.stock / s.avg)) : null;
     why[s.id] = s.avg > 0
-      ? `Vendes ~${s.avg.toFixed(1).replace(".", ",")} al día. ${atDelivery >= 1 ? `Al llegar el pedido te quedarían ~${Math.round(atDelivery)}.` : "Llegarías al día de entrega sin stock."}`
-      : "Casi no se vendió en estas semanas.";
+      ? `Te quedan ${s.stock}${s.stock === 0 ? " (agotado)" : runOut && runOut < nd ? ` y se acaban ${runOut === t ? "hoy" : dName(runOut)}` : ""}. Vendes ~${s.avg.toFixed(1).replace(".", ",")} al día. ${atDelivery >= 1 ? `Al llegar el pedido te quedarían ${atDelivery}.` : "Llegarías al día de entrega sin stock."} Pedimos para ~7 días.`
+      : `Te quedan ${s.stock}. Casi no se vendió en estas semanas.`;
   }
   const price = (id) => Number(S.H.items.find((i) => i.id === id)?.price || 0);
   const sub = () => Object.entries(rec).reduce((a, [id, q]) => a + price(+id) * q, 0);
   const order = [...st].sort((a, b) => b.avg - a.avg || a.price - b.price);
   if (!hasData) { // sin datos: repartir el mínimo entre los sabores
-    let i = 0; while (sub() < P.min_order - 1e-9 && order.length) { rec[order[i % order.length].id]++; i++; }
+    let i = 0; while (sub() < P.min_order - 1e-9 && order.length) { rec[order[i % order.length].id] += STEP; i++; }
     for (const s of st) why[s.id] = "Aún no hay ventas anotadas: repartimos el mínimo entre los sabores.";
   } else {
     // para llegar al mínimo se suma al sabor que quedaría con menos días de venta cubiertos (reparte según lo que se vende)
@@ -328,7 +337,7 @@ function recommend() {
     let guard = 0;
     while (sub() < P.min_order - 1e-9 && guard++ < 300) {
       const s = [...st].sort((a, b) => cover(a) - cover(b))[0];
-      rec[s.id]++; if (!/mínimo/.test(why[s.id])) why[s.id] += " Sumamos para llegar al mínimo.";
+      rec[s.id] += STEP; if (!/mínimo/.test(why[s.id])) why[s.id] += " Sumamos para llegar al mínimo.";
     }
   }
   // ¿el mínimo obliga a pedir más de lo que se alcanza a vender antes de vencer?
@@ -356,7 +365,7 @@ function render() {
     return ($("#app").innerHTML = `<div class="card center pad"><h2>Cuenta ${P.status === "pausado" ? "pausada" : "en revisión"}</h2><p class="muted">${P.status === "pausado" ? "Los despachos están en pausa. Escríbenos por WhatsApp para reactivarla." : "Cuando TBS active la cuenta podrás anotar ventas y pedir."}</p></div>`);
   }
   const tabs = [["hoy", "Hoy"], ["semana", "Semana"], ["pedir", "Pedir"], ["cuenta", owner ? "Cuenta" : "Ayuda"]];
-  const dot = { hoy: !(salesMap()[H.today]) && new Date().getHours() >= 17, pedir: !nextOrder() && new Date(P.cutoff) - Date.now() < 36 * 3600000 };
+  const dot = { hoy: !(salesMap()[H.today]) && new Date().getHours() >= 17, pedir: !anyDay() && !nextOrder() && new Date(P.cutoff) - Date.now() < 36 * 3600000 };
   $("#tabs").hidden = false;
   $("#tabs").innerHTML = tabs.map(([k, l]) => `<button data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>${ICON[k]}${l}${dot[k] ? '<i class="dot"></i>' : ""}</button>`).join("");
   $("#tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { S.tab = b.dataset.tab; render(); scrollTo(0, 0); } };
@@ -380,7 +389,16 @@ function stockLine() {
     : `Te quedan <span style="font-weight:700">${plural(total, "lata", "latas")}</span>: alcanzan hasta la próxima entrega.`;
 }
 function reminderBanner() {
-  const P = S.H.partner, o = nextOrder(), owner = S.H.role === "duena";
+  const P = S.H.partner, owner = S.H.role === "duena";
+  if (anyDay()) {
+    const up = upcoming();
+    if (up.length) return `<div class="alert ok"><span class="ic">✓</span><div><b>Pedido ${esc(up[0].code)} para ${dName(up[0].deliver_on)}</b>${plural(up[0].items?.reduce((a, i) => a + i.qty, 0) || 0, "unidad", "unidades")} · ${money(up[0].total)}.${up.length > 1 ? ` Y ${plural(up.length - 1, "pedido más", "pedidos más")} en camino.` : ""} Puedes pedir para otro día cuando quieras.${shortage().total ? ` Hoy te quedan ${plural(shortage().total, "lata", "latas")}.` : ""}</div></div>`;
+    const sh = shortage(), soon = sh.st.some((s) => s.avg > 0 && (s.stock === 0 || addDays(S.H.today, Math.floor(s.daysLeft)) <= addDays(P.next_delivery, 2)));
+    const c2 = sh.low.length ? "bad" : soon ? "warn" : "info";
+    return `<div class="alert ${c2}"><span class="ic">${sh.low.length || soon ? "🥫" : "🗓️"}</span><div><b>${sh.low.length ? "¡Ya te toca pedir!" : soon ? "Pronto te toca pedir" : "Pide para el día que necesites"}</b>${stockLine() ? `${stockLine()}<br>` : ""}Se pide con 48 h de anticipación: ${sh.low.length || soon ? "si pides hoy, la entrega más pronta" : "la entrega más pronta"} es ${dName(P.next_delivery)} a las ${P.delivery_time.replace(":", "h")}.${owner ? "" : " Avísale a la persona titular: solo esa persona confirma con su PIN."}
+      <div class="go"><button class="btn ${c2 === "info" ? "" : "dark"}" data-tab-go="pedir">Ver qué pedir</button></div></div></div>`;
+  }
+  const o = nextOrder();
   const ms = new Date(P.cutoff) - Date.now();
   const short_ = shortage().low.length > 0; // se acaba algo antes de la entrega: ya toca pedir
   if (o) return `<div class="alert ok"><span class="ic">✓</span><div><b>Pedido ${esc(o.code)} listo para ${dName(P.next_delivery)}</b>${plural(o.items?.reduce((a, i) => a + i.qty, 0) || 0, "unidad", "unidades")} · ${money(o.total)}. Se puede cambiar hasta ${dName(localDay(P.cutoff))} a las ${hm(P.cutoff)}.</div></div>`;
@@ -500,11 +518,15 @@ function viewSemana() {
 
 // PEDIR: recomendación + pedido con PIN
 function viewPedir() {
-  const H = S.H, P = H.partner, owner = H.role === "duena", o = nextOrder();
+  const H = S.H, P = H.partner, owner = H.role === "duena", o = nextOrder(), sd = selDay(), cut = cutOf(sd);
   const { rec, why, hasData, risk } = recommend();
   if (!S.cart) S.cart = { ...rec };
   const st = itemStats(), iva = Number(P.iva_rate);
-  const cutTxt = `${DOW[dow(localDay(P.cutoff))]} ${dShort(localDay(P.cutoff))} a las ${hm(P.cutoff)}`;
+  const cutTxt = `${DOW[dow(localDay(cut))]} ${dShort(localDay(cut))} a las ${hm(cut)}`;
+  const title = anyDay() ? "Entrega" : "Próxima entrega";
+  const chips = !anyDay() ? "" : `<div class="card"><h2 style="margin-bottom:4px">¿Para qué día?</h2><p class="muted small" style="margin-top:0">Entrega a las ${P.delivery_time.replace(":", "h")}. Se pide con 48 h de anticipación.</p>
+    <div class="days" style="flex-wrap:wrap">${Array.from({ length: 14 }, (_, i) => addDays(P.next_delivery, i)).map((d) => { const has = H.orders.some((x) => x.deliver_on === d && x.status !== "cancelado");
+      return `<button class="chip" data-deliv="${d}" aria-pressed="${d === sd}">${cap(DOW[dow(d)])}<small>${has ? "✓ pedido" : dShort(d)}</small></button>`; }).join("")}</div></div>`;
   const hist = H.orders.filter((x) => x !== o);
   const orderCard = (x) => `<div class="ord"><div class="row"><b>${esc(x.code)} · ${cap(dName(x.deliver_on))}</b><span class="st st-${x.status}">${{ recibido: "Recibido", confirmado: "Confirmado", entregado: "Entregado", cancelado: "Cancelado" }[x.status]}</span></div>
     <p class="small muted" style="margin:4px 0">${(x.items || []).map((i) => `${i.qty} ${esc(i.name)}`).join(" · ")}</p>
@@ -515,19 +537,20 @@ function viewPedir() {
   if (o) {
     hideBar();
     const canCancel = new Date(o.cutoff) > Date.now() && ["recibido", "confirmado"].includes(o.status);
-    $("#app").innerHTML = `<div class="card dark"><p class="muted small" style="margin:0">Próxima entrega</p><h2 style="font-size:34px;margin:4px 0">${cap(dName(P.next_delivery))} · ${P.delivery_time.replace(":", "h")}</h2>
-        <p class="muted">Tu pedido ya está hecho. ${canCancel ? `Se puede cancelar con el PIN hasta el ${cutTxt}.` : "Ya está en producción."}</p></div>
+    $("#app").innerHTML = `${chips}<div class="card dark"><p class="muted small" style="margin:0">${title}</p><h2 style="font-size:34px;margin:4px 0">${cap(dName(sd))} · ${P.delivery_time.replace(":", "h")}</h2>
+        <p class="muted">${anyDay() ? "Para este día ya tienes pedido." : "Tu pedido ya está hecho."} ${canCancel ? `Se puede cancelar con el PIN hasta el ${cutTxt}.` : "Ya está en producción."}</p></div>
       <div class="card">${orderCard(o)}${canCancel ? `<button class="btn danger block" id="cancel" style="margin-top:8px">Cancelar este pedido (PIN)</button>` : ""}</div>
       ${hist.length ? `<div class="card"><h2>Pedidos anteriores</h2>${hist.map(orderCard).join("")}</div>` : ""}`;
     if (canCancel) $("#cancel").onclick = () => openPin({ title: "Cancelar pedido", sub: `${o.code} · ${money(o.total)}`, action: "Cancelar pedido",
       run: (pin) => rpc("partner_cancel_order", { p_key: key || null, p_pin: pin, p_code: o.code }),
       done: async () => { await load(); S.cart = null; toast("Pedido cancelado"); render(); } });
+    bindDeliv();
     return;
   }
   const c = S.cart;
   $("#app").innerHTML = `
-    <div class="card dark"><p class="muted small" style="margin:0">Próxima entrega</p><h2 style="font-size:34px;margin:4px 0">${cap(dName(P.next_delivery))} · ${P.delivery_time.replace(":", "h")}</h2>
-      <p class="muted" style="margin:0">Cierre: <b style="color:var(--tostado-2)">${cutTxt}</b> (quedan ${left(P.cutoff)}).<br>Mínimo ${money(P.min_order)} + IVA por entrega.${P.pilot_until && P.min_order_after ? ` Desde el ${dShort(addDays(P.pilot_until, 1))}: ${money(P.min_order_after)}.` : ""}</p></div>
+    ${chips}<div class="card dark"><p class="muted small" style="margin:0">${title}</p><h2 style="font-size:34px;margin:4px 0">${cap(dName(sd))} · ${P.delivery_time.replace(":", "h")}</h2>
+      <p class="muted" style="margin:0">Cierre: <b style="color:var(--tostado-2)">${cutTxt}</b> (quedan ${left(cut)}).<br>Mínimo ${money(P.min_order)} + IVA por entrega.${P.pilot_until && P.min_order_after ? ` Desde el ${dShort(addDays(P.pilot_until, 1))}: ${money(P.min_order_after)}.` : ""}</p></div>
     ${!owner ? `<div class="alert info"><span class="ic">🔒</span><div><b>Solo la persona titular confirma el pedido</b>Puedes dejarlo armado; esa persona escribe su PIN para enviarlo.</div></div>` : ""}
     ${risk ? `<div class="alert warn"><span class="ic">⌛</span><div><b>Ojo: podrían sobrar ~${risk} antes de vencer</b>Con el ritmo actual, el pedido mínimo es más de lo que se vende en ${P.shelf_days} días. Pon las latas a la vista, junto a la caja o con el café, para vender más.</div></div>` : ""}
     <div class="card"><div class="row-btns" style="align-items:center"><h2 style="flex:1;margin:0">Recomendado para ti</h2><button class="btn" id="useRec" type="button">Usar recomendación</button></div>
@@ -552,20 +575,23 @@ function viewPedir() {
   const send = () => {
     S.note = $("#note").value;
     const lines = H.items.filter((it) => c[it.id] > 0).map((it) => `${c[it.id]} ${it.name}`).join(" · ");
-    openPin({ title: "Confirmar pedido", sub: `${lines}<br>Entrega ${dName(P.next_delivery)} · <b>${$("#actionbar b").textContent}</b> con IVA`, action: "Confirmar pedido",
-      run: (pin) => rpc("partner_place_order", { p_key: key || null, p_pin: pin, p_deliver_on: P.next_delivery, p_note: S.note || null,
+    openPin({ title: "Confirmar pedido", sub: `${lines}<br>Entrega ${dName(sd)} · <b>${$("#actionbar b").textContent}</b> con IVA`, action: "Confirmar pedido",
+      run: (pin) => rpc("partner_place_order", { p_key: key || null, p_pin: pin, p_deliver_on: sd, p_note: S.note || null,
         p_items: H.items.filter((it) => c[it.id] > 0).map((it) => ({ item_id: it.id, qty: c[it.id] })) }),
       done: async (r) => { await load(); S.cart = null; S.note = ""; render(); thanks(r); } });
   };
   bindSteppers((id, v) => { c[id.split("-")[1]] = v; totals(); });
   $("#useRec").onclick = () => { S.cart = { ...rec }; viewPedir(); toast("Cargamos la recomendación"); };
-  totals();
+  totals(); bindDeliv();
+}
+function bindDeliv() {
+  document.querySelectorAll("[data-deliv]").forEach((b) => (b.onclick = () => { if (b.dataset.deliv === selDay()) return; S.deliv = b.dataset.deliv; S.cart = null; viewPedir(); }));
 }
 
 function thanks(r) {
   const P = S.H.partner, sh = $("#sheet");
   sh.innerHTML = `<div class="panel center"><div style="font-size:46px">🧁</div><h2>¡Gracias, ${esc(P.owner_first)}!</h2>
-    <p>Recibimos tu pedido <b>${esc(r.code)}</b> por <b>${money(r.total)}</b>.<br>Lo llevamos ${dName(P.next_delivery)} a las ${P.delivery_time.replace(":", "h")}.</p>
+    <p>Recibimos tu pedido <b>${esc(r.code)}</b> por <b>${money(r.total)}</b>.<br>Lo llevamos ${dName(r.deliver_on || P.next_delivery)} a las ${P.delivery_time.replace(":", "h")}.</p>
     <p class="muted small">Te llega la confirmación a tu correo. Si necesitas cambiarlo, puedes cancelarlo con tu PIN hasta el cierre.</p>
     <p class="small" style="margin-top:14px">Con cariño,<br><b>Boris y Ale</b> 🤎</p>
     <button class="btn big dark block" id="thx" style="margin-top:10px">Listo</button></div>`;
@@ -600,13 +626,13 @@ function viewCuenta() {
   const H = S.H, P = H.partner, owner = H.role === "duena", O = P.owner || {};
   const link = owner ? `${location.origin}/aliados?k=${P.employee_key}` : "";
   const help = `<div class="card"><h2>Recordatorios en tu calendario</h2><p class="muted small">Se agregan al calendario del celular y suenan solos cada semana.</p>
-      <div class="row-btns"><button class="btn" id="icsOrder">⏰ Cierre de pedido</button><button class="btn" id="icsDaily">📝 Anotar venta (21h00)</button></div></div>
+      <div class="row-btns">${anyDay() ? "" : `<button class="btn" id="icsOrder">⏰ Cierre de pedido</button>`}<button class="btn" id="icsDaily">📝 Anotar venta (21h00)</button></div></div>
     <div class="card"><h2>Cómo funciona</h2><ul class="feat small">
       <li><i>📝</i><div>Cada noche, antes de cerrar, anoten cuántas se vendieron de cada sabor (y si alguna se botó).</div></li>
       <li><i>⌛</i><div>Las latas duran ${P.shelf_days} días desde que se hacen. Vendan primero las más antiguas y nunca vendan vencidas.</div></li>
       <li><i>❄️</i><div>Siempre en la nevera, a 4 °C o menos.</div></li>
       <li><i>📦</i><div>Al recibir el pedido, cuenten y revisen. Si falta algo o llegó dañado, avisen por WhatsApp con fotos en las siguientes 24 h.</div></li>
-      <li><i>🔒</i><div>Pedidos: entrega ${DOW[P.delivery_weekday]} a las ${P.delivery_time.replace(":", "h")}, cierre 48 h antes. Solo la persona titular confirma con su PIN.</div></li></ul>
+      <li><i>🔒</i><div>Pedidos: entrega ${dayTxt()} a las ${P.delivery_time.replace(":", "h")}, cierre 48 h antes. Solo la persona titular confirma con su PIN.</div></li></ul>
       <p><a class="btn block" href="https://wa.me/${WA_TBS}" target="_blank" rel="noopener">Escribir a TBS por WhatsApp</a></p></div>
     <p class="legal">Hecho con cariño por <b>Boris y Ale</b> · The Bakery Side 🤎<br><a href="/terminos-aliados" target="_blank">Términos para aliados</a></p>`;
   if (!owner) {
@@ -620,7 +646,7 @@ function viewCuenta() {
       <div class="card"><h2>Tu PIN</h2><p class="muted small">Solo con tu PIN se confirman o cancelan pedidos. Cámbialo si crees que alguien lo conoce.</p><button class="btn" id="chPin">Cambiar PIN</button></div>
       <div class="card"><h2>Datos del negocio</h2>
         <p class="small"><b>${esc(O.legal_name)}</b> · RUC ${esc(O.ruc)}<br>${esc(O.address)}${O.reference ? `<br><span class="muted">${esc(O.reference)}</span>` : ""}<br>Facturas: ${esc(O.invoice_email || O.email)}<br>${esc(O.name)} · ${esc(O.phone)}</p>
-        <p class="small muted">Entrega: ${DOW[P.delivery_weekday]} ${P.delivery_time.replace(":", "h")} · Mínimo ${money(P.min_order)} + IVA · Vida útil ${P.shelf_days} días</p>
+        <p class="small muted">Entrega: ${dayTxt()} ${P.delivery_time.replace(":", "h")} · Mínimo ${money(P.min_order)} + IVA · Vida útil ${P.shelf_days} días</p>
         <p class="small">Acuerdo firmado: ${P.agreement ? (P.agreement_checked ? "✓ revisado por TBS" : "recibido, en revisión") : "<b>falta subirlo</b>"} · Términos v${esc(O.terms_version)} aceptados el ${dShort(localDay(O.terms_accepted_at))}</p>
         <label class="btn" style="margin-top:4px">${P.agreement ? "Subir otra versión del acuerdo" : "Subir acuerdo firmado"}<input id="doc" type="file" accept="application/pdf,image/*" hidden></label>
         <p class="hint">Para cambiar estos datos escríbenos por WhatsApp.</p></div>
@@ -634,7 +660,7 @@ function viewCuenta() {
     $("#doc").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { toast("Subiendo…"); await uploadAgreement(f); await load(); toast("Acuerdo recibido"); viewCuenta(); } catch (x) { toast(x.message, 4000); } };
     $("#out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
   }
-  $("#icsOrder").onclick = () => downloadIcs("cierre");
+  if ($("#icsOrder")) $("#icsOrder").onclick = () => downloadIcs("cierre");
   $("#icsDaily").onclick = () => downloadIcs("diario");
 }
 function newPin(old) {
