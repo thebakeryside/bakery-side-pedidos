@@ -452,7 +452,7 @@ function tLine(o) {
   if (rider) return `${ICON.moto}${rider}${o.rider_accepted_at ? " · aceptó" : " · sin aceptar"}`;
   if (o.uber_requested_at) return `${ICON.moto}Uber pedido a las ${hhmm(o.uber_requested_at)}`;
   if (o.status === "listo") return `<span class="tc-warn">${ICON.moto}Falta pedir el Uber</span>`;
-  return `${ICON.pin}${Number(o.distance_km || 0).toFixed(1)} km · envío ${money(o.delivery_fee)}`;
+  return `${ICON.pin}${Number(o.distance_km || 0).toFixed(1)} km · envío ${Number(o.delivery_fee) > 0 ? money(o.delivery_fee) : "gratis"}`;
 }
 function tNote(o) {
   if (o.recipient_name) return `🎁 Regalo para <b>${esc(o.recipient_name)}</b>${o.gift_message ? ` · “${esc(o.gift_message)}”` : ""}`;
