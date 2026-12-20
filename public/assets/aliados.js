@@ -305,6 +305,7 @@ function missingDays() {
   for (const d of [addDays(t, -1), addDays(t, -2)]) if (!m[d]) out.push(d);
   return out;
 }
+const STEP = 5; // las recomendaciones van de 5 en 5
 // Recomendación: cubrir 7 días después de la entrega (+15 % de margen), sin pasar de lo que se vende antes de vencer, y llegar al mínimo.
 function recommend() {
   const P = S.H.partner, st = itemStats(), t = S.H.today, nd = selDay();
@@ -313,11 +314,11 @@ function recommend() {
   const hasData = st.some((s) => s.avg > 0);
   for (const s of st) {
     if (!hasData) { rec[s.id] = 0; continue; }
-    // siempre números enteros y redondeando hacia arriba (no se recomienda «2,3 latas»)
-    const atDelivery = Math.max(0, Math.floor(s.stock - s.avg * until));
-    const need = Math.ceil(s.avg * 7 * 1.15 - 1e-9) - atDelivery;
-    const cap = Math.ceil(s.avg * P.shelf_days - 1e-9);
-    rec[s.id] = Math.max(0, Math.min(need, cap));
+    // de a 5 latas (como pide TBS: 20, 15, 5, 0), al múltiplo de 5 más cercano; nunca «2,3 latas».
+    // Si llegaría sin stock y hace falta algo, al menos 5.
+    const left = Math.max(0, s.stock - s.avg * until), atDelivery = Math.floor(left);
+    const raw = Math.max(0, Math.min(s.avg * 7 * 1.15 - left, s.avg * P.shelf_days));
+    rec[s.id] = Math.round(raw / STEP) * STEP || (raw > 0 && atDelivery < 1 ? STEP : 0);
     const runOut = s.avg > 0 && s.stock > 0 ? addDays(t, Math.floor(s.stock / s.avg)) : null;
     why[s.id] = s.avg > 0
       ? `Te quedan ${s.stock}${s.stock === 0 ? " (agotado)" : runOut && runOut < nd ? ` y se acaban ${runOut === t ? "hoy" : dName(runOut)}` : ""}. Vendes ~${s.avg.toFixed(1).replace(".", ",")} al día. ${atDelivery >= 1 ? `Al llegar el pedido te quedarían ${atDelivery}.` : "Llegarías al día de entrega sin stock."} Pedimos para ~7 días.`
@@ -327,7 +328,7 @@ function recommend() {
   const sub = () => Object.entries(rec).reduce((a, [id, q]) => a + price(+id) * q, 0);
   const order = [...st].sort((a, b) => b.avg - a.avg || a.price - b.price);
   if (!hasData) { // sin datos: repartir el mínimo entre los sabores
-    let i = 0; while (sub() < P.min_order - 1e-9 && order.length) { rec[order[i % order.length].id]++; i++; }
+    let i = 0; while (sub() < P.min_order - 1e-9 && order.length) { rec[order[i % order.length].id] += STEP; i++; }
     for (const s of st) why[s.id] = "Aún no hay ventas anotadas: repartimos el mínimo entre los sabores.";
   } else {
     // para llegar al mínimo se suma al sabor que quedaría con menos días de venta cubiertos (reparte según lo que se vende)
@@ -336,7 +337,7 @@ function recommend() {
     let guard = 0;
     while (sub() < P.min_order - 1e-9 && guard++ < 300) {
       const s = [...st].sort((a, b) => cover(a) - cover(b))[0];
-      rec[s.id]++; if (!/mínimo/.test(why[s.id])) why[s.id] += " Sumamos para llegar al mínimo.";
+      rec[s.id] += STEP; if (!/mínimo/.test(why[s.id])) why[s.id] += " Sumamos para llegar al mínimo.";
     }
   }
   // ¿el mínimo obliga a pedir más de lo que se alcanza a vender antes de vencer?
