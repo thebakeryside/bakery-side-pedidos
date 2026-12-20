@@ -364,13 +364,29 @@ function render() {
   ({ hoy: viewHoy, semana: viewSemana, pedir: viewPedir, cuenta: viewCuenta })[S.tab]();
 }
 
+// ¿Alcanza lo que queda hasta la próxima entrega? Sabores que se acaban antes (según lo que se vende al día)
+function shortage() {
+  const P = S.H.partner, t = S.H.today, st = itemStats();
+  const total = st.reduce((a, s) => a + s.stock, 0);
+  const low = st.filter((s) => s.avg > 0 && (s.stock === 0 || addDays(t, Math.floor(s.daysLeft)) < P.next_delivery))
+    .map((s) => ({ ...s, runOut: s.stock === 0 ? t : addDays(t, Math.floor(s.daysLeft)) })).sort((a, b) => (a.runOut < b.runOut ? -1 : 1));
+  return { total, low, st };
+}
+function stockLine() {
+  const { total, low } = shortage();
+  if (!total && !low.length) return "";
+  const first = low[0];
+  return low.length ? `Te quedan <span style="font-weight:700">${plural(total, "lata", "latas")}</span>. ${low.length === 1 ? `${esc(short(first.name))} ${first.stock ? `se acaba ${first.runOut === S.H.today ? "hoy" : dName(first.runOut)}` : "ya se acabó"}` : `${low.map((s) => esc(short(s.name))).join(", ")} se acaban`} antes de la entrega del ${dName(S.H.partner.next_delivery).replace(/^el /, "")}.`
+    : `Te quedan <span style="font-weight:700">${plural(total, "lata", "latas")}</span>: alcanzan hasta la próxima entrega.`;
+}
 function reminderBanner() {
   const P = S.H.partner, o = nextOrder(), owner = S.H.role === "duena";
   const ms = new Date(P.cutoff) - Date.now();
+  const short_ = shortage().low.length > 0; // se acaba algo antes de la entrega: ya toca pedir
   if (o) return `<div class="alert ok"><span class="ic">✓</span><div><b>Pedido ${esc(o.code)} listo para ${dName(P.next_delivery)}</b>${plural(o.items?.reduce((a, i) => a + i.qty, 0) || 0, "unidad", "unidades")} · ${money(o.total)}. Se puede cambiar hasta ${dName(localDay(P.cutoff))} a las ${hm(P.cutoff)}.</div></div>`;
-  const cls = ms < 24 * 3600000 ? "bad" : ms < 72 * 3600000 ? "warn" : "info";
-  return `<div class="alert ${cls}"><span class="ic">⏰</span><div><b>${ms < 24 * 3600000 ? `¡Quedan ${left(P.cutoff)} para pedir!` : `Pide antes del ${DOW[dow(localDay(P.cutoff))]} ${hm(P.cutoff)}`}</b>
-    Entrega ${dName(P.next_delivery)} a las ${P.delivery_time.replace(":", "h")}. Cierre 48 h antes.${owner ? "" : " Avísale a la persona titular: solo esa persona confirma con su PIN."}
+  const cls = ms < 24 * 3600000 || short_ ? "bad" : ms < 72 * 3600000 ? "warn" : "info";
+  return `<div class="alert ${cls}"><span class="ic">${short_ ? "🥫" : "⏰"}</span><div><b>${short_ ? "¡Ya te toca pedir!" : ms < 24 * 3600000 ? `¡Quedan ${left(P.cutoff)} para pedir!` : `Pide antes del ${DOW[dow(localDay(P.cutoff))]} ${hm(P.cutoff)}`}</b>
+    ${stockLine() ? `${stockLine()}<br>` : ""}${short_ ? `Pide antes del ${DOW[dow(localDay(P.cutoff))]} ${hm(P.cutoff)} (quedan ${left(P.cutoff)}). ` : ""}Entrega ${dName(P.next_delivery)} a las ${P.delivery_time.replace(":", "h")}. Cierre 48 h antes.${owner ? "" : " Avísale a la persona titular: solo esa persona confirma con su PIN."}
     <div class="go"><button class="btn ${cls === "info" ? "" : "dark"}" data-tab-go="pedir">Ver recomendación</button></div></div></div>`;
 }
 function bindGo() { document.querySelectorAll("[data-tab-go]").forEach((b) => (b.onclick = () => { S.tab = b.dataset.tabGo; render(); scrollTo(0, 0); })); }

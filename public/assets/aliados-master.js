@@ -41,6 +41,7 @@ const MSG = {
   ventas: (p, since) => `¡Hola, ${first(p.owner_name)}! 🤎 Vimos que en ${p.trade_name} no se anotan las ventas desde el ${since ? dLong(since) : "inicio"}. ¿Nos ayuda a recordárselo al equipo? Les toma un minuto al cerrar, y así la recomendación de pedido sale justa: que no les falte ni les sobre.\n\n¡Gracias por la ayuda!${SIGN}`,
   confirmado: (p, o) => `¡Hola, ${first(p.owner_name)}! Recibimos su pedido ${o.code} 🧁 Ya está en nuestra agenda para el ${dLong(o.deliver_on)} a las ${hm(p.delivery_time)}.\n\n${o.items.map((i) => `• ${i.qty} ${i.name}`).join("\n")}\nTotal: ${money(o.total)} (IVA incluido)${SIGN}`,
   camino: (p, o) => `¡Hola, ${first(p.owner_name)}! Su pedido ${o.code} ya va en camino 🛵\n\nAl recibirlo, por favor cuenten las latas y guárdenlas de inmediato en la nevera. Si algo no está bien, nos escriben con una foto dentro de las 24 h y lo solucionamos.${SIGN}`,
+  pedir: (p, S) => { const n = nextDelivery(p); return `¡Hola, ${first(p.owner_name)}! 🤎 Según lo que anotaron, en ${p.trade_name} les quedan ${S.total} latas:\n\n${S.rows.filter((r) => r.stock > 0 || r.avg > 0).map((r) => `• ${r.stock} ${r.short}${r.avg > 0 ? (r.stock ? ` (alcanzan hasta el ${dLong(r.runOut)})` : " (ya se acabó)") : ""}`).join("\n")}\n\n${S.low.length ? `Para que no les falte, ya les toca pedir: la próxima entrega es el ${dLong(n.day)}${n.cutoff ? ` y el pedido se recibe hasta el ${dLong(localDay(n.cutoff))} a las ${hm(new Date(new Date(n.cutoff).getTime() - 5 * 3600000).toISOString().slice(11, 16))}` : ""}.` : `La próxima entrega es el ${dLong(n.day)}.`}\n\nEn el portal les dejamos la recomendación de qué pedir: ${SITE}/aliados${SIGN}`; },
   gracias: (p) => `¡Hola, ${first(p.owner_name)}! 🤎 Solo queríamos agradecerle por confiar en nosotros. Cualquier idea para que las latas se vendan mejor en ${p.trade_name} (ubicación, combos, sabores), aquí estamos para pensarlo juntos.${SIGN}`,
 };
 const waBtn = (p, text, label, cls = "btn small ghost") => `<a class="${cls}" ${waAttrs(p.owner_phone, text)}>${label}</a>`;
@@ -73,8 +74,8 @@ async function load() {
   const [p, it, o, s, pr] = await Promise.all([
     sb.from("partners").select("*").order("created_at"),
     sb.from("partner_items").select("*").order("sort").order("id"),
-    sb.from("partner_orders").select("*, partner_order_items(item_id,name,qty,price)").gte("deliver_on", addDays(today(), -70)).order("deliver_on", { ascending: false }),
-    sb.from("partner_sales").select("*").gte("day", addDays(today(), -20)),
+    sb.from("partner_orders").select("*, partner_order_items(item_id,name,qty,price)").order("deliver_on", { ascending: false }),
+    sb.from("partner_sales").select("*"), // todo, desde el inicio: el stock = entregado − vendido − botado
     sb.from("products").select("id,name,image_url,price,active").order("name"),
   ]);
   for (const r of [p, it, o, s, pr]) if (r.error) throw r.error;
@@ -105,6 +106,38 @@ function info(p) {
   ];
   return { n, ord, last, gap, items, setup, steps, ready: steps.every((s) => s[1]) };
 }
+// ---------- lo que les queda ----------
+// stock = entregado − vendido − botado; venta diaria = promedio de los últimos 14 días anotados (igual que el portal)
+function stockOf(p) {
+  const items = A.items.filter((i) => i.partner_id === p.id && i.active);
+  const sales = A.sales.filter((s) => s.partner_id === p.id);
+  const days = [...new Set(sales.map((s) => s.day))].sort();
+  const t = today(), end = days.includes(t) ? t : addDays(t, -1);
+  const span = days.length ? Math.min(14, Math.max(1, diff(end, days[0]) + 1)) : 0, from = addDays(end, -(span - 1));
+  const n = nextDelivery(p), until = Math.max(0, diff(n.day, t));
+  const names = items.map((i) => i.name.split(" "));
+  let k = 0; if (names.length > 1) while (names.every((w) => w[k] && w[k] === names[0][k]) && k < names[0].length - 1) k++;
+  const rows = items.map((it) => {
+    const got = A.orders.filter((o) => o.partner_id === p.id && o.status === "entregado").reduce((a, o) => a + o.items.filter((x) => x.item_id === it.id).reduce((b, x) => b + x.qty, 0), 0);
+    const mine = sales.filter((x) => x.item_id === it.id);
+    const used = mine.reduce((a, x) => a + (x.sold || 0) + (x.waste || 0), 0);
+    const sold = span ? mine.filter((x) => x.day >= from && x.day <= end).reduce((a, x) => a + (x.sold || 0), 0) : 0;
+    const stock = Math.max(0, got - used), avg = span ? sold / span : 0;
+    const runOut = avg > 0 ? addDays(t, Math.floor(stock / avg)) : null;
+    return { id: it.id, name: it.name, short: k ? it.name.split(" ").slice(k).join(" ") : it.name, stock, avg, runOut, atDelivery: Math.max(0, Math.round(stock - avg * until)) };
+  });
+  const total = rows.reduce((a, r) => a + r.stock, 0);
+  const low = rows.filter((r) => r.avg > 0 && (r.stock === 0 || r.runOut < n.day));
+  const soon = rows.filter((r) => r.avg > 0 && !low.includes(r) && r.runOut <= addDays(n.day, 1));
+  return { rows, total, low, soon, n, span };
+}
+function stockChip(p, I, S) {
+  if (p.status !== "activo" || !S.rows.length || !S.span) return "";
+  if (I.ord) return chip("pedido listo para la entrega", "ok");
+  return S.low.length ? chip("ya deben pedir", "bad") : S.soon.length ? chip("pronto deben pedir", "warn") : chip("les alcanza", "ok");
+}
+const stockTxt = (S) => `Quedan <b>${S.total}</b>: ${S.rows.map((r) => `${esc(r.short)} ${r.stock}`).join(" · ")}`;
+
 const STATUS = { pendiente: ["Por activar", "warn"], activo: ["Activo", "ok"], pausado: ["Pausado", ""], rechazado: ["Rechazado", ""] };
 const chip = (t, cls = "") => `<span class="vtag ${cls}" style="${cls === "ok" ? "background:#E3F1E6;color:#2F7D4F" : cls === "warn" ? "background:#FCEFD9;color:#9A5B00" : cls === "bad" ? "background:#F8E3DF;color:#A33A2A" : ""}">${t}</span>`;
 
@@ -140,14 +173,17 @@ function card(p) {
   const next = p.status !== "activo" ? (todo.length ? `Falta: ${todo.join(" · ")}` : "Todo listo: ya se puede activar")
     : I.ord ? `Pedido ${I.ord.code} para el ${dShort(I.n.day)} · ${money(I.ord.total)}`
     : `Sin pedido para el ${dShort(I.n.day)} · cierra en ${leftTxt(I.n.cutoff)}`;
+  const S = stockOf(p);
   const sales = p.status !== "activo" ? "" : I.gap >= 2 ? chip(`sin anotar ventas hace ${I.gap} días`, "bad") : I.last ? chip(I.last === today() ? "anotaron hoy" : `última venta anotada: ${dShort(I.last)}`) : "";
   return `<div style="border-top:1px solid var(--line);padding:12px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-    <div style="flex:1;min-width:220px"><b style="font-size:17px">${esc(p.trade_name)}</b> ${chip(st, cls)} ${sales}
+    <div style="flex:1;min-width:220px"><b style="font-size:17px">${esc(p.trade_name)}</b> ${chip(st, cls)} ${sales} ${stockChip(p, I, S)}
       <div class="small muted" style="margin-top:3px">${esc(p.owner_name)} · ${DOW[p.delivery_weekday]} ${hm(p.delivery_time)} · mínimo ${money(minFor(p, I.n.day))}</div>
-      <div class="small" style="margin-top:3px">${esc(next)}</div></div>
+      <div class="small" style="margin-top:3px">${esc(next)}</div>
+      ${p.status === "activo" && S.rows.length ? `<div class="small" style="margin-top:3px">🥫 ${stockTxt(S)}${S.low.length ? ` · <span style="color:#A33A2A">se acaba${S.low.length > 1 ? "n" : ""} antes de la entrega: ${S.low.map((r) => esc(r.short)).join(", ")}</span>` : ""}</div>` : ""}</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       ${!I.setup ? waBtn(p, MSG.invitar(p), "📩 Invitación") : p.status === "activo" && !I.ord ? waBtn(p, MSG.cierre(p), "⏰ Recordar cierre") : ""}
       ${p.status === "activo" && I.gap >= 2 ? waBtn(p, MSG.ventas(p, I.last), "📝 Recordar ventas") : ""}
+      ${p.status === "activo" && !I.ord && (S.low.length || S.soon.length) ? waBtn(p, MSG.pedir(p, S), "🥫 Avisar que pidan", "btn small primary") : ""}
       <button class="btn small" type="button" data-open="${p.id}">Abrir</button></div></div>`;
 }
 
@@ -318,6 +354,7 @@ const itemRowNew = (p) => `<div data-np="${p.id}" data-pname="${esc(p.name)}" da
 async function detail(view, p) {
   await loadEvents(p.id);
   const I = info(p), [st, cls] = STATUS[p.status];
+  const SK = stockOf(p);
   const orders = A.orders.filter((o) => o.partner_id === p.id);
   const days = Array.from({ length: 14 }, (_, i) => addDays(today(), -13 + i));
   const sales = A.sales.filter((s) => s.partner_id === p.id);
@@ -341,6 +378,14 @@ async function detail(view, p) {
       <p class="small muted" style="margin-top:0">Listos para enviar, de «usted» y firmados por ustedes. Puedes editarlos antes de mandarlos.</p>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${waBtn(p, MSG.invitar(p), "📩 Invitación al portal")}${waBtn(p, MSG.cierre(p), "⏰ Recordar el cierre")}${waBtn(p, MSG.ventas(p, I.last), "📝 Recordar anotar ventas")}${waBtn(p, MSG.gracias(p), "🤎 Agradecer")}</div>
       <p class="small muted" style="margin:10px 0 0">Además, el portal le manda solo un correo a la persona titular cuando pide o cancela, cuando marcas el pedido entregado (con la foto), cuando registras el pago y cuando cambias la fecha; también 24 h y 3 h antes del cierre si aún no pide, y a las 10h00 si ayer no se anotó la venta. A ti te llega un aviso al celular con cada pedido.</p></div>
+
+    ${p.status === "activo" && SK.rows.length ? `<div class="panel"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 class="group-title" style="margin:0;flex:1">Lo que les queda ${stockChip(p, I, SK)}</h3>${waBtn(p, MSG.pedir(p, SK), "🥫 Avisar cuánto les queda", `btn small ${SK.low.length || SK.soon.length ? "primary" : ""}`)}</div>
+      <p class="small muted" style="margin:6px 0 8px">Entregado − vendido − botado, según lo que anotan en el portal${I.gap >= 2 ? ` <b style="color:#A33A2A">(no anotan hace ${I.gap} días: puede ser menos)</b>` : ""}. Venta diaria: promedio de ${SK.span || 0} día${SK.span === 1 ? "" : "s"}. Próxima entrega: ${dShort(SK.n.day)}.</p>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Producto</th><th style="text-align:right">Quedan</th><th style="text-align:right">Venden al día</th><th>Alcanza hasta</th><th style="text-align:right">Al llegar la entrega</th></tr></thead><tbody>
+        ${SK.rows.map((r) => `<tr><td class="small">${esc(r.name)}</td><td class="tabnum" style="text-align:right"><b>${r.stock}</b></td><td class="tabnum small" style="text-align:right">${r.avg ? r.avg.toFixed(1).replace(".", ",") : "—"}</td>
+          <td class="small">${r.stock === 0 ? chip("agotado", "bad") : r.runOut ? `<span style="${SK.low.includes(r) ? "color:#A33A2A;font-weight:600" : ""}">${dShort(r.runOut)}</span>` : "—"}</td><td class="tabnum small" style="text-align:right">${r.avg ? r.atDelivery : "—"}</td></tr>`).join("")}
+        <tr><td class="small"><b>Total</b></td><td class="tabnum" style="text-align:right"><b>${SK.total}</b></td><td colspan="3"></td></tr>
+      </tbody></table></div></div>` : ""}
 
     <div class="panel"><h3 class="group-title" style="margin-top:0">Pedidos</h3>
       <p class="small" style="margin-top:0">Próxima entrega: <b>${dLong(I.n.day)} ${hm(p.delivery_time)}</b> · cierre ${I.n.cutoff ? when(I.n.cutoff) : "—"} · mínimo ${money(minFor(p, I.n.day))} + IVA</p>
