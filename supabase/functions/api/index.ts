@@ -1,5 +1,5 @@
 // The Bakery Side — API pública de la tienda
-// Acciones: config, cotizar, crear, crear_manual, editar_pedido, cobrar_diferencia, ubicar, pagar, confirmar, pago_info, subir, comprobante, perfil, guardar_perfil
+// Acciones: config, cotizar, crear, crear_manual (también desde una cotización aceptada: quote_id), editar_pedido, cobrar_diferencia, ubicar, pagar, confirmar, pago_info, subir, comprobante, perfil, guardar_perfil
 // El seguimiento usa la función de base de datos track_order(token).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -541,11 +541,41 @@ async function payQrs() {
   return out;
 }
 
+// Cotización aceptada → carrito del pedido con los precios de la cotización (solo master; quotes usa los costos)
+async function quoteCart(quoteId: unknown) {
+  const { data: qt, error } = await db.from("quotes").select("*").eq("id", Number(quoteId)).maybeSingle();
+  if (error) throw error;
+  if (!qt) fail("No encontramos la cotización.");
+  if (qt!.status !== "aceptada") fail("Primero marca la cotización como aceptada.");
+  if (qt!.order_id) fail(`Esta cotización ya tiene su pedido: ${qt!.order_code}.`);
+  const items = (Array.isArray(qt!.items) ? qt!.items : []).filter((i: any) => Number(i.qty) > 0);
+  if (!items.length) fail("La cotización no tiene productos.");
+  const ids = [...new Set(items.map((i: any) => Number(i.product_id)).filter(Boolean))] as number[];
+  const { data: prods, error: pe } = ids.length ? await db.from("products").select("*").in("id", ids) : { data: [], error: null };
+  if (pe) throw pe;
+  let subtotal = 0, prep = 0;
+  const lines = items.map((i: any) => {
+    const q = Math.round(Number(i.qty));
+    if (!(q >= 1 && q <= 2000)) fail("Revisa las cantidades de la cotización.");
+    const unit = r2(Number(i.unit_price) || 0), line = r2(Number(i.line_total ?? unit * q));
+    const p = i.k === "menu" ? (prods ?? []).find((x: any) => x.id === Number(i.product_id)) : null;
+    if (p) prep = Math.max(prep, Number(p.prep_minutes) || 0);
+    subtotal += line;
+    const name = clean([i.name, i.detail].filter((x: unknown) => String(x ?? "").trim()).join(" · "), 120) || "Producto";
+    return { product_id: p ? p.id : null, name, unit_price: unit, quantity: q, line_total: line };
+  });
+  subtotal = r2(subtotal);
+  if (Math.abs(subtotal - Number(qt!.subtotal)) > 0.05) fail("Los productos de la cotización no cuadran con su subtotal. Ábrela y guárdala otra vez.");
+  // lead = 0: la fecha ya se acordó con el cliente en la cotización
+  return { qt: qt!, cart: { lines, subtotal, prep: prep || 30, lead: 0, prods: (prods ?? []) as any[] } };
+}
+
 // Crea un pedido (tienda o WhatsApp). staff = { paid, by } cuando lo registra cocina o master.
 async function makeOrder(b: any, cust: Record<string, any> | null, staff: { paid: boolean; by: string; deposit?: number } | null, groupId: string | null = null, payLater = false) {
     const s = await getSettings();
     // complemento a precio especial: tienda y pedidos por WhatsApp, en una sola entrega
-    const cart = await priceCart(b.items, b.split ? 0 : Number((s as any).addon_min) || 0);
+    // cotización aceptada: productos y precios acordados en la cotización (sin complemento ni lanzamiento)
+    const cart = b._quoteCart ?? await priceCart(b.items, b.split ? 0 : Number((s as any).addon_min) || 0);
     let discount = 0, useBday = false, reward: any = null;
     if (cust && b.use_birthday) {
       if (!(await birthdayEligible(cust))) fail("El regalo de cumpleaños no está disponible en este pedido.");
@@ -785,7 +815,27 @@ const actions: Record<string, (b: any, user: User) => Promise<unknown>> = {
     // el número es opcional: sin número no se busca cuenta y el pedido queda sin WhatsApp
     const phone = String(b.customer_phone ?? "").replace(/\D/g, "") ? normPhone(b.customer_phone) : "";
     const { data: cust } = phone ? await db.from("customers").select("*").eq("phone", phone).limit(1).maybeSingle() : { data: null };
-    const res = await makeOrder({ ...b, customer_phone: phone, invoice_type: "consumidor_final", use_birthday: false, reward_product_id: null }, cust ?? null, { paid: Boolean(b.paid), by, deposit: b.deposit != null && b.deposit !== "" ? Number(b.deposit) : undefined });
+    // Desde una cotización aceptada (solo master): mismos productos y precios; la cotización queda unida al pedido
+    let fromQuote: Awaited<ReturnType<typeof quoteCart>> | null = null;
+    if (b.quote_id != null && b.quote_id !== "") {
+      const { data: pr } = await db.from("profiles").select("is_master").eq("user_id", user!.id).maybeSingle();
+      if (!pr?.is_master) fail("Solo la cuenta master puede pasar una cotización a pedido.");
+      fromQuote = await quoteCart(b.quote_id);
+      if (b.already_delivered) fail("Una cotización se registra como pedido por entregar, no como venta ya entregada.");
+    }
+    const res = await makeOrder({ ...b, ...(fromQuote ? { _quoteCart: fromQuote.cart } : {}), customer_phone: phone, invoice_type: "consumidor_final", use_birthday: false, reward_product_id: null }, cust ?? null, { paid: Boolean(b.paid), by, deposit: b.deposit != null && b.deposit !== "" ? Number(b.deposit) : undefined });
+    if (fromQuote) {
+      const o: any = res._order;
+      // solo si sigue libre: si dos personas lo registran a la vez, el segundo pedido se borra
+      const { data: linked, error: le } = await db.from("quotes").update({ order_id: o.id, order_code: o.code, updated_at: new Date().toISOString() })
+        .eq("id", fromQuote.qt.id).is("order_id", null).select("id");
+      if (le || !linked?.length) {
+        await db.from("order_items").delete().eq("order_id", o.id);
+        await db.from("orders").delete().eq("id", o.id);
+        fail("Esta cotización ya tiene su pedido. Actualiza Cotizaciones.");
+      }
+      res.quote_code = fromQuote.qt.code;
+    }
     delete res._order;
     return res;
   },
