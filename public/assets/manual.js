@@ -281,7 +281,8 @@ function quoteState(q) {
     total: Math.round(Number(i.line_total ?? Number(i.unit_price) * Number(i.qty)) * 100) / 100,
   }));
   return { id: q.id, code: q.code, name: q.customer_name, phone: q.customer_phone, email: q.customer_email, event: q.event_date,
-    delivery: q.delivery, addr: q.delivery_address, fee: Number(q.delivery_fee || 0), dep: Number(q.deposit_pct),
+    delivery: q.delivery, addr: q.delivery_address, ref: q.delivery_reference || "", fee: Number(q.delivery_fee || 0), dep: Number(q.deposit_pct),
+    loc: q.lat != null && q.lng != null ? { lat: Number(q.lat), lng: Number(q.lng) } : null, locLabel: q.location_label || "",
     lines, subtotal: Math.round(Number(q.subtotal) * 100) / 100 };
 }
 function applyQuote() {
@@ -291,8 +292,9 @@ function applyQuote() {
   const pick = (name, v) => { const r = $(`input[name="${name}"][value="${v}"]`); if (r && !r.disabled) { r.checked = true; r.dispatchEvent(new Event("change")); } };
   if (q.delivery === "retiro") pick("mMode", "pickup");
   else {
-    $("#mAddr").value = q.addr || "";
+    $("#mAddr").value = q.addr || ""; $("#mRef").value = q.ref || "";
     if (q.delivery === "domicilio") $("#mFee").value = q.fee.toFixed(2); // el envío acordado en la cotización
+    if (q.loc) { st.loc = q.loc; st.locLabel = q.locLabel; quote(); } // ubicación guardada en la cotización
   }
   if (q.event && q.event >= todayLocal()) {
     pick("mWhen", "later");
@@ -594,7 +596,7 @@ export async function renderManual(view, draft = null, from = {}) {
 
   const k = cfg.kitchen?.lat ? { lat: cfg.kitchen.lat, lng: cfg.kitchen.lng } : null;
   st.map = await createMap($("#mMap"), {
-    start: draft?.loc || null, center: k, searchSlot: $("#mSearchSlot"),
+    start: draft?.loc || st.loc || null, center: k, searchSlot: $("#mSearchSlot"),
     onPick: (lat, lng, addr) => {
       if (!st.locEditing && !$("#mLocEdit").hidden) st.locEditing = true; // moviendo el mapa: no esconderlo hasta que toque "Listo"
       st.loc = { lat, lng }; st.locLabel = addr || ""; quote();

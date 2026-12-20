@@ -2,9 +2,10 @@
 // Arma una cotización con productos del menú, cosas fuera del menú (desde una receta de Costos) o libres.
 // Aplica descuentos por cantidad automáticamente sin bajar nunca del piso de margen, y la manda por
 // WhatsApp con un enlace donde el cliente la ve y la descarga en PDF.
-import { sb, $, $$, money, esc, toast, openWa, normPhoneEC, fold, todayLocal } from "./common.js";
+import { sb, api, $, $$, money, esc, toast, openWa, normPhoneEC, fold, todayLocal } from "./common.js";
+import { loadClients, clientAc } from "./clientes.js?v=1";
 import { priceLines, totals, targetPrice, costIndex, r2 } from "./quote-calc.js";
-import { renderManual } from "./manual.js?v=22";
+import { renderManual } from "./manual.js?v=23";
 
 const SITE = "https://thebakeryside.com";
 const STATUS_Q = { borrador: "Borrador", enviada: "Enviada", aceptada: "Aceptada", rechazada: "Rechazada", vencida: "Vencida" };
@@ -139,7 +140,7 @@ function openEditor(q) {
     valid_until: q.valid_until || addDays(Q.rules.valid_days),
   } : {
     id: null, status: "borrador", customer_name: "", customer_phone: "", customer_email: "", event_date: null,
-    delivery: "por_definir", delivery_address: "", delivery_fee: 0, delivery_list: 0, delivery_cost: "", ship_free: false, ship_touched: false, items: [], notes: "", internal_notes: "",
+    delivery: "por_definir", delivery_address: "", delivery_reference: "", lat: null, lng: null, location_label: "", delivery_fee: 0, delivery_list: 0, delivery_cost: "", ship_free: false, ship_touched: false, items: [], notes: "", internal_notes: "",
     deposit_pct: Q.rules.deposit_pct, valid_until: addDays(Q.rules.valid_days), terms: Q.rules.terms,
   };
   Q.view = "editar"; Q.prodSearch = ""; draw();
@@ -192,15 +193,17 @@ function drawEditor() {
       <div class="panel">
         <h2 class="mtitle"><span>1</span>${isNew ? "Nueva cotización" : `Cotización ${esc(c.code)}`}</h2>
         <div class="form-grid">
-          <div><label class="f" for="qName">Cliente</label><input class="in" id="qName" value="${esc(c.customer_name)}" autocomplete="off"></div>
-          <div><label class="f" for="qPhone">WhatsApp</label><input class="in" id="qPhone" type="tel" inputmode="tel" placeholder="0991234567" value="${esc(c.customer_phone)}" autocomplete="off"></div>
+          <div><label class="f" for="qName">Cliente <span class="hint">(escriba y elija de sus clientes)</span></label><div class="ac"><input class="in" id="qName" value="${esc(c.customer_name)}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qNameAc"><ul class="ac-list" id="qNameAc" role="listbox" hidden></ul></div></div>
+          <div><label class="f" for="qPhone">WhatsApp</label><div class="ac"><input class="in" id="qPhone" type="tel" inputmode="tel" placeholder="0991234567" value="${esc(c.customer_phone)}" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="qPhoneAc"><ul class="ac-list" id="qPhoneAc" role="listbox" hidden></ul></div></div>
           <div><label class="f" for="qEmail">Correo <span class="hint">(opcional)</span></label><input class="in" id="qEmail" type="email" value="${esc(c.customer_email)}" autocomplete="off"></div>
           <div><label class="f" for="qEvent">Fecha del evento</label><input class="in" id="qEvent" type="date" value="${esc(c.event_date || "")}"></div>
         </div>
         <label class="f">Entrega</label>
         <div class="chips">${[["por_definir", "Por definir"], ["domicilio", "A domicilio"], ["retiro", "Retira en local"]].map(([k, l]) => `<label class="chip"><input type="radio" name="qDel" value="${k}"${c.delivery === k ? " checked" : ""}> ${l}</label>`).join("")}</div>
         <div class="form-grid" id="qDelBox" ${c.delivery === "domicilio" ? "" : "hidden"} style="margin-top:8px">
+          <div style="grid-column:1/-1" id="qLoc"></div>
           <div><label class="f" for="qAddr">Dirección o sector</label><input class="in" id="qAddr" value="${esc(c.delivery_address || "")}"></div>
+          <div><label class="f" for="qRef">Referencia <span class="hint">(opcional)</span></label><input class="in" id="qRef" value="${esc(c.delivery_reference || "")}"></div>
           <div><label class="f" for="qFee">Valor del envío ($) <span class="hint">(lo ve el cliente)</span></label><input class="in" id="qFee" inputmode="decimal" value="${c.delivery_list || ""}" placeholder="0.00"></div>
           <div><label class="f" for="qShipCost">Pago al motorizado ($) <span class="hint">(solo usted; vacío = el valor del envío)</span></label><input class="in" id="qShipCost" inputmode="decimal" value="${c.delivery_cost === "" || c.delivery_cost == null ? "" : c.delivery_cost}" placeholder="igual al envío"></div>
           <div style="align-self:end"><label class="chip"><input type="checkbox" id="qShipFree"${c.ship_free ? " checked" : ""}> 🎁 Envío gratis (regalo)</label><p class="muted small" id="qShipHint" style="margin:4px 0 0"></p></div>
@@ -247,7 +250,12 @@ function drawEditor() {
 function wireEditor() {
   const c = Q.cur;
   const bind = (id, key, fn = (v) => v) => { const el = $(id); el.oninput = () => { c[key] = fn(el.value); if (["delivery_list", "delivery_cost", "deposit_pct"].includes(key)) drawSum(); }; };
-  bind("#qName", "customer_name"); bind("#qPhone", "customer_phone"); bind("#qEmail", "customer_email");
+  bind("#qName", "customer_name"); bind("#qPhone", "customer_phone"); bind("#qEmail", "customer_email"); bind("#qRef", "delivery_reference");
+  // clientes anteriores (pedidos y cuentas de la web): al elegir uno se llenan sus datos y su ubicación
+  Q.clientsP ||= loadClients();
+  clientAc($("#qName"), $("#qNameAc"), "name", Q.clientsP, useClient);
+  clientAc($("#qPhone"), $("#qPhoneAc"), "phone", Q.clientsP, useClient);
+  drawLoc();
   bind("#qEvent", "event_date", (v) => v || null); bind("#qAddr", "delivery_address"); bind("#qFee", "delivery_list", num); bind("#qShipCost", "delivery_cost", (v) => (v.trim() === "" ? "" : num(v)));
   $("#qShipFree").onchange = (e) => { c.ship_free = e.target.checked; c.ship_touched = true; drawSum(); };
   const ph = $("#qPhone"); ph.onblur = () => { const n = normPhoneEC(ph.value); if (n.length === 10) { ph.value = n; c.customer_phone = n; } };
@@ -422,6 +430,52 @@ function drawSum() {
 }
 
 // ---------- guardar y enviar ----------
+// ---------- cliente y ubicación ----------
+function useClient(cl) {
+  const c = Q.cur;
+  c.customer_name = cl.name; c.customer_phone = cl.phone;
+  if (cl.email && !c.customer_email) c.customer_email = cl.email;
+  if (cl.loc) {
+    c.delivery = "domicilio";
+    c.delivery_address = cl.loc.addr || cl.loc.label || c.delivery_address;
+    c.delivery_reference = cl.loc.ref || "";
+    setLoc(cl.loc.lat, cl.loc.lng, cl.loc.label);
+  }
+  drawEditor();
+  toast(cl.loc ? `${cl.name}: datos y ubicación listos` : `${cl.name}: no tiene ubicación guardada; pegue su enlace de Maps`, 3500);
+}
+// guarda la ubicación y calcula el envío; el valor del envío se llena solo si estaba vacío
+async function setLoc(lat, lng, label = "") {
+  const c = Q.cur;
+  c.lat = lat; c.lng = lng; c.location_label = label || ""; c.km = null;
+  try {
+    const qt = await api("cotizar", { lat, lng });
+    c.km = qt.distance_km; c.calc_fee = qt.delivery_fee;
+    if (!(num(c.delivery_list) > 0)) { c.delivery_list = qt.delivery_fee; const f = $("#qFee"); if (f) f.value = qt.delivery_fee; }
+  } catch (e) { toast(e.message); }
+  drawLoc(); if ($("#qSum")) drawSum();
+}
+function drawLoc() {
+  const box = $("#qLoc"); if (!box) return;
+  const c = Q.cur;
+  if (c.lat != null && c.lng != null) {
+    box.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:12px"><span>📍 <b>Ubicación guardada</b>${c.location_label ? ` · ${esc(c.location_label)}` : ""}${c.km != null ? ` · ${Number(c.km).toFixed(1)} km${c.calc_fee != null ? ` · envío calculado ${money(c.calc_fee)}` : ""}` : ""}</span>
+      <span class="row-btns"><a class="btn small" href="https://maps.google.com/?q=${c.lat},${c.lng}" target="_blank" rel="noopener">Ver en el mapa</a><button type="button" class="btn small" id="qLocX">Cambiar</button></span></div>`;
+    $("#qLocX").onclick = () => { c.lat = c.lng = null; c.location_label = ""; c.km = c.calc_fee = null; drawLoc(); };
+    return;
+  }
+  box.innerHTML = `<label class="f" for="qPaste">Ubicación <span class="hint">(enlace de Maps o de WhatsApp; así el pedido sale con el punto exacto)</span></label>
+    <div class="row-btns"><input class="in" id="qPaste" placeholder="https://maps.app.goo.gl/… o -2.17, -79.90" style="flex:1;min-width:200px"><button class="btn" type="button" id="qFind">Ubicar</button></div>`;
+  const go = async () => {
+    const v = $("#qPaste").value.trim(); if (!v) return;
+    $("#qFind").disabled = true;
+    try { const { lat, lng } = await api("ubicar", { url: v }); await setLoc(lat, lng); toast("Ubicación encontrada."); }
+    catch (e) { toast(e.message); if ($("#qFind")) $("#qFind").disabled = false; }
+  };
+  $("#qFind").onclick = go;
+  $("#qPaste").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+}
+
 function snapshot() {
   const { priced, t } = calc();
   const c = Q.cur;
@@ -447,6 +501,9 @@ async function save(sendWhatsApp) {
   const row = {
     customer_name: s.customer_name?.trim() || null, customer_phone: phone, customer_email: s.customer_email?.trim() || null,
     event_date: s.event_date || null, delivery: s.delivery, delivery_address: s.delivery_address?.trim() || null,
+    delivery_reference: s.delivery === "domicilio" ? s.delivery_reference?.trim() || null : null,
+    lat: s.delivery === "domicilio" && s.lat != null ? s.lat : null, lng: s.delivery === "domicilio" && s.lng != null ? s.lng : null,
+    location_label: s.delivery === "domicilio" ? s.location_label || null : null,
     delivery_fee: s.delivery === "domicilio" ? s.fee : 0,
     delivery_list: s.delivery === "domicilio" ? s.ship.list : null, delivery_cost: s.delivery === "domicilio" ? s.ship.cost : null, items: s.items, notes: s.notes?.trim() || null, internal_notes: s.internal_notes?.trim() || null,
     subtotal_list: s.subtotal_list, discount: s.discount, subtotal: s.subtotal, total: s.total, cost_total: s.cost_total,
