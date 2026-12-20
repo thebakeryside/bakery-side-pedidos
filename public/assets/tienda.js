@@ -349,7 +349,7 @@ const isComboCat = (c) => /^combos/i.test(c?.name || "");
 const isCombo = (p) => isComboCat(state.cats?.find((c) => c.id === p.category_id));
 const comboDeal = (catId) => Math.max(0, ...state.products.filter((p) => p.category_id === catId).map((p) => offPct(p)));
 // Favoritos: las 4 latas más vendidas que hoy se pueden pedir (sin dulces por encargo)
-// Envío gratis: productos que solos llegan al mínimo (hasta 6 km). Chocobombs x12 ya lo trae en su foto.
+// Envío gratis: productos que solos llegan al mínimo (hasta 5 km). Chocobombs x12 ya lo trae en su foto.
 const shipTagHtml = `<span class="ship-tag" title="Este producto solo ya llega con envío gratis"><i class="st-hole" aria-hidden="true"></i><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 16h15a3 3 0 0 0 3-3M6 16v-5h9l2 5M8 11V8h5v3"/></svg><span>Envío<b>gratis</b></span></span>`;
 const freeShipTag = (p) => { const m = Number(state.cfg?.free_ship?.min) || 0; return m > 0 && Number(p.price) >= m && p.id !== 62 && !/x12/i.test(p.name); };
 const favs = () => state.products.filter((p) => isCans(p) && sold(p) > 0 && leftToday(p) !== 0 && !p.block_note).sort((a, b) => sold(b) - sold(a)).slice(0, 4);
