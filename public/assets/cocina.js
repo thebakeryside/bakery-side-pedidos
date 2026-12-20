@@ -11,7 +11,7 @@ import { uploadDeliveryPhoto } from "./foto.js?v=1";
 
 $("#loginSlot").innerHTML = loginHTML("Panel de cocina");
 
-const S = { tab: "pedidos", al: [], orders: [], riders: [], products: [], cats: [], settings: null, sound: false, seen: new Set(), pins: new Map(), uberAlerted: new Map(), ucode: new Map() };
+const S = { tab: "pedidos", al: [], orders: [], riders: [], products: [], cats: [], settings: null, sound: false, seen: new Set(), pins: new Map(), uberAlerted: new Map(), ucode: new Map(), udq: new Map() };
 const ACTIVE = ["por_confirmar", "confirmado", "preparando", "listo", "en_camino"];
 const AGENDA_HOURS = 3; // los agendados aparecen en "Pedidos" desde 3 horas antes
 
@@ -447,7 +447,8 @@ function tabletHTML(active, agenda, alToday) {
 function tLine(o) {
   if (o.fulfillment === "pickup") return `🛍️ Retira en la cocina`;
   const rider = o.riders ? esc(o.riders.full_name.split(" ")[0]) : "";
-  const code = S.ucode?.get(o.id);
+  const code = udCode(o);
+  if (udActive(o)) return `${ICON.moto}Uber Direct · ${esc(UD_ST[o.uber_direct_status] || "pedido")}${o.uber_courier?.name ? ` · ${esc(o.uber_courier.name.split(" ")[0])}` : ""}${code ? ` · código <b>${esc(code)}</b>` : ""}`;
   if (o.status === "en_camino") return `${ICON.moto}En camino${rider ? ` · ${rider}` : " con Uber"}${code ? ` · código <b>${esc(code)}</b>` : ""}`;
   if (rider) return `${ICON.moto}${rider}${o.rider_accepted_at ? " · aceptó" : " · sin aceptar"}`;
   if (o.uber_requested_at) return `${ICON.moto}Uber pedido a las ${hhmm(o.uber_requested_at)}`;
@@ -636,7 +637,7 @@ function waText(o) {
   const r = o.riders?.full_name?.split(" ")[0];
   const pick = o.fulfillment === "pickup", uber = !pick && !o.rider_id;
   const quien = o.recipient_name && o.recipient_phone ? o.recipient_name.split(" ")[0] : "";
-  const code = S.ucode.get(o.id);
+  const code = udCode(o);
   const pinTxt = quien ? `Ya le avisamos a ${quien} que su sorpresa va en camino.` : code ? `El código para el motorizado es ${code}; por favor, déselo al recibir.` : "";
   const cuando = o.scheduled_for ? `Lo entregamos ${dayLabel(o.scheduled_for).toLowerCase()} entre ${orderRange(o, win())}.` : `Llega entre ${orderRange(o, win())}.`;
   const msgs = {
@@ -645,7 +646,7 @@ function waText(o) {
     confirmado: `Hola, ${first}. ¡Su pedido ${o.code} está confirmado! ${cuando}\nSeguimiento: ${link}`,
     preparando: `Hola, ${first}. Ya estamos preparando su pedido ${o.code} 🧁\nSeguimiento: ${link}`,
     listo: pick ? `Hola, ${first}. Su pedido ${o.code} ya está listo para retirar en nuestra cocina 🤎` : `Hola, ${first}. Su pedido ${o.code} está listo y sale en unos minutos.\nSeguimiento: ${link}`,
-    en_camino: `Hola, ${first}. Su pedido ${o.code} va en camino${!uber && r ? ` con ${r}` : ""} 🛵${uber && pinTxt ? `\n${pinTxt}` : ""}\nSeguimiento: ${link}`,
+    en_camino: `Hola, ${first}. Su pedido ${o.code} va en camino${!uber && r ? ` con ${r}` : ""} 🛵${uber && pinTxt ? `\n${pinTxt}` : ""}${uber && o.uber_tracking_url ? `\nPuede seguir al motorizado aquí: ${o.uber_tracking_url}` : ""}\nSeguimiento: ${link}`,
     entregado: `Hola, ${first}. Su pedido ${o.code} fue entregado. ¡Que lo disfrute! Gracias por elegirnos 🤎\nThe Bakery Side · ¡Qué dulce!`,
     cancelado: `Hola, ${first}. Su pedido ${o.code} fue cancelado. Si tiene alguna duda, con gusto le ayudamos por aquí.`,
   };
@@ -656,9 +657,9 @@ function waText(o) {
 const giftOk = (o) => o.recipient_name && o.recipient_phone && o.fulfillment !== "pickup";
 function giftText(o) {
   const name = o.recipient_name.split(" ")[0];
-  const code = S.ucode.get(o.id);
+  const code = udCode(o);
   const rango = orderRange(o, win());
-  return `¡Hola, ${name}! 🎁 Le escribimos de The Bakery Side, las latitas de postre de Guayaquil. Alguien muy especial le envió una sorpresa dulce con mucho cariño, y ya va en camino 🛵${rango ? `\nLlega aproximadamente entre ${rango}.` : ""}${code ? `\nEl código para el motorizado es ${code}; por favor, déselo al recibir.` : ""}\n\n¡Esperamos que la disfrute! 🤎\nThe Bakery Side · ¡Qué dulce!`;
+  return `¡Hola, ${name}! 🎁 Le escribimos de The Bakery Side, las latitas de postre de Guayaquil. Alguien muy especial le envió una sorpresa dulce con mucho cariño, y ya va en camino 🛵${rango ? `\nLlega aproximadamente entre ${rango}.` : ""}${code ? `\nEl código para el motorizado es ${code}; por favor, déselo al recibir.` : ""}${o.uber_tracking_url && o.status === "en_camino" ? `\nPuede seguir al motorizado aquí: ${o.uber_tracking_url}` : ""}\n\n¡Esperamos que la disfrute! 🤎\nThe Bakery Side · ¡Qué dulce!`;
 }
 // Aviso repentino de retraso por lluvia (botón "🌧️ Lluvia" en la tarjeta); va en "usted"
 function rainText(o) {
@@ -683,14 +684,81 @@ const ICO = {
 };
 // Tablero: el Uber en una sola línea (aviso + Pedir + Ya lo pedí)
 function uberBar(o) {
+  if (udActive(o)) return udBox(o);
   if (o.uber_requested_at) {
     const llega = new Date(o.uber_requested_at).getTime() + uberWait() * 60000;
     return `<div class="ubar ok">${ICON.moto}<span>Uber pedido ${hhmm(o.uber_requested_at)} · llega ~${hhmm(llega)}</span><button type="button" class="ubar-x" data-act="uberUndo" data-id="${o.id}" aria-label="Desmarcar Uber pedido">×</button></div>`;
   }
   const m = uberMinLeft(o);
   const [cls, txt] = m <= 0 ? ["bad", `¡Pide el Uber ya!${m < -2 ? ` <small>${-m} min tarde</small>` : ""}`] : m <= 10 ? ["warn", `Pide el Uber en ${m} min`] : ["", `Pide el Uber a las ${hhmm(uberAt(o))}`];
-  return `<div class="ubar ${cls}">${ICON.moto}<span>${txt}</span><span class="ubar-b"><button type="button" class="btn small${m <= 10 ? " primary" : ""}" data-act="uber" data-id="${o.id}">Pedir</button><button type="button" class="btn small" data-act="uberMark" data-id="${o.id}">Ya lo pedí</button></span></div>`;
+  return `<div class="ubar ${cls}">${ICON.moto}<span>${txt}</span><span class="ubar-b">${DIRECT ? `<button type="button" class="btn small primary" data-act="udQuote" data-id="${o.id}">⚡ Uber Direct</button>` : ""}<button type="button" class="btn small${m <= 10 && !DIRECT ? " primary" : ""}" data-act="uber" data-id="${o.id}">${DIRECT ? "Manual" : "Pedir"}</button><button type="button" class="btn small" data-act="uberMark" data-id="${o.id}">Ya lo pedí</button></span></div>${udQuoteRow(o)}`;
 }
+// ---------- Uber Direct (por ahora solo en el ambiente de pruebas) ----------
+// Cotiza y pide el motorizado desde la tarjeta; el código, el link y el estado llegan solos.
+const DIRECT = /^pruebas-/.test(location.hostname);
+const udCode = (o) => o.uber_pin || S.ucode?.get(o.id) || "";
+const udActive = (o) => DIRECT && o.uber_direct_id && !["canceled", "returned"].includes(o.uber_direct_status);
+const UD_ST = { pending: "Buscando motorizado…", pickup: "El motorizado va a la cocina", pickup_complete: "Recogido · va en camino", dropoff: "Llegando al cliente", delivered: "Entregado", canceled: "Cancelado", returned: "Devuelto a la cocina" };
+async function udApi(action, body) {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(`/api/uber-direct/${action}`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${data.session?.access_token || ""}` }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ error: `Error ${r.status}` }));
+  if (j.error) throw new Error(j.error);
+  return j;
+}
+async function udQuote(o, b) {
+  b.disabled = true; b.textContent = "Cotizando…";
+  try { const q = await udApi("cotizar", { order_id: o.id }); S.udq.set(o.id, { ...q, at: Date.now() }); }
+  catch (e) { toast(e.message, 6000); }
+  render(true);
+}
+function udQuoteRow(o) {
+  const q = S.udq.get(o.id); if (!q || !DIRECT) return "";
+  const old = Date.now() - q.at > 4 * 60000, fee = Number(o.delivery_fee), diff = q.fee - fee;
+  return `<div class="udq">
+    <div><b>Uber Direct: ${money(q.fee)}</b> · recoge en ~${Math.round(Number(q.pickup_duration) || 10)} min<br><small>El cliente pagó ${money(fee)} de envío · ${diff > 0 ? `pone el negocio ${money(diff)}` : `sobran ${money(-diff)}`}${diff > 1.5 ? " · <b>sale caro, mejor manual</b>" : ""}</small></div>
+    <div class="udq-b">${old ? `<button type="button" class="btn small" data-act="udQuote" data-id="${o.id}">Cotizar de nuevo</button>` : q.crear ? `<button type="button" class="btn small primary" data-act="udReq" data-id="${o.id}">Pedir ahora</button>` : `<span class="small muted">Ambiente de prueba: solo cotiza</span>`}<button type="button" class="btn small" data-act="udQuoteX" data-id="${o.id}">✕</button></div>
+  </div>`;
+}
+async function udRequest(o, b) {
+  const q = S.udq.get(o.id); b.disabled = true; b.textContent = "Pidiendo…";
+  try { await udApi("pedir", { order_id: o.id, quote_id: q?.quote_id }); S.udq.delete(o.id); toast(`${o.code}: Uber Direct pedido 🛵`); }
+  catch (e) { toast(e.message, 6000); }
+  await loadOrders(); render(true);
+}
+async function udCancel(o, b) {
+  b.disabled = true;
+  try { await udApi("cancelar", { order_id: o.id }); toast(`${o.code}: Uber Direct cancelado`); }
+  catch (e) { toast(e.message, 6000); }
+  await loadOrders(); render(true);
+}
+function udBox(o) {
+  const c = o.uber_courier || {}, code = udCode(o);
+  const eta = o.status === "en_camino" ? (o.uber_eta_dropoff && `llega al cliente ~${hhmm(o.uber_eta_dropoff)}`) : (o.uber_eta_pickup && `recoge ~${hhmm(o.uber_eta_pickup)}`);
+  return `<div class="udbox" data-ud="${esc(o.uber_direct_status || "")}">
+    <div class="udbox-h">${ICON.moto}<b>Uber Direct</b><span>${esc(UD_ST[o.uber_direct_status] || o.uber_direct_status || "Pedido")}</span></div>
+    ${c.name ? `<div class="udbox-c">${c.photo ? `<img src="${esc(c.photo)}" alt="" width="36" height="36">` : ""}<div><b>${esc(c.name)}</b><small>${esc([c.vehicle, c.plate].filter(Boolean).join(" · "))}</small></div>${c.phone ? `<a class="btn small" href="tel:${esc(c.phone)}">Llamar</a>` : ""}</div>` : ""}
+    <div class="udbox-m">${eta ? `<span>${esc(eta)}</span>` : ""}${code ? `<span>Código <b>${esc(code)}</b></span>` : ""}${o.uber_direct_fee != null ? `<span>Costó ${money(o.uber_direct_fee)}</span>` : ""}</div>
+    <div class="udbox-b">${o.uber_tracking_url ? `<a class="btn small" href="${esc(o.uber_tracking_url)}" target="_blank" rel="noopener">Ver seguimiento</a><button type="button" class="btn small" data-act="udCopy" data-id="${o.id}">Copiar link</button>` : ""}${["pending", "pickup"].includes(o.uber_direct_status) ? `<button type="button" class="btn small" data-act="udCancelAsk" data-id="${o.id}">Cancelar Uber</button>` : ""}</div>
+    <div class="confirm-row" data-udcancel="${o.id}" hidden><p class="small" style="margin:0;flex:1">¿Cancelar el Uber Direct de ${esc(o.code)}? Uber puede cobrar si el motorizado ya va en camino.</p><button type="button" class="btn small primary" data-act="udCancel" data-id="${o.id}">Sí, cancelar</button></div>
+  </div>`;
+}
+// Revisa el estado de los Uber Direct en curso cada 40 s (el pedido pasa solo a «En camino» y «Entregado»)
+async function udPoll() {
+  if (!DIRECT || document.hidden) return;
+  const list = S.orders.filter((o) => o.uber_direct_id && ACTIVE.includes(o.status) && !["delivered", "canceled", "returned"].includes(o.uber_direct_status));
+  let any = false;
+  for (const o of list) {
+    try {
+      const r = await udApi("estado", { order_id: o.id });
+      if (r.changed) any = true;
+      if (r.status_changed === "en_camino") { toast(`${o.code} salió con Uber Direct · avísele al cliente por WhatsApp`, 7000); flashTitle(`🛵 ${o.code} en camino`); }
+      if (r.status_changed === "entregado") toast(`${o.code} entregado por Uber Direct 🤎`, 6000);
+    } catch {}
+  }
+  if (any) { await loadOrders(); render(); }
+}
+setInterval(udPoll, 40000);
 // menú ⋯: sigue abierto aunque la lista se actualice; se cierra al tocar fuera
 document.addEventListener("toggle", (e) => {
   const d = e.target; if (!d.matches?.(".kmenu")) return;
@@ -861,7 +929,7 @@ function card(o) {
     ${o.group_id ? `<div class="linknote">🔗 Pago junto con ${linkedCodes(o)} (dos entregas)</div>` : ""}
     ${o.order_items.some((i) => /^Postre sorpresa/.test(i.name)) ? `<div class="linknote">🎁 Incluye postre sorpresa de regalo: elige uno de hasta ${money(S.settings?.reward_max_value ?? 4)}</div>` : ""}
     <div class="chips">${payChip(o)}${pick ? `<span class="chip ok">🛍️ Retira en la cocina</span>` : `${S.riders.some((r) => r.active) ? riderChip(o) : ""}<span class="chip">${ICON.pin}${Number(o.distance_km).toFixed(1)} km</span>`}</div>
-    ${needsUber(o) ? uberBar(o) : ""}
+    ${needsUber(o) || (udActive(o) && ACTIVE.includes(o.status)) ? uberBar(o) : ""}
     ${main || assign ? `<div class="acts main">${main}${assign}</div>` : ""}
     ${o.status === "listo" && !pick && !o.uber_requested_at ? `<div class="confirm-row" data-sent="${o.id}" hidden><p class="small" style="margin:0;flex:1">Todavía no marcas el Uber como pedido. ¿Ya salió el pedido?</p><button class="btn small primary" data-act="sent" data-id="${o.id}">Sí, ya salió</button></div>` : ""}
     <details class="more" data-more="${o.id}"${isOpenMore(String(o.id)) ? " open" : ""}>
@@ -998,6 +1066,12 @@ document.addEventListener("click", async (e) => {
       }
       toast(`${o.code}: marcado como pagado${group.length > 1 ? " (las dos entregas)" : ""}`); await loadOrders(); render(); tell(o, "confirmado"); return;
     }
+    case "udQuote": return udQuote(o, b);
+    case "udReq": return udRequest(o, b);
+    case "udQuoteX": S.udq.delete(o.id); render(true); return;
+    case "udCancelAsk": $(`[data-udcancel="${id}"]`).hidden = false; break;
+    case "udCancel": return udCancel(o, b);
+    case "udCopy": { try { await navigator.clipboard.writeText(o.uber_tracking_url); toast("Link de seguimiento copiado"); } catch { window.prompt("Copie el link:", o.uber_tracking_url); } return; }
     case "uber": openUber(o); return; // solo abre Uber; el pedido no se marca hasta tocar "Ya lo pedí"
     case "uberMark": return upd(id, { uber_requested_at: now }, `${o.code}: Uber pedido`);
     case "uberUndo": return upd(id, { uber_requested_at: null }, `${o.code}: Uber sin pedir`);
@@ -1034,7 +1108,7 @@ document.addEventListener("click", async (e) => {
     // Entregas con Uber Courier: cocina marca la salida y la entrega
     case "sentAsk": $(`[data-sent="${id}"]`).hidden = false; break;
     case "sent": {
-      if (!o.rider_id && o.fulfillment !== "pickup") {
+      if (!o.rider_id && o.fulfillment !== "pickup" && !o.uber_pin) {
         const c = (prompt(`${o.code}: código del motorizado de Uber (4 dígitos, llega por WhatsApp). Déjelo vacío si no lo tiene.`) || "").replace(/\D/g, "").slice(0, 6);
         if (c) S.ucode.set(id, c);
       }

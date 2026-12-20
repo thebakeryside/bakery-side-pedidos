@@ -187,12 +187,14 @@ async function llms(asset) {
   });
 }
 
-// ---------- Uber Direct (SOLO ambiente de pruebas, 19 dic) ----------
-// Cotiza un envío con la API de Uber Direct para comparar con lo que cobramos. Nunca crea envíos.
+// ---------- Uber Direct (por ahora SOLO en el ambiente de pruebas) ----------
+// Cotiza, pide, consulta y cancela envíos de Uber Direct desde la Cocina. Solo personal de cocina/master.
 // Claves en Cloudflare (Workers → bakery-side-pedidos → Settings → Variables and secrets):
-// UBER_DIRECT_CLIENT_ID, UBER_DIRECT_CLIENT_SECRET, UBER_DIRECT_CUSTOMER_ID. Solo personal de cocina/master.
+//   UBER_DIRECT_CLIENT_ID, UBER_DIRECT_CLIENT_SECRET, UBER_DIRECT_CUSTOMER_ID.
+//   UBER_DIRECT_CREAR = "si" permite pedir motorizados de verdad (cuestan dinero). Sin ella, solo se cotiza.
 let uberTok = { at: 0, token: null, ttl: 0 };
 const jres = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+const UD = "https://api.uber.com/v1/customers/";
 async function uberToken(env) {
   if (uberTok.token && Date.now() - uberTok.at < uberTok.ttl) return uberTok.token;
   const r = await fetch("https://auth.uber.com/oauth/v2/token", {
@@ -205,37 +207,123 @@ async function uberToken(env) {
   uberTok = { at: Date.now(), token: j.access_token, ttl: Math.max(60, (Number(j.expires_in) || 3600) - 300) * 1000 };
   return j.access_token;
 }
-async function uberDirectQuote(request, env) {
-  if (request.method !== "POST") return jres({ error: "Usa POST" }, 405);
-  // solo personal: sesión válida de Supabase que puede leer pedidos (RLS de cocina/master)
+async function uberCall(env, path, method = "GET", body = null) {
+  const token = await uberToken(env);
+  const r = await fetch(UD + encodeURIComponent(env.UBER_DIRECT_CUSTOMER_ID) + path, {
+    method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(udError(j, r.status)); e.code = j.code || "uber_error"; throw e; }
+  return j;
+}
+function udError(j, st) {
+  const m = { address_undeliverable: "Esa dirección está fuera de la zona de Uber Direct: pídalo manual.", address_undeliverable_limited_couriers: "Ahora no hay motorizados de Uber Direct para esa zona: pídalo manual.", couriers_busy: "Uber Direct no tiene motorizados libres ahora: pídalo manual.", quote_expired: "La cotización venció. Cotice de nuevo." }[j.code];
+  return m || j.message || j.code || `Uber respondió ${st}`;
+}
+// Personal: sesión válida de Supabase que puede leer pedidos (RLS de cocina/master)
+async function staff(request) {
   const auth = request.headers.get("authorization") || "";
-  if (!auth.startsWith("Bearer ")) return jres({ error: "Inicia sesión." }, 401);
+  if (!auth.startsWith("Bearer ")) return null;
   const h = { apikey: SUPABASE_KEY, authorization: auth };
   const who = await fetch(`${SUPABASE_URL}/rest/v1/orders?select=id&limit=1`, { headers: h });
   const rows = who.ok ? await who.json().catch(() => []) : [];
-  if (!rows.length) return jres({ error: "Solo para el equipo de cocina." }, 403);
+  return rows.length ? h : null;
+}
+async function loadOrder(h, id) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(id)}&select=*,order_items(name,quantity)`, { headers: h });
+  const [o] = r.ok ? await r.json() : [];
+  return o || null;
+}
+async function patchOrder(h, id, patch) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/orders?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { ...h, "content-type": "application/json", prefer: "return=minimal" }, body: JSON.stringify(patch) });
+  if (!r.ok) throw new Error("No se pudo guardar en el pedido: " + (await r.text()).slice(0, 200));
+}
+async function kitchen(h) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/settings?select=kitchen_address,kitchen_lat,kitchen_lng,whatsapp_number&limit=1`, { headers: h });
+  const [k] = r.ok ? await r.json() : [];
+  return k || {};
+}
+const e164 = (p) => { const d = String(p || "").replace(/\D/g, ""); if (!d) return ""; if (d.startsWith("593")) return "+" + d; if (d.startsWith("0")) return "+593" + d.slice(1); return d.length === 9 ? "+593" + d : "+" + d; };
+const ts = (v) => (v ? new Date(v).toISOString() : null);
+// Lo que guardamos del envío en el pedido (también decide si el pedido pasa a «En camino» o «Entregado»)
+function udPatch(d, o) {
+  const c = d.courier || null;
+  const p = {
+    uber_direct_id: d.id, uber_direct_status: d.status, uber_tracking_url: d.tracking_url || o.uber_tracking_url || null,
+    uber_eta_pickup: ts(d.pickup_eta), uber_eta_dropoff: ts(d.dropoff_eta),
+  };
+  if (c) p.uber_courier = { name: c.name || null, vehicle: [c.vehicle_type, c.vehicle_make, c.vehicle_model, c.vehicle_color].filter(Boolean).join(" ") || null, plate: c.vehicle_license_plate || null, phone: c.phone_number || null, photo: c.img_href || null };
+  const pin = d.dropoff?.verification_requirements?.pincode?.value;
+  if (pin) p.uber_pin = String(pin);
+  if (d.fee != null) { p.uber_direct_fee = Number(d.fee) / 100; p.uber_cost = Number(d.fee) / 100; p.uber_match_sure = true; }
+  const now = new Date().toISOString();
+  if (["pickup_complete", "dropoff"].includes(d.status) && ["confirmado", "preparando", "listo"].includes(o.status)) Object.assign(p, { status: "en_camino", picked_at: o.picked_at || now });
+  if (d.status === "delivered" && o.status !== "entregado" && o.status !== "cancelado") Object.assign(p, { status: "entregado", delivered_at: now, picked_at: o.picked_at || now, delivered_by: "cocina", delivery_note: "Uber Direct" });
+  return p;
+}
+async function uberDirect(request, env, action) {
+  if (request.method !== "POST") return jres({ error: "Usa POST" }, 405);
+  const h = await staff(request);
+  if (!h) return jres({ error: "Solo para el equipo de cocina. Inicie sesión." }, 403);
   if (!env.UBER_DIRECT_CLIENT_ID || !env.UBER_DIRECT_CLIENT_SECRET || !env.UBER_DIRECT_CUSTOMER_ID) return jres({ error: "Faltan las claves de Uber Direct en Cloudflare.", code: "sin_claves" }, 500);
   const b = await request.json().catch(() => ({}));
-  const n = (v) => Number.isFinite(Number(v)) ? Number(v) : null;
-  const [plat, plng, dlat, dlng] = [n(b.pickup_lat), n(b.pickup_lng), n(b.lat), n(b.lng)];
-  if (plat == null || plng == null || dlat == null || dlng == null) return jres({ error: "Faltan coordenadas." }, 400);
   try {
-    const token = await uberToken(env);
-    const r = await fetch(`https://api.uber.com/v1/customers/${encodeURIComponent(env.UBER_DIRECT_CUSTOMER_ID)}/delivery_quotes`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({
-        pickup_address: String(b.pickup_address || "Callejón 2A SO, Bellavista, Guayaquil, Ecuador"),
-        dropoff_address: String(b.address || "Guayaquil, Ecuador").slice(0, 200),
-        pickup_latitude: plat, pickup_longitude: plng, dropoff_latitude: dlat, dropoff_longitude: dlng,
-        ...(Number(b.value) > 0 ? { manifest_total_value: Math.round(Number(b.value) * 100) } : {}),
-      }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) return jres({ error: j.message || j.code || `Uber respondió ${r.status}`, code: j.code || "uber_error" }, 200);
-    return jres({ fee: Number(j.fee) / 100, currency: j.currency || j.currency_type, duration: j.duration, pickup_duration: j.pickup_duration, dropoff_eta: j.dropoff_eta, expires: j.expires });
+    // cotizar: un pedido (order_id) o un punto suelto (lat/lng) para el cotizador de prueba
+    if (action === "cotizar") {
+      let q = { lat: b.lat, lng: b.lng, address: b.address, value: b.value, plat: b.pickup_lat, plng: b.pickup_lng, paddr: b.pickup_address };
+      if (b.order_id) {
+        const o = await loadOrder(h, b.order_id); if (!o) return jres({ error: "No encontré el pedido." }, 404);
+        const k = await kitchen(h);
+        q = { lat: o.lat, lng: o.lng, address: String(o.address || "").split(" · Ubicación del mapa: ")[0], value: o.subtotal, plat: k.kitchen_lat, plng: k.kitchen_lng, paddr: k.kitchen_address };
+      }
+      const n = (v) => (v != null && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+      if ([q.lat, q.lng, q.plat, q.plng].some((v) => n(v) == null)) return jres({ error: "Faltan coordenadas." }, 400);
+      const j = await uberCall(env, "/delivery_quotes", "POST", {
+        pickup_address: String(q.paddr || "Guayaquil, Ecuador"), dropoff_address: String(q.address || "Guayaquil, Ecuador").slice(0, 200),
+        pickup_latitude: n(q.plat), pickup_longitude: n(q.plng), dropoff_latitude: n(q.lat), dropoff_longitude: n(q.lng),
+        ...(Number(q.value) > 0 ? { manifest_total_value: Math.round(Number(q.value) * 100) } : {}),
+      });
+      return jres({ quote_id: j.id, fee: Number(j.fee) / 100, currency: j.currency || j.currency_type, duration: j.duration, pickup_duration: j.pickup_duration, dropoff_eta: j.dropoff_eta, expires: j.expires, crear: env.UBER_DIRECT_CREAR === "si" });
+    }
+    const o = await loadOrder(h, b.order_id); if (!o) return jres({ error: "No encontré el pedido." }, 404);
+    if (action === "pedir") {
+      if (env.UBER_DIRECT_CREAR !== "si") return jres({ error: "En el ambiente de prueba solo se cotiza: todavía no se piden motorizados de verdad.", code: "solo_cotizar" }, 200);
+      if (o.uber_direct_id && !["canceled", "returned"].includes(o.uber_direct_status)) return jres({ error: "Este pedido ya tiene un Uber Direct." }, 409);
+      if (o.fulfillment === "pickup") return jres({ error: "Es para retirar en la cocina." }, 400);
+      const k = await kitchen(h);
+      const name = o.recipient_name || o.customer_name, phone = e164(o.recipient_phone || o.customer_phone);
+      if (!phone) return jres({ error: "El pedido no tiene teléfono de quien recibe." }, 400);
+      const d = await uberCall(env, "/deliveries", "POST", {
+        ...(b.quote_id ? { quote_id: String(b.quote_id) } : {}),
+        pickup_name: "The Bakery Side", pickup_address: String(k.kitchen_address || "Guayaquil, Ecuador"), pickup_phone_number: e164(k.whatsapp_number),
+        pickup_latitude: Number(k.kitchen_lat), pickup_longitude: Number(k.kitchen_lng), pickup_notes: `Pedido ${o.code}. Preguntar por The Bakery Side.`,
+        dropoff_name: String(name || "Cliente").slice(0, 80), dropoff_phone_number: phone,
+        dropoff_address: String(o.address || "").split(" · Ubicación del mapa: ")[0].slice(0, 200) || "Guayaquil, Ecuador",
+        dropoff_latitude: Number(o.lat), dropoff_longitude: Number(o.lng), dropoff_notes: String(o.reference || "").slice(0, 280),
+        manifest_items: (o.order_items || []).map((i) => ({ name: String(i.name).slice(0, 100), quantity: Number(i.quantity) || 1, size: "small" })),
+        manifest_reference: o.code, manifest_total_value: Math.round(Number(o.subtotal || 0) * 100), external_id: o.code,
+        dropoff_verification: { pincode: { enabled: true } }, undeliverable_action: "return",
+      });
+      const patch = { ...udPatch(d, o), uber_requested_at: new Date().toISOString() };
+      await patchOrder(h, o.id, patch);
+      return jres({ ok: true, patch });
+    }
+    if (!o.uber_direct_id) return jres({ error: "Este pedido no tiene Uber Direct." }, 400);
+    if (action === "estado") {
+      const d = await uberCall(env, `/deliveries/${encodeURIComponent(o.uber_direct_id)}`);
+      const patch = udPatch(d, o);
+      const changed = Object.keys(patch).some((k) => JSON.stringify(patch[k] ?? null) !== JSON.stringify(o[k] ?? null));
+      if (changed) await patchOrder(h, o.id, patch);
+      return jres({ ok: true, changed, status_changed: patch.status && patch.status !== o.status ? patch.status : null, patch });
+    }
+    if (action === "cancelar") {
+      const d = await uberCall(env, `/deliveries/${encodeURIComponent(o.uber_direct_id)}/cancel`, "POST", {});
+      await patchOrder(h, o.id, { uber_direct_status: d.status || "canceled", uber_requested_at: null });
+      return jres({ ok: true });
+    }
+    return jres({ error: "Acción desconocida" }, 404);
   } catch (e) {
-    return jres({ error: String(e.message || e) }, 200);
+    return jres({ error: String(e.message || e), code: e.code || null }, 200);
   }
 }
 
@@ -243,7 +331,9 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const pruebas = env.AMBIENTE === "pruebas";
-    if (url.pathname === "/api/uber-direct") return pruebas ? uberDirectQuote(request, env) : new Response("No encontrado", { status: 404 });
+    // Uber Direct: por ahora solo en el ambiente de pruebas
+    const ud = url.pathname.match(/^\/api\/uber-direct(?:\/(cotizar|pedir|estado|cancelar))?\/?$/);
+    if (ud) return pruebas ? uberDirect(request, env, ud[1] || "cotizar") : new Response("No encontrado", { status: 404 });
     if (!pruebas && /^\/uber-direct(\.html)?\/?$/.test(url.pathname)) return new Response("No encontrado", { status: 404 });
     if (url.pathname.startsWith("/media/")) {
       try { return await media(request, url, ctx); } catch { return Response.redirect(MEDIA_ORIGIN + url.pathname.slice(7) + url.search, 302); }
