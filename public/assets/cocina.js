@@ -366,10 +366,12 @@ function render(force = false) {
   v.dataset.on = S.tab;
   document.body.classList.toggle("is-board", S.tab === "pedidos" && boardOn()); // el tablero usa todo el ancho
   // celular: detalle del pedido a pantalla completa
-  const det = MOBILE.matches && S.detail && ["pedidos", "agenda", "historial"].includes(S.tab) ? S.orders.find((x) => String(x.id) === String(S.detail)) : null;
-  document.body.classList.toggle("in-detail", Boolean(det));
+  const det = (MOBILE.matches || tabletOn()) && S.detail && ["pedidos", "agenda", "historial"].includes(S.tab) ? S.orders.find((x) => String(x.id) === String(S.detail)) : null;
+  document.body.classList.toggle("in-detail", Boolean(det) && MOBILE.matches);
+  document.body.classList.toggle("is-ipad", tabletOn() && S.tab === "pedidos");
   if (S.detail && !det) S.detail = null;
-  if (det) { v.innerHTML = detailHTML(det); return; }
+  if (det) { v.innerHTML = MOBILE.matches ? detailHTML(det) : tdetailHTML(det); return; }
+  if (S.tab === "pedidos" && tabletOn()) { v.innerHTML = tabletHTML(active, agenda, alToday); return; }
   if (S.tab === "pedidos") {
     const today = new Date().toLocaleDateString("es-EC", { timeZone: "America/Guayaquil" });
     const isToday = (d) => d && new Date(d).toLocaleDateString("es-EC", { timeZone: "America/Guayaquil" }) === today;
@@ -380,7 +382,7 @@ function render(force = false) {
     const show = (k) => !MOBILE.matches || !S.stage || S.stage === "todos" || S.stage === k;
     v.innerHTML = `
       <div class="stats"><div><b>${active.length}</b>en curso</div><div><b>${done.length}</b>entregados hoy</div><div><b>${money(sales)}</b>vendido hoy en productos</div>
-        <div class="view-toggle" role="group" aria-label="Vista"><button type="button" data-view="lista" aria-pressed="${!boardOn()}">☰ Lista</button><button type="button" data-view="tablero" aria-pressed="${boardOn()}">▦ Tablero</button></div></div>
+        <div class="view-toggle" role="group" aria-label="Vista"><button type="button" data-view="lista" aria-pressed="${!boardOn()}">☰ Lista</button><button type="button" data-view="tablero" aria-pressed="${boardOn()}">▦ Tablero</button><button type="button" data-view="ipad" aria-pressed="false">▣ iPad</button></div></div>
       ${boardOn() ? `<div class="board">${[
         ["Por preparar", by(["por_confirmar", "confirmado"]), "prep", "Todo al día ✨"], ["Preparando", by(["preparando"]), "cook", "Nada en el horno"],
         ["Listo", by(["listo"]), "ready", "Nada esperando"], ["En camino", by(["en_camino"]), "road", "Nada en camino 🛵"],
@@ -421,6 +423,104 @@ document.addEventListener("click", (e) => {
   try { localStorage.setItem("tbs_cocina_vista", b.dataset.view); } catch {}
   render();
 });
+// ---------- iPad: vista tipo app de pedidos (tarjetas cortas por estado + detalle en dos columnas) ----------
+// Se elige con «▣ iPad» y se recuerda en este equipo. En un iPad (pantalla táctil de 701 a 1400 px) sale sola la primera vez.
+const TABLET = matchMedia("(min-width: 701px) and (max-width: 1400px) and (pointer: coarse)");
+const tabletOn = () => { if (MOBILE.matches) return false; try { const v = localStorage.getItem("tbs_cocina_vista"); return v === "ipad" || (!v && TABLET.matches); } catch { return false; } };
+const TF = [["todos", "Todos"], ["nuevos", "Nuevos", ["por_confirmar", "confirmado"]], ["preparando", "Preparando", ["preparando"]], ["listos", "Listos", ["listo"]], ["camino", "En camino", ["en_camino"]], ["agenda", "Agendados"]];
+const shortName = (n) => { const p = String(n || "").trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[1][0]}.` : p[0] || "—"; };
+const itemsCount = (o) => o.order_items.reduce((s, i) => s + Number(i.quantity || 0), 0);
+function tabletHTML(active, agenda, alToday) {
+  const f = S.tf || "todos";
+  const cnt = (k, st) => k === "todos" ? active.length : k === "agenda" ? agenda.filter((o) => o.status !== "pendiente_pago").length : active.filter((o) => st.includes(o.status)).length;
+  const def = TF.find((x) => x[0] === f) || TF[0];
+  const ord = (l) => l.sort((a, b) => new Date(a.scheduled_for || a.eta) - new Date(b.scheduled_for || b.eta));
+  const list = ord(f === "todos" ? [...active] : f === "agenda" ? agenda.filter((o) => o.status !== "pendiente_pago") : active.filter((o) => def[2].includes(o.status)));
+  const empty = { todos: "No hay pedidos en curso. Cuando entre uno, aparecerá aquí y sonará 🤎", nuevos: "No hay pedidos nuevos", preparando: "Nada en el horno", listos: "Nada esperando", camino: "Nada en camino 🛵", agenda: "No hay pedidos agendados" }[f];
+  return `<div class="tbar">
+      <div class="tpills" role="group" aria-label="Filtrar pedidos">${TF.map(([k, t, st]) => `<button type="button" data-tf="${k}" aria-pressed="${k === f}">${t} <b>${cnt(k, st)}</b></button>`).join("")}</div>
+      <div class="view-toggle" role="group" aria-label="Vista"><button type="button" data-view="lista" aria-pressed="false">☰ Lista</button><button type="button" data-view="ipad" aria-pressed="true">▣ iPad</button></div>
+    </div>
+    ${list.length ? `<div class="tgrid">${list.map(tcard).join("")}</div>` : `<div class="tempty">${empty}</div>`}
+    ${alToday.length && f === "todos" ? `<h2 class="group-title">🤝 Aliados · entregar hoy</h2><div class="cards">${alToday.map(alCard).join("")}</div>` : ""}`;
+}
+function tLine(o) {
+  if (o.fulfillment === "pickup") return `🛍️ Retira en la cocina`;
+  const rider = o.riders ? esc(o.riders.full_name.split(" ")[0]) : "";
+  const code = S.ucode?.get(o.id);
+  if (o.status === "en_camino") return `${ICON.moto}En camino${rider ? ` · ${rider}` : " con Uber"}${code ? ` · código <b>${esc(code)}</b>` : ""}`;
+  if (rider) return `${ICON.moto}${rider}${o.rider_accepted_at ? " · aceptó" : " · sin aceptar"}`;
+  if (o.uber_requested_at) return `${ICON.moto}Uber pedido a las ${hhmm(o.uber_requested_at)}`;
+  if (o.status === "listo") return `<span class="tc-warn">${ICON.moto}Falta pedir el Uber</span>`;
+  return `${ICON.pin}${Number(o.distance_km || 0).toFixed(1)} km · envío ${money(o.delivery_fee)}`;
+}
+function tNote(o) {
+  if (o.recipient_name) return `🎁 Regalo para <b>${esc(o.recipient_name)}</b>${o.gift_message ? ` · “${esc(o.gift_message)}”` : ""}`;
+  if (balancePending(o)) return `🎉 Cobrar saldo de ${money(o.balance_due)}`;
+  if (extraDue(o)) return extraDue(o) > 0 ? `➕ Cobrar diferencia de ${money(extraDue(o))}` : `↩️ Devolver ${money(-extraDue(o))}`;
+  if (o.reference) return `💬 ${esc(o.reference)}`;
+  return "";
+}
+function tItem(i) {
+  const m = String(i.name).match(/^(.*?) \(([^()]*)\)$/);
+  const name = m && Array.isArray(i.options) && i.options.length ? m[1] : i.name;
+  const opts = Array.isArray(i.options) ? i.options.filter((x) => x.group !== "Endulzante" || x.choice !== "Sin endulzante") : [];
+  return `<li><b>${i.quantity}</b><span>${esc(name)}${opts.length ? `<small>${opts.map((x) => esc(x.choice)).join(" · ")}</small>` : ""}</span></li>`;
+}
+function tcard(o) {
+  if (o._batch) return batchCard(o);
+  const pick = o.fulfillment === "pickup", n = itemsCount(o), note = tNote(o);
+  const when = o.scheduled_for ? `${dayLabel(o.scheduled_for)} · ${orderRange(o, win())}` : `Entre ${orderRange(o, win())}`;
+  const its = [...o.order_items], more = its.length > 6 ? its.length - 5 : 0;
+  return `<article class="tcard" data-topen="${o.id}" data-s="${o.status}"${timeState(o) ? ` data-t="${timeState(o)}"` : ""} tabindex="0">
+    <header class="tc-h">
+      <div class="tc-top"><span class="tc-st">${STATUS[o.status]}</span><span class="tc-type">${pick ? "Retiro" : "Delivery"}</span></div>
+      <div class="tc-row"><b class="tc-name">${esc(shortName(o.recipient_name || o.customer_name))}</b><span class="tc-code">${esc(o.code)}</span></div>
+    </header>
+    <div class="tc-sec tc-when tabnum">${esc(when)} ${relTime(o)}</div>
+    <div class="tc-sec tc-line">${tLine(o)}</div>
+    <div class="tc-sec tc-meta"><span>🧾 ${n} ${n === 1 ? "producto" : "productos"}</span>${o.channel === "whatsapp" || /WhatsApp/.test(o.payment_ref || "") ? `<span>WhatsApp</span>` : ""}${o.payment_status !== "pagado" ? `<span class="tc-warn">Sin pagar</span>` : ""}</div>
+    ${note ? `<div class="tc-sec tc-note">${note}</div>` : ""}
+    <ul class="tc-items">${(more ? its.slice(0, 5) : its).map(tItem).join("")}${more ? `<li class="tc-more">y ${more} más…</li>` : ""}</ul>
+    <div class="tc-foot"><span class="btn tc-det">Ver detalle</span></div>
+  </article>`;
+}
+function tdetailHTML(o) {
+  const pick = o.fulfillment === "pickup", n = itemsCount(o);
+  const notes = [o.recipient_name ? `🎁 Regalo para <b>${esc(o.recipient_name)}</b>, de parte de <b>${esc(o.gift_from || o.customer_name)}</b>${o.gift_message ? `<br>Tarjeta: “${esc(o.gift_message)}”` : "<br>Sin mensaje: solo la firma."}` : "",
+    o.reference ? `💬 ${esc(o.reference)}` : "", o.invoice_type === "con_datos" ? `🧾 Factura: ${esc(o.invoice_name)} · ${esc(o.invoice_id_number)}` : ""].filter(Boolean);
+  const [dir] = String(o.address || "").split(" · Ubicación del mapa: ");
+  const when = o.scheduled_for ? `${dayLabel(o.scheduled_for)} · ${orderRange(o, win())}` : `Entre ${orderRange(o, win())}`;
+  return `<div class="tdet">
+    <section class="tdet-l">
+      <div class="tdet-top"><button type="button" class="tdet-x" data-detback aria-label="Cerrar">✕</button><h2>${esc(shortName(o.recipient_name || o.customer_name))} <span>· ${esc(o.code)}</span></h2></div>
+      <div class="tdet-chips"><span>${n} ${n === 1 ? "producto" : "productos"}</span><span class="st st-${o.status}">${STATUS[o.status]}</span>${o.channel === "whatsapp" ? `<span>WhatsApp</span>` : ""}${o.user_id ? `<span>Con cuenta</span>` : ""}</div>
+      ${notes.length ? `<div class="tdet-note">${notes.join("<hr>")}</div>` : ""}
+      <ul class="tdet-items">${[...o.order_items].map((i) => `<li>${tItem(i).slice(4, -5)}<em class="tabnum">${money(i.line_total)}</em></li>`).join("")}</ul>
+      <dl class="tdet-sum tabnum"><div><dt>Subtotal</dt><dd>${money(o.subtotal)}</dd></div>${pick ? "" : `<div><dt>Envío${o.fee_edited ? " (editado)" : ""}</dt><dd>${money(o.delivery_fee)}</dd></div>`}${Number(o.discount) > 0 ? `<div><dt>Descuento</dt><dd>−${money(o.discount)}</dd></div>` : ""}<div class="tot"><dt>Total</dt><dd>${money(o.total)}</dd></div></dl>
+    </section>
+    <aside class="tdet-r">
+      <h3>${pick ? "Retira en la cocina" : "Entrega"}</h3>
+      <div class="tdet-when tabnum">${esc(when)} ${relTime(o)}</div>
+      <div class="tdet-who">${tLine(o)}</div>
+      ${!pick && o.lat != null ? `<a class="tdet-map" href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}" target="_blank" rel="noopener"><iframe title="Mapa de la entrega" loading="lazy" referrerpolicy="no-referrer" src="https://maps.google.com/maps?q=${o.lat},${o.lng}&z=15&output=embed"></iframe></a>
+      <p class="tdet-dir">${esc(dir || "—")}${o.distance_km != null ? ` · ${Number(o.distance_km).toFixed(1)} km` : ""}</p>` : ""}
+      ${card(o)}
+    </aside>
+  </div>`;
+}
+document.addEventListener("click", (e) => {
+  const pill = e.target.closest("[data-tf]");
+  if (pill) { S.tf = pill.dataset.tf; render(); return; }
+  if (!tabletOn() || S.detail) return;
+  const c = e.target.closest(".tcard[data-topen]");
+  if (c) { openDetail(c.dataset.topen); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.matches?.(".tcard[data-topen]")) openDetail(e.target.dataset.topen);
+  if (e.key === "Escape" && S.detail && tabletOn()) closeDetail();
+});
+TABLET.addEventListener?.("change", () => { if (S.tab === "pedidos") render(); });
 // ---------- celular: detalle a pantalla completa (toca una tarjeta) ----------
 const TAB_NAME = { pedidos: "Pedidos", agenda: "Agenda", historial: "Historial" };
 function detailHTML(o) {
