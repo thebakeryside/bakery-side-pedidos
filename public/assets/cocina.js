@@ -715,8 +715,9 @@ async function udQuote(o, b) {
 function udQuoteRow(o) {
   const q = S.udq.get(o.id); if (!q || !DIRECT) return "";
   const old = Date.now() - q.at > 4 * 60000, fee = Number(o.delivery_fee), diff = q.fee - fee;
+  const normal = 1.26 + 0.32 * Number(o.distance_km || 0); // Uber normal (moto) aproximado, como en el cotizador
   return `<div class="udq">
-    <div><b>Uber Direct: ${money(q.fee)}</b> · recoge en ~${Math.round(Number(q.pickup_duration) || 10)} min<br><small>El cliente pagó ${money(fee)} de envío · ${diff > 0 ? `pone el negocio ${money(diff)}` : `sobran ${money(-diff)}`}${diff > 1.5 ? " · <b>sale caro, mejor manual</b>" : ""}</small></div>
+    <div><b>Uber Direct: ${money(q.fee)}</b> · recoge en ~${Math.round(Number(q.pickup_duration) || 10)} min<br><small>El cliente pagó ${money(fee)} de envío · ${diff > 0 ? `pone el negocio ${money(diff)}` : `sobran ${money(-diff)}`} · Uber manual ~${money(normal)}${q.fee - normal > 1.5 ? " · <b>sale caro, mejor manual</b>" : ""}</small></div>
     <div class="udq-b">${old ? `<button type="button" class="btn small" data-act="udQuote" data-id="${o.id}">Cotizar de nuevo</button>` : q.crear ? `<button type="button" class="btn small primary" data-act="udReq" data-id="${o.id}">Pedir ahora</button>` : `<span class="small muted">Ambiente de prueba: solo cotiza</span>`}<button type="button" class="btn small" data-act="udQuoteX" data-id="${o.id}">✕</button></div>
   </div>`;
 }
