@@ -2,9 +2,9 @@ import { markTest } from "./funnel.js";
 markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, $, $$, money, esc, toast, parseBank, ALLERGENS, tableSearch, media, mediaPath } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
-import { renderManual } from "./manual.js?v=21";
+import { renderManual } from "./manual.js?v=22";
 import { costos } from "./costos.js";
-import { renderQuotes } from "./cotizaciones.js";
+import { renderQuotes } from "./cotizaciones.js?v=2";
 import { renderGastos } from "./gastos.js?v=1";
 import { renderAliados } from "./aliados-master.js?v=3";
 import { renderMuro } from "./muro.js?v=2";

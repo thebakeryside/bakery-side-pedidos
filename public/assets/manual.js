@@ -31,6 +31,7 @@ function collectDraft() {
   };
 }
 function storeDraft() {
+  if (st.qt) return null; // pedido desde una cotización: la cotización ya guarda todo
   const d = collectDraft();
   if (!d.name.trim() && !d.phone.trim() && !d.cart.length) { toast("No hay nada que guardar todavía."); return null; }
   const list = loadDrafts().filter((x) => x.id !== d.id);
@@ -41,6 +42,7 @@ function storeDraft() {
 const dropDraft = (id) => saveDrafts(loadDrafts().filter((x) => x.id !== id));
 function drawDrafts() {
   const box = $("#mDrafts"); if (!box) return;
+  if (st.qt) { box.innerHTML = ""; return; }
   const list = loadDrafts().filter((d) => d.id !== st.draftId);
   const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "ahora" : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
   box.innerHTML = list.length ? `<div class="panel mdrafts"><b>Borradores (${list.length})</b> <span class="muted small">— cotizaciones esperando respuesta del cliente</span>
@@ -270,8 +272,39 @@ function openLocEdit() {
 }
 function closeLocEdit() { st.locEditing = false; drawLoc(); drawSteps(); }
 
-export async function renderManual(view, draft = null) {
-  st = { cart: new Map(), loc: null, locLabel: "", quote: null, cfg: null, prods: [], cats: [], map: null, filter: "", view, draftId: null };
+// ---------- pedido desde una cotización aceptada ----------
+function quoteState(q) {
+  if (!q) return null;
+  const lines = (q.items || []).filter((i) => Number(i.qty) > 0).map((i) => ({
+    name: [i.name, i.detail].filter((x) => String(x ?? "").trim()).join(" · ") || "Producto",
+    qty: Math.round(Number(i.qty)), unit: Number(i.unit_price) || 0,
+    total: Math.round(Number(i.line_total ?? Number(i.unit_price) * Number(i.qty)) * 100) / 100,
+  }));
+  return { id: q.id, code: q.code, name: q.customer_name, phone: q.customer_phone, email: q.customer_email, event: q.event_date,
+    delivery: q.delivery, addr: q.delivery_address, fee: Number(q.delivery_fee || 0), dep: Number(q.deposit_pct),
+    lines, subtotal: Math.round(Number(q.subtotal) * 100) / 100 };
+}
+function applyQuote() {
+  const q = st.qt;
+  st.cart = new Map(q.lines.map((l, i) => [`q${i}`, l.qty]));
+  $("#mName").value = q.name || ""; $("#mPhone").value = q.phone ? normPhoneEC(q.phone) : ""; $("#mEmail").value = q.email || "";
+  const pick = (name, v) => { const r = $(`input[name="${name}"][value="${v}"]`); if (r && !r.disabled) { r.checked = true; r.dispatchEvent(new Event("change")); } };
+  if (q.delivery === "retiro") pick("mMode", "pickup");
+  else {
+    $("#mAddr").value = q.addr || "";
+    if (q.delivery === "domicilio") $("#mFee").value = q.fee.toFixed(2); // el envío acordado en la cotización
+  }
+  if (q.event && q.event >= todayLocal()) {
+    pick("mWhen", "later");
+    if ([...$("#mDate").options].some((o) => o.value === q.event)) { $("#mDate").value = q.event; fillTimes(); }
+  }
+  pick("mPay", q.dep > 0 && q.dep < 1 ? "deposit" : "paid");
+  drawProds(); drawCopy(); barCopyLabel();
+}
+
+// from.quote = cotización aceptada (fila de quotes): el pedido sale con sus productos y precios; from.back = volver a Cotizaciones
+export async function renderManual(view, draft = null, from = {}) {
+  st = { cart: new Map(), loc: null, locLabel: "", quote: null, cfg: null, prods: [], cats: [], map: null, filter: "", view, draftId: null, qt: quoteState(from.quote), back: from.back || null };
   view.innerHTML = `<p class="muted">Cargando…</p>`;
   const [cfg, cats, prods, opts, sets] = await Promise.all([
     api("config"),
@@ -306,6 +339,12 @@ export async function renderManual(view, draft = null) {
       <p class="muted small" style="margin:10px 0 0">Guárdalos en WhatsApp Business como respuestas rápidas con estos atajos; la lista completa está en la guía de WhatsApp Business.</p>
     </details>
 
+    ${st.qt ? `<div class="panel mquote">
+      <div class="row-btns" style="justify-content:space-between;align-items:center"><div><p class="eyebrow" style="margin:0">Registrar pago de una cotización</p>
+      <b>${esc(st.qt.code)}</b> · ${esc(st.qt.name || "Sin nombre")}${st.qt.event ? ` <span class="muted small">· evento ${esc(dayShort(st.qt.event))}</span>` : ""}</div>
+      ${st.back ? `<button type="button" class="btn small ghost" id="mBack">← Volver a cotizaciones</button>` : ""}</div>
+      <p class="muted small" style="margin:8px 0 0">Productos y precios de la cotización (no se cambian aquí). Marque la ubicación, elija la hora de entrega y registre el pago: el pedido entra a Cocina como cualquier venta por WhatsApp y le manda al cliente la confirmación con su enlace.</p>
+    </div>` : ""}
     <div id="mDrafts"></div>
     <nav class="msteps" id="mSteps" aria-label="Pasos del pedido">
       <button type="button" data-step="1"><i>1</i><span>Cliente</span></button>
@@ -328,7 +367,7 @@ export async function renderManual(view, draft = null) {
 
       <section class="panel mstep" id="mStep2">
         <h2 class="mtitle"><span>2</span> Productos</h2>
-        <input class="in" id="mSearch" type="search" placeholder="Buscar producto" style="margin:8px 0 10px">
+        <input class="in" id="mSearch" type="search" placeholder="Buscar producto" style="margin:8px 0 10px"${st.qt ? " hidden" : ""}>
         <div id="mProds" class="mprods"></div>
         <button type="button" class="btn primary big mnext" data-next="3">Siguiente: entrega →</button>
       </section>
@@ -366,7 +405,7 @@ export async function renderManual(view, draft = null) {
         <div class="chips" style="margin-top:12px" role="radiogroup" aria-label="Cuándo">
           <label class="chip"><input type="radio" name="mWhen" value="now" ${cfg.open_now ? "checked" : "disabled"}> Lo antes posible</label>
           <label class="chip"><input type="radio" name="mWhen" value="later" ${cfg.open_now ? "" : "checked"}> Agendar</label>
-          <label class="chip"><input type="radio" name="mWhen" value="done"> Ya se entregó / venta de otro día (solo registrar)</label>
+          ${st.qt ? "" : `<label class="chip"><input type="radio" name="mWhen" value="done"> Ya se entregó / venta de otro día (solo registrar)</label>`}
         </div>
         <div id="mPast" hidden style="margin-top:10px;padding:12px;border-radius:12px;background:var(--surface-2)">
           <div class="form-grid">
@@ -399,19 +438,19 @@ export async function renderManual(view, draft = null) {
           <label class="chip"><input type="radio" name="mPay" value="deposit"> Evento · pagó el anticipo</label>
         </div>
         <div id="mDepBox" hidden class="mdep">
-          <label class="f" for="mDep">Anticipo recibido <span class="hint">(75% sugerido · el saldo se cobra el día del evento, antes de entregar)</span></label>
-          <div class="mdep-row"><span class="mdep-cur">$</span><input class="in" id="mDep" type="number" inputmode="decimal" min="0.01" step="0.01"><button type="button" class="btn small" id="mDep75">Usar 75%</button></div>
+          <label class="f" for="mDep">Anticipo recibido <span class="hint">(${depPctTxt()} sugerido · el saldo se cobra el día del evento, antes de entregar)</span></label>
+          <div class="mdep-row"><span class="mdep-cur">$</span><input class="in" id="mDep" type="number" inputmode="decimal" min="0.01" step="0.01"><button type="button" class="btn small" id="mDep75">Usar ${depPctTxt()}</button></div>
           <p class="muted small" id="mDepNote" style="margin:6px 0 0"></p>
         </div>
         <div id="mSum" class="msum"></div>
         <div id="mCopyBox" class="mcopy" hidden></div>
         <button class="btn primary big" id="mGo" style="margin-top:12px">Registrar pedido</button>
-        <button class="btn" type="button" data-draft style="margin-top:8px">Guardar borrador y empezar otra</button>
+        ${st.qt ? "" : `<button class="btn" type="button" data-draft style="margin-top:8px">Guardar borrador y empezar otra</button>`}
         <p class="err" id="mErr" role="alert"></p>
       </section>
       </aside>
     </form>
-    <div class="mbar" id="mBar" hidden><span class="tabnum" id="mBarTot"></span><button class="btn small primary" type="button" id="mBarImg" title="Mandar al cliente una foto con el envío o el total">📸 Foto</button><button class="btn small" type="button" id="mBarCopy" hidden title="Copiar el resumen para WhatsApp">Copiar</button><button class="btn small" type="button" data-draft>Guardar</button><button class="btn small" type="button" id="mBarGo">Registrar</button></div>
+    <div class="mbar" id="mBar" hidden><span class="tabnum" id="mBarTot"></span><button class="btn small primary" type="button" id="mBarImg" title="Mandar al cliente una foto con el envío o el total">📸 Foto</button><button class="btn small" type="button" id="mBarCopy" hidden title="Copiar el resumen para WhatsApp">Copiar</button>${st.qt ? "" : `<button class="btn small" type="button" data-draft>Guardar</button>`}<button class="btn small" type="button" id="mBarGo">Registrar</button></div>
     <div id="mDone"></div>`;
   $("#mBarGo").onclick = () => $("#mGo").click();
   // Celular: un toque pega el enlace de ubicación copiado en WhatsApp y calcula el envío
@@ -550,6 +589,8 @@ export async function renderManual(view, draft = null) {
   };
   fillDates(); drawProds(); drawDrafts();
   if (draft) applyDraft(draft);
+  if (st.qt) applyQuote();
+  if ($("#mBack")) $("#mBack").onclick = () => st.back();
 
   const k = cfg.kitchen?.lat ? { lat: cfg.kitchen.lat, lng: cfg.kitchen.lng } : null;
   st.map = await createMap($("#mMap"), {
@@ -591,6 +632,11 @@ function nameHit(p) {
 const isComboCat = (c) => Boolean(c) && fold(c.name).startsWith("combo");
 const isCombo = (p) => isComboCat(st.cats.find((c) => c.id === p.category_id));
 function drawProds() {
+  if (st.qt) {
+    $("#mProds").innerHTML = st.qt.lines.map((l, i) => `<div class="mprod on"><span>${esc(l.name)} <span class="muted small">${money(l.unit)} c/u</span></span><span class="tabnum"><b>${l.qty}</b> · ${money(l.total)}</span></div>`).join("")
+      + `<p class="muted small" style="margin:8px 0 0">¿Hay que cambiar algo? Edite la cotización y vuelva a registrar el pago.</p>`;
+    return drawSum();
+  }
   const f = st.filter;
   // al buscar: primero las categorías con un producto que se llama así, y dentro de cada una, esos productos primero
   const rank = (p) => (nameHit(p) ? 0 : 1);
@@ -638,7 +684,9 @@ const pastDay = () => $("#mPastDate")?.value || "";
 const dayShort = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("es-EC", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(/\./g, "");
 const isDeposit = () => Boolean($('input[name="mPay"][value="deposit"]')?.checked);
 const totalNow = () => subtotal() + (feeNow() || 0);
-const setDep75 = () => { const t = totalNow(); $("#mDep").value = t ? (Math.round(t * 75) / 100).toFixed(2) : ""; };
+const depPct = () => (st.qt && st.qt.dep > 0 && st.qt.dep < 1 ? st.qt.dep : 0.75); // anticipo de la cotización o 75 %
+const depPctTxt = () => `${Math.round(depPct() * 100)}%`;
+const setDep75 = () => { const t = totalNow(); $("#mDep").value = t ? (Math.round(t * depPct() * 100) / 100).toFixed(2) : ""; };
 const depNow = () => Math.round(Number($("#mDep")?.value || 0) * 100) / 100;
 const isPickup = () => Boolean($('input[name="mMode"][value="pickup"]')?.checked);
 // Envío gratis desde el monto de Ajustes (hasta los km cubiertos; más lejos, solo la diferencia). Igual que en el servidor.
@@ -654,8 +702,9 @@ const kOpts = (k) => (String(k).split(":")[1] || "").split(".").filter(Boolean).
 const choice = (cid) => { for (const gs of Object.values(st.opts)) for (const g of gs) { const c = g.option_choices.find((x) => x.id === cid); if (c) return c; } return null; };
 // cuenta las unidades de cada opción ("5 Classic Christmas, 4 Oreo Road") cuando el grupo es por cantidad (pick_total)
 const optLabel = (ids, find) => { const m = new Map(); ids.forEach((c) => m.set(c, (m.get(c) || 0) + 1)); return [...m].map(([c, q]) => { const ch = find(c); if (!ch) return null; const nm = String(ch.name).split(" · ")[0]; return q > 1 || ch._pick ? `${q} ${nm}` : nm; }).filter(Boolean); };
-const lName = (k) => { const n = optLabel(kOpts(k), choice); return st.prods.find((p) => p.id === kId(k)).name + (n.length ? ` (${n.join(", ")})` : ""); };
-const lPrice = (k) => Number(st.prods.find((p) => p.id === kId(k))?.price || 0) + kOpts(k).reduce((s, c) => s + Number(choice(c)?.price_delta || 0), 0);
+const qLine = (k) => (st.qt && /^q\d+$/.test(String(k)) ? st.qt.lines[+String(k).slice(1)] : null);
+const lName = (k) => { if (qLine(k)) return qLine(k).name; const n = optLabel(kOpts(k), choice); return st.prods.find((p) => p.id === kId(k)).name + (n.length ? ` (${n.join(", ")})` : ""); };
+const lPrice = (k) => qLine(k) ? qLine(k).unit : Number(st.prods.find((p) => p.id === kId(k))?.price || 0) + kOpts(k).reduce((s, c) => s + Number(choice(c)?.price_delta || 0), 0);
 // Lanzamiento: { promo, extra, up } = cuántas van a precio de lanzamiento, cuántas a precio normal y cuánto sube cada una
 function launchSplit(k, q) {
   const pid = kId(k), reg = st.launch?.get(pid);
@@ -676,6 +725,7 @@ const rawSub = () => [...st.cart].reduce((s, [k, q]) => s + lPrice(k) * q + laun
 // Complemento a precio especial (misma regla que la API y la tienda): si el resto del pedido suma al menos addon_min,
 // UNA unidad de un producto con addon_price sale a ese precio (la de mayor ahorro)
 function addonDeal() {
+  if (st.qt) return null; // la cotización ya trae sus precios
   const min = Number(st.cfg?.addon_min) || 0; if (!(min > 0)) return null;
   const raw = rawSub(); let best = null;
   for (const [k] of st.cart) {
@@ -687,11 +737,11 @@ function addonDeal() {
   }
   return best;
 }
-const lTotal = (k, q) => { const d = addonDeal(); return Math.round((lPrice(k) * q + launchUp(k, q) - (d && d.k === k ? d.save : 0)) * 100) / 100; };
+const lTotal = (k, q) => { if (qLine(k)) return qLine(k).total; const d = addonDeal(); return Math.round((lPrice(k) * q + launchUp(k, q) - (d && d.k === k ? d.save : 0)) * 100) / 100; };
 // texto "4 a $2.99 + 6 a $4.99" cuando parte de la cantidad ya no entra en el precio de lanzamiento
 const launchNote = (k, q) => { const L = launchSplit(k, q); return L && L.extra ? (L.promo ? `${L.promo} a ${money(lPrice(k))} + ${L.extra} a ${money(lPrice(k) + L.up)}` : `precio normal, ya no quedan de lanzamiento`) : ""; };
-const subtotal = () => Math.round((rawSub() - (addonDeal()?.save || 0)) * 100) / 100;
-const items = () => [...st.cart].map(([k, quantity]) => ({ product_id: kId(k), quantity, options: kOpts(k) }));
+const subtotal = () => st.qt ? st.qt.subtotal : Math.round((rawSub() - (addonDeal()?.save || 0)) * 100) / 100;
+const items = () => st.qt ? [] : [...st.cart].map(([k, quantity]) => ({ product_id: kId(k), quantity, options: kOpts(k) }));
 
 function drawSum() {
   const lines = [...st.cart].map(([k, q]) => `<div class="line"><span>${q} × ${esc(lName(k))}${lTotal(k, q) < lPrice(k) * q - 1e-9 ? ' <span class="muted small">(precio especial)</span>' : ""}${launchNote(k, q) ? ` <span class="muted small">(${esc(launchNote(k, q))})</span>` : ""}</span><span class="tabnum">${lTotal(k, q) < lPrice(k) * q - 1e-9 ? `<s class="muted">${money(lPrice(k) * q)}</s> ` : ""}${money(lTotal(k, q))}</span></div>`);
@@ -814,7 +864,7 @@ function quote() {
   qTimer = setTimeout(async () => {
     $("#mQuote").textContent = "Calculando envío…";
     try {
-      st.quote = await api("cotizar", { lat: st.loc.lat, lng: st.loc.lng, items: st.cart.size ? items() : undefined });
+      st.quote = await api("cotizar", { lat: st.loc.lat, lng: st.loc.lng, items: st.cart.size && !st.qt ? items() : undefined });
       // punto del mapa en otra ciudad o país (enlace mal leído): no se cotiza, se avisa claro
       const lejos = Math.max(60, 3 * Number(st.cfg?.max_km || 0));
       if (st.quote.distance_km > lejos) {
@@ -935,6 +985,7 @@ async function submit(e) {
     gift_message: gift ? $("#mMsg").value : null,
     gift_from: gift ? ($("#mFrom").value.trim() || $("#mName").value.trim()) : null,
     paid, ...(deposit != null ? { deposit } : {}),
+    ...(st.qt ? { quote_id: st.qt.id } : {}),
     ...(!pickup && feeOverride() != null ? { delivery_fee_override: feeOverride() } : {}),
   };
   const btn = $("#mGo"); btn.disabled = true; btn.textContent = "Registrando…";
@@ -959,14 +1010,14 @@ function done(res, body, paid, delivered = false) {
   const pickTxt = k?.lat ? `Retiras en nuestra cocina: https://maps.google.com/?q=${k.lat},${k.lng}` : "Retiras en nuestra cocina";
   const whenTxt = body.pickup ? (body.scheduled_for ? `Retiro: ${when(body.scheduled_for)}\n${pickTxt}` : pickTxt)
     : body.scheduled_for ? `Entrega: ${when(body.scheduled_for)}` : st.quote?.eta_if_now ? `Llega aprox. a las ${hhmm(st.quote.eta_if_now)}` : "";
-  const msg = `¡Hola ${first}! 🧁 Tu pedido ${res.code} en The Bakery Side:\n${lines}\n${body.pickup ? "" : `Envío: ${res.delivery_promo && !Number(res.delivery_fee) ? "¡gratis! 🎁" : money(res.delivery_fee)}\n`}Total: ${money(res.total)}\n${whenTxt}\n\n` +
+  const msg = `¡Hola ${first}! 🧁 Tu pedido ${res.code} en The Bakery Side:\n${lines}\n${body.pickup ? "" : `Envío: ${(res.delivery_promo || st.qt) && !Number(res.delivery_fee) ? "¡gratis! 🎁" : money(res.delivery_fee)}\n`}Total: ${money(res.total)}\n${whenTxt}\n\n` +
     (res.deposit != null ? `Recibimos tu anticipo de ${money(res.deposit)}, ¡gracias! 🎉 El saldo de ${money(res.balance_due)} se paga el día del evento, antes de la entrega.\nSigue tu pedido aquí: ${link}`
       : paid ? `¡Pago recibido, gracias! Sigue tu pedido aquí: ${link}` : `Paga aquí con tarjeta, transferencia, PeiGo o DeUna y sigue tu pedido: ${link}`);
   $("#mForm").hidden = true;
   if ($("#mBar")) $("#mBar").remove();
   $("#mDone").innerHTML = `
     <div class="panel mdone">
-      <p class="eyebrow">Pedido registrado</p>
+      <p class="eyebrow">Pedido registrado${res.quote_code ? ` · desde ${esc(res.quote_code)}` : ""}</p>
       <h2 class="display" style="font-size:44px">${esc(res.code)} · ${money(res.total)}</h2>
       <p class="muted">${res.deposit != null ? `Anticipo ${money(res.deposit)} registrado; ya está en Pedidos de cocina. Saldo por cobrar el día del evento: <b>${money(res.balance_due)}</b>.` : delivered ? `Quedó guardado como pagado y entregado${body.sold_at && localDayOf(body.sold_at) !== todayStr() ? ` el ${dayShort(localDayOf(body.sold_at))}` : ""}. Lo ves en Historial y en Master → Ventas.` : paid ? "Quedó pagado y ya está en Pedidos de cocina." : "Queda «Esperando pago». Pasa a cocina apenas el cliente pague con el enlace."}</p>
       <pre class="msg">${esc(msg)}</pre>
@@ -982,6 +1033,7 @@ function done(res, body, paid, delivered = false) {
     ...(body.pickup ? {} : { ship: (() => { const a = res.delivery_promo && !Number(res.delivery_fee) ? 0 : Number(res.delivery_fee); const full = Number(st.quote?.delivery_fee || 0);
       return { label: "Envío", amount: a, ...(res.delivery_promo && full > a + 1e-9 ? { was: full } : {}) }; })() }) });
   $("#mTicket").onclick = () => sendTicket($("#mTicket"), tkData);
-  $("#mNew").onclick = () => { $("#mDone").innerHTML = ""; renderManual($("#mDone").parentElement); };
+  $("#mNew").onclick = () => { if (st.back) return st.back(); $("#mDone").innerHTML = ""; renderManual($("#mDone").parentElement); };
+  if (st.back) $("#mNew").textContent = "← Volver a cotizaciones";
   scrollTo(0, 0);
 }

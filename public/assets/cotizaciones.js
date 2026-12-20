@@ -4,6 +4,7 @@
 // WhatsApp con un enlace donde el cliente la ve y la descarga en PDF.
 import { sb, $, $$, money, esc, toast, openWa, normPhoneEC, fold, todayLocal } from "./common.js";
 import { priceLines, totals, targetPrice, costIndex, r2 } from "./quote-calc.js";
+import { renderManual } from "./manual.js?v=22";
 
 const SITE = "https://thebakeryside.com";
 const STATUS_Q = { borrador: "Borrador", enviada: "Enviada", aceptada: "Aceptada", rechazada: "Rechazada", vencida: "Vencida" };
@@ -88,14 +89,23 @@ function drawList() {
     if (b.dataset.qa === "open") openEditor(q);
     else if (b.dataset.qa === "dup") openEditor({ ...q, id: null, code: null, public_token: null, status: "borrador", sent_at: null, created_at: null, valid_until: null });
     else if (b.dataset.qa === "wa") sendWa(q);
+    else if (b.dataset.qa === "pay") payQuote(q);
   };
   box.onchange = async (e) => {
     const sel = e.target.closest("[data-qstatus]"); if (!sel) return;
     const { error } = await sb.from("quotes").update({ status: sel.value, updated_at: new Date().toISOString() }).eq("id", Number(sel.dataset.qstatus));
     if (error) return toast("No se pudo cambiar el estado: " + error.message);
     const q = Q.list.find((x) => x.id === Number(sel.dataset.qstatus)); if (q) q.status = sel.value;
-    toast(`Cotización ${STATUS_Q[sel.value].toLowerCase()}`); drawList();
+    toast(sel.value === "aceptada" ? "Cotización aceptada. Cuando el cliente pague, toque «Registrar pago» para crear el pedido." : `Cotización ${STATUS_Q[sel.value].toLowerCase()}`, 4500); drawList();
   };
+}
+// Cotización aceptada → pedido: abre «＋ Pedido WhatsApp» con los productos y precios de la cotización.
+// Al registrarlo, el pedido entra a Cocina como cualquier venta y la cotización queda unida a él.
+function payQuote(q) {
+  if (q.order_id) return toast(`Esta cotización ya tiene su pedido: ${q.order_code}.`);
+  const back = () => { Q.view = "lista"; renderQuotes(Q.root); };
+  renderManual(Q.root, null, { quote: q, back });
+  scrollTo(0, 0);
 }
 function qCard(q) {
   const expired = q.valid_until && q.valid_until < todayLocal() && ["borrador", "enviada"].includes(q.status);
@@ -105,11 +115,13 @@ function qCard(q) {
     <div class="qcard-top"><div><b>${esc(q.code)}</b> · ${esc(q.customer_name || "Sin nombre")}${q.event_date ? ` <span class="muted small">· evento ${esc(fmtDate(q.event_date))}</span>` : ""}</div><b class="tabnum">${money(q.total)}</b></div>
     <div class="muted small">${n} unidades · ${(q.items || []).length} productos${Number(q.discount) > 0 ? ` · descuento ${money(q.discount)}` : ""} · margen <span class="mchip ${mLevel(m)}">${pct(m)}</span>${expired ? ` · <span class="bad">vencida el ${esc(fmtDate(q.valid_until))}</span>` : q.valid_until ? ` · válida hasta ${esc(fmtDate(q.valid_until))}` : ""}</div>
     <div class="row-btns" style="margin-top:10px">
-      <button type="button" class="btn small primary" data-qa="open" data-id="${q.id}">Abrir</button>
+      ${q.order_id ? `<span class="chip ok" title="El pago ya se registró: el pedido está en Cocina">✓ Pedido ${esc(q.order_code || "")}</span>`
+        : q.status === "aceptada" ? `<button type="button" class="btn small primary" data-qa="pay" data-id="${q.id}">💳 Registrar pago</button>` : ""}
+      <button type="button" class="btn small${q.status === "aceptada" || q.order_id ? "" : " primary"}" data-qa="open" data-id="${q.id}">Abrir</button>
       <button type="button" class="btn small" data-qa="wa" data-id="${q.id}"${q.customer_phone ? "" : " disabled"}>WhatsApp</button>
       <a class="btn small" href="/cotizacion?t=${esc(q.public_token)}" target="_blank" rel="noopener">Ver / PDF</a>
       <button type="button" class="btn small ghost" data-qa="dup" data-id="${q.id}">Duplicar</button>
-      <select class="in qstatus" data-qstatus="${q.id}" aria-label="Estado">${Object.entries(STATUS_Q).map(([k, l]) => `<option value="${k}"${q.status === k ? " selected" : ""}>${l}</option>`).join("")}</select>
+      <select class="in qstatus" data-qstatus="${q.id}" aria-label="Estado"${q.order_id ? ' disabled title="Ya tiene pedido"' : ""}>${Object.entries(STATUS_Q).map(([k, l]) => `<option value="${k}"${q.status === k ? " selected" : ""}>${l}</option>`).join("")}</select>
     </div></div>`;
 }
 const mLevel = (m) => (m == null ? "" : m >= Q.rules.target_margin - 0.0005 ? "ok" : m >= Q.rules.floor_margin - 0.0005 ? "warn" : "bad");
