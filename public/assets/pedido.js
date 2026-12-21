@@ -40,7 +40,7 @@ async function load() {
     const pagoDemo = new URLSearchParams(location.search).get("estado") === "pago";
     const st = pagoDemo ? "pendiente_pago" : ["confirmado", "preparando", "en_camino", "entregado"][Math.min(demoIdx, 3)];
     const o = { code: "BS-PRUEBA", status: st, payment_status: "pagado", paid_at: now, prep_started_at: demoIdx >= 1 ? now : null, picked_at: demoIdx >= 2 ? now : null, delivered_at: demoIdx >= 3 ? now : null, created_at: now, eta: d.eta || new Date(Date.now() + 50 * 60000).toISOString(), eta_window: 30,
-      items: d.items?.length ? d.items : [{ quantity: 1, name: "Tres Leches de Rompope", line_total: 4.5 }], subtotal: d.subtotal ?? 4.5, delivery_fee: d.delivery_fee ?? 2.75, total: d.total ?? 7.25 };
+      items: d.items?.length ? d.items : [{ quantity: 1, name: "Tres Leches de Rompope", line_total: 4.5 }], subtotal: d.subtotal ?? 4.5, delivery_fee: d.delivery_fee ?? 2.50, total: d.total ?? 7.00 };
     render(o); sndChip(); checkPaso(o);
     clearTimeout(timer);
     if (demoIdx < 3 && !pagoDemo) timer = setTimeout(() => { demoIdx++; load(); }, 8000);

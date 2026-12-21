@@ -1781,7 +1781,7 @@ function requestQuote() {
       if (my !== quoteSeq) return;
       state.quote = null;
       if (window.TBS_PRUEBAS && !/está a ([\d.,]+) km/.test(String(e.message))) {
-        state.quote = { distance_km: 3, delivery_fee: 2.75, promo_fee: 0, welcome_promo_fee: 0, welcome: false, travel_min: 20, eta_if_now: new Date(Date.now() + 50 * 60000).toISOString() };
+        state.quote = { distance_km: 3, delivery_fee: 2.50, promo_fee: 0, welcome_promo_fee: 0, welcome: false, travel_min: 20, eta_if_now: new Date(Date.now() + 50 * 60000).toISOString() };
         renderQuote(); fillDates(); renderSummary(); return;
       }
       const far = String(e.message).match(/está a ([\d.,]+) km/);
