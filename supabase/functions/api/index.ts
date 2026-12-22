@@ -575,7 +575,9 @@ async function makeOrder(b: any, cust: Record<string, any> | null, staff: { paid
     const s = await getSettings();
     // complemento a precio especial: tienda y pedidos por WhatsApp, en una sola entrega
     // cotización aceptada: productos y precios acordados en la cotización (sin complemento ni lanzamiento)
-    const cart = b._quoteCart ?? await priceCart(b.items, b.split ? 0 : Number((s as any).addon_min) || 0);
+    // cocina/master pueden quitar el precio especial en un pedido de WhatsApp (no_addon)
+    const noAddon = b.split || (staff && b.no_addon === true);
+    const cart = b._quoteCart ?? await priceCart(b.items, noAddon ? 0 : Number((s as any).addon_min) || 0);
     let discount = 0, useBday = false, reward: any = null;
     if (cust && b.use_birthday) {
       if (!(await birthdayEligible(cust))) fail("El regalo de cumpleaños no está disponible en este pedido.");

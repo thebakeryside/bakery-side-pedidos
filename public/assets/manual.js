@@ -26,7 +26,7 @@ function collectDraft() {
     addr: $("#mAddr").value, ref: $("#mRef").value, fee: $("#mFee").value,
     mode: radio("mMode"), when: radio("mWhen"), date: $("#mDate").value, time: $("#mTime").value,
     gift: $("#mGift").checked, rname: $("#mRName").value, rphone: $("#mRPhone").value, from: $("#mFrom").value, msg: $("#mMsg").value,
-    pay: radio("mPay"), dep: $("#mDep").value, depManual: Boolean(st.depManual),
+    pay: radio("mPay"), dep: $("#mDep").value, depManual: Boolean(st.depManual), noDeal: Boolean(st.noDeal),
     total: subtotal() + (feeNow() || 0),
   };
 }
@@ -64,6 +64,7 @@ function applyDraft(d) {
   set("#mAddr", d.addr); set("#mRef", d.ref); set("#mFee", d.fee);
   set("#mRName", d.rname); set("#mRPhone", d.rphone); set("#mFrom", d.from); set("#mMsg", d.msg);
   st.cart = new Map((d.cart || []).filter(([k]) => st.prods.some((p) => p.id === Number(String(k).split(":")[0]))));
+  st.noDeal = Boolean(d.noDeal);
   const pick = (name, v) => { const r = v && $(`input[name="${name}"][value="${v}"]`); if (r && !r.disabled) { r.checked = true; r.dispatchEvent(new Event("change")); } };
   pick("mMode", d.mode); pick("mWhen", d.when);
   if (d.date && [...$("#mDate").options].some((o) => o.value === d.date)) { $("#mDate").value = d.date; fillTimes(); if (d.time) $("#mTime").value = d.time; }
@@ -572,6 +573,8 @@ export async function renderManual(view, draft = null, from = {}) {
   $("#mDep").oninput = () => { st.depManual = true; drawSum(); };
   $("#mFee").oninput = () => drawSum();
   $("#mFeeReset").onclick = () => { $("#mFee").value = ""; drawSum(); };
+  // quitar o volver a aplicar el precio especial (complemento) de este pedido
+  $("#mSum").onclick = (e) => { const b = e.target.closest("[data-deal]"); if (!b) return; st.noDeal = b.dataset.deal === "off"; drawSum(); };
   $("#mDep75").onclick = () => { st.depManual = false; setDep75(); drawSum(); };
   $("#mDate").onchange = fillTimes; $("#mTime").onchange = drawSum;
   $("#mPastDate").onchange = drawSum;
@@ -726,7 +729,9 @@ const launchUp = (k, q) => { const L = launchSplit(k, q); return L ? Math.round(
 const rawSub = () => [...st.cart].reduce((s, [k, q]) => s + lPrice(k) * q + launchUp(k, q), 0);
 // Complemento a precio especial (misma regla que la API y la tienda): si el resto del pedido suma al menos addon_min,
 // UNA unidad de un producto con addon_price sale a ese precio (la de mayor ahorro)
-function addonDeal() {
+// Cocina puede quitar ese precio especial (st.noDeal): addonPick() dice cuál aplicaría, addonDeal() el que se cobra
+const addonDeal = () => (st.noDeal ? null : addonPick());
+function addonPick() {
   if (st.qt) return null; // la cotización ya trae sus precios
   const min = Number(st.cfg?.addon_min) || 0; if (!(min > 0)) return null;
   const raw = rawSub(); let best = null;
@@ -755,8 +760,10 @@ function drawSum() {
     $("#mFeeNote").hidden = ov == null || !st.quote;
     if (ov != null && st.quote) $("#mFeeNote").innerHTML = `Se cobrará <b>${money(ov)}</b> de envío en vez de ${money(autoFee())}. El motorizado sigue ganando ${money(st.quote.delivery_fee)}.`;
   }
+  const pk = addonPick();
+  const dealCtl = pk ? `<div class="line deal-ctl"><span class="muted small">${st.noDeal ? `Sin precio especial en ${esc(lName(pk.k))}` : `Precio especial: 1 ${esc(lName(pk.k))} (ahorra ${money(pk.save)})`}</span><button type="button" class="btn small" data-deal="${st.noDeal ? "on" : "off"}">${st.noDeal ? "Volver a aplicar" : "Quitar descuento"}</button></div>` : "";
   $("#mSum").innerHTML = lines.length
-    ? `${lines.join("")}<div class="line"><span>${isPickup() ? "Retira en la cocina" : ov != null ? "Envío (editado)" : freeShip() ? `Envío gratis (desde ${money(st.cfg.free_ship.min)})` : "Envío"}</span><span class="tabnum">${fee != null ? (freeShip() ? `<s class="muted">${money(st.quote.delivery_fee)}</s> ${money(fee)}` : money(fee)) : "—"}</span></div><div class="line total"><span>Total</span><span class="tabnum">${money(subtotal() + (fee || 0))}</span></div>`
+    ? `${lines.join("")}${dealCtl}<div class="line"><span>${isPickup() ? "Retira en la cocina" : ov != null ? "Envío (editado)" : freeShip() ? `Envío gratis (desde ${money(st.cfg.free_ship.min)})` : "Envío"}</span><span class="tabnum">${fee != null ? (freeShip() ? `<s class="muted">${money(st.quote.delivery_fee)}</s> ${money(fee)}` : money(fee)) : "—"}</span></div><div class="line total"><span>Total</span><span class="tabnum">${money(subtotal() + (fee || 0))}</span></div>`
     : `<p class="muted small" style="margin:10px 0 0">Agrega productos.</p>`;
   const paid = $('input[name="mPay"][value="paid"]')?.checked;
   const t = subtotal() + (fee || 0);
@@ -988,6 +995,7 @@ async function submit(e) {
     gift_from: gift ? ($("#mFrom").value.trim() || $("#mName").value.trim()) : null,
     paid, ...(deposit != null ? { deposit } : {}),
     ...(st.qt ? { quote_id: st.qt.id } : {}),
+    ...(st.noDeal && addonPick() ? { no_addon: true } : {}),
     ...(!pickup && feeOverride() != null ? { delivery_fee_override: feeOverride() } : {}),
   };
   const btn = $("#mGo"); btn.disabled = true; btn.textContent = "Registrando…";
