@@ -5,7 +5,7 @@
 import { sb, api, $, $$, money, esc, toast, openWa, normPhoneEC, fold, todayLocal } from "./common.js";
 import { loadClients, clientAc } from "./clientes.js?v=1";
 import { priceLines, totals, targetPrice, costIndex, r2 } from "./quote-calc.js";
-import { renderManual } from "./manual.js?v=23";
+import { renderManual } from "./manual.js?v=24";
 
 const SITE = "https://thebakeryside.com";
 const STATUS_Q = { borrador: "Borrador", enviada: "Enviada", aceptada: "Aceptada", rechazada: "Rechazada", vencida: "Vencida" };
