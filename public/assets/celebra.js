@@ -1,11 +1,15 @@
 // Animación de «¡Pedido confirmado!» (propuesta 14 dic, inspirada en la de PedidosYa):
-// la latita con lacito cae, se dibuja el check, caen grageas y pasa el trineo. Toca para seguir.
+// Lati (la mascota, imagen maestra tal cual) cae, da dos saltitos, se dibuja el check, caen grageas y pasa el trineo. Toca para seguir.
+// Si la imagen no carga, vuelve la latita con lacito dibujada.
 const CSS = `
 .cel{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:radial-gradient(120% 80% at 50% 30%,#FFFDF2 0%,#F6F7DE 60%,#EFE9CF 100%);overflow:hidden;font-family:Archivo,Arial,sans-serif;color:#1C1714;cursor:pointer;animation:celIn .35s ease both}
 .cel.out{animation:celOut .45s ease forwards}
 .cel-in{display:grid;justify-items:center;gap:10px;text-align:center;padding:24px;position:relative;z-index:2}
 .cel-can{width:120px;height:150px;animation:celDrop .9s cubic-bezier(.2,1.4,.4,1) .15s both}
-.cel-check{width:64px;height:64px;margin-top:-34px;animation:celPop .4s cubic-bezier(.2,1.6,.4,1) 1s both}
+.cel-lati{display:block;width:180px;height:180px;animation:celDrop .9s cubic-bezier(.2,1.4,.4,1) .15s both}
+.cel-lati img{display:block;width:100%;height:100%;object-fit:contain;transform-origin:50% 100%;animation:celHop .5s ease-in-out 1.15s 2 both}
+@keyframes celHop{0%,100%{transform:none}35%{transform:translateY(-16px) scale(.98,1.03)}70%{transform:translateY(0) scale(1.03,.97)}}
+.cel-check{width:56px;height:56px;margin:-44px 0 0 120px;animation:celPop .4s cubic-bezier(.2,1.6,.4,1) 1s both}
 .cel-check circle{fill:#2E7D4F}
 .cel-check path{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:celDraw .45s ease 1.25s forwards}
 .cel h2{margin:8px 0 0;font-family:"Bebas Neue",Impact,sans-serif;font-weight:400;font-size:42px;line-height:.95;letter-spacing:.5px;animation:celUp .5s ease 1.4s both}
@@ -37,6 +41,7 @@ const CAN = `<svg class="cel-can" viewBox="0 0 120 150" aria-hidden="true">
   <text x="60" y="116" text-anchor="middle" font-family="Bebas Neue, Impact, sans-serif" font-size="18" fill="#1C1714">S</text>
   <path d="M60 22 C44 4 30 10 38 22 Z M60 22 C76 4 90 10 82 22 Z" fill="#B3202A"/><circle cx="60" cy="22" r="5" fill="#8E1C24"/>
   <path d="M57 25 L50 40 M63 25 L70 40" stroke="#B3202A" stroke-width="4" stroke-linecap="round"/></svg>`;
+const LATI = `<span class="cel-lati" aria-hidden="true"><img src="/assets/lati/lati.webp" alt="" width="180" height="180" decoding="async"></span>`;
 const CHECK = `<svg class="cel-check" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30"/><path d="M19 33 l9 9 l17 -19"/></svg>`;
 const SLED = `<svg class="cel-sled" viewBox="0 0 120 60" aria-hidden="true"><path d="M8 48 h96 a8 8 0 0 0 8 -8" fill="none" stroke="#5E241D" stroke-width="4" stroke-linecap="round"/><path d="M22 48 v-6 M88 48 v-6" stroke="#5E241D" stroke-width="4"/><path d="M14 42 h82 l-8 -22 h-58 z" fill="#B3202A"/><rect x="40" y="6" width="22" height="16" rx="3" fill="#F2C46D"/><rect x="62" y="10" width="16" height="12" rx="3" fill="#3E6B4F"/><path d="M51 6v16M40 14h22" stroke="#B3202A" stroke-width="3"/></svg>`;
 
@@ -107,13 +112,16 @@ export function celebrar({ name = "", code = "", line = "Ya lo estamos preparand
   el.className = "cel"; el.setAttribute("role", "dialog"); el.setAttribute("aria-live", "assertive");
   el.setAttribute("aria-label", "Pedido confirmado");
   const first = String(name).trim().split(/\s+/)[0];
-  el.innerHTML = `<div class="cel-in">${CAN}${CHECK}<h2>¡Pedido confirmado${first ? `,<br>${first.replace(/[<>&]/g, "")}` : ""}!</h2><p>${line}${code ? `<br><span class="cel-code">Pedido ${String(code).replace(/[<>&]/g, "")}</span>` : ""}</p><small>Te llevamos al estado de tu pedido…</small><span class="cel-prog" aria-hidden="true"><i></i></span></div>${SLED}`;
+  el.innerHTML = `<div class="cel-in">${LATI}${CHECK}<h2>¡Pedido confirmado${first ? `,<br>${first.replace(/[<>&]/g, "")}` : ""}!</h2><p>${line}${code ? `<br><span class="cel-code">Pedido ${String(code).replace(/[<>&]/g, "")}</span>` : ""}</p><small>Te llevamos al estado de tu pedido…</small><span class="cel-prog" aria-hidden="true"><i></i></span></div>${SLED}`;
   const cols = ["#B3202A", "#F2C46D", "#3E6B4F", "#C68A4E", "#fff"];
   for (let i = 0; i < 46; i++) {
     const b = document.createElement("span"); b.className = "cel-bit";
     b.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % cols.length]};animation-duration:${2.2 + Math.random() * 2.2}s;animation-delay:${0.9 + Math.random() * 1.2}s;transform:rotate(${Math.random() * 180}deg)`;
     el.append(b);
   }
+  // sin la imagen de Lati (no cargó), vuelve la latita dibujada
+  const li = el.querySelector(".cel-lati img");
+  if (li) li.onerror = () => { li.parentElement.outerHTML = CAN; };
   document.body.append(el);
   try { navigator.vibrate?.([30, 60, 30]); } catch {}
   // suena cuando aparece el check (≈ 1 s)
