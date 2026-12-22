@@ -26,7 +26,7 @@
     b.onclick = function () {
       try { var AC = window.AudioContext || window.webkitAudioContext; if (AC && !window.__tbsAC) window.__tbsAC = new AC(); window.__tbsAC && window.__tbsAC.resume && window.__tbsAC.resume(); } catch (e) {}
       b.remove();
-      import("/assets/celebra.js?v=8").then(function (m) { m.celebrar({ name: "Boris", code: "BS-PRUEBA" }).then(function () { document.body.append(b); }); });
+      import("/assets/celebra.js?v=9").then(function (m) { m.celebrar({ name: "Boris", code: "BS-PRUEBA" }).then(function () { document.body.append(b); }); });
     };
     document.body.append(b);
   });

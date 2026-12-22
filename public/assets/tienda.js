@@ -1011,7 +1011,7 @@ function changeQty(key, d) {
   // Cracked Franuí: ¡crack! al agregarla (Boris, 17:08)
   if (d > 0 && /cracked/i.test(product(id)?.name || "")) {
     try { const AC = window.AudioContext || window.webkitAudioContext; if (AC && !window.__tbsAC) window.__tbsAC = new AC(); window.__tbsAC?.resume?.(); } catch {}
-    import("./celebra.js?v=8").then((m) => m.crack()).catch(() => {});
+    import("./celebra.js?v=9").then((m) => m.crack()).catch(() => {});
   }
   try { localStorage.setItem(CART_KEY, JSON.stringify([...state.cart])); } catch {}
   updateCard(id); renderCart(); if (state.loc) requestQuote();
@@ -1235,7 +1235,7 @@ function renderCart() {
   });
   $("#cartLines").innerHTML = lines.length
     ? lines.join("") + (state.acct?.rewards_available ? `<p class="reward-note">🎁 Tienes un postre sorpresa: actívalo al pagar si lo quieres en este pedido.</p>` : "")
-    : S("cart_empty", `<div class="cart-empty"><b>Tu pedido está vacío</b><span class="muted small">Agrega algo rico del menú para empezar.</span></div>`);
+    : `<img class="cart-lati" src="/assets/lati/lati.webp" alt="" width="72" height="72" loading="lazy" decoding="async" onerror="this.remove()">` + S("cart_empty", `<div class="cart-empty"><b>Tu pedido está vacío</b><span class="muted small">Agrega algo rico del menú para empezar.</span></div>`);
   // Subtotal fuera de la lista: siempre a la vista junto al botón, aunque haya muchos productos
   $("#cartSum").innerHTML = lines.length
     ? `<div class="line total"><span>Subtotal</span><span class="tabnum">${money(subtotal())}</span></div><p class="muted small" style="margin:0">Envío desde ${moneyEs(Number(state.cfg?.fee?.base ?? 2))}; el valor exacto sale con tu ubicación.</p>${freeShipHint(subtotal())}${milCartLine()}` : "";
@@ -2020,7 +2020,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
       const fee = shipFee(state.quote, netNow(), true).fee ?? 0, sub = items.reduce((a, i) => a + i.line_total, 0);
       sessionStorage.setItem("tbs_demo", JSON.stringify({ items, subtotal: sub, delivery_fee: fee, total: Math.round((sub + fee) * 100) / 100, eta: state.quote?.eta_if_now }));
     } catch {}
-    import("./celebra.js?v=8").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => { location.href = "/pedido?t=demo"; });
+    import("./celebra.js?v=9").then((m) => m.celebrar({ name: body.customer_name, code: "BS-PRUEBA" })).then(() => { location.href = "/pedido?t=demo"; });
     return;
   }
 
@@ -2047,7 +2047,8 @@ $("#orderForm").addEventListener("submit", async (e) => {
 
 init();
 // precarga la animación y los sonidos para que el «crack» salga al instante
-setTimeout(() => import("./celebra.js?v=8").catch(() => {}), 2500);
+// precarga la animación de «¡Pedido confirmado!» y la imagen de Lati para que salgan sin espera
+setTimeout(() => { import("./celebra.js?v=9").catch(() => {}); new Image().src = "/assets/lati/lati.webp"; }, 2500);
 
 // Con una ventana abierta (opciones de un combo, pago, bienvenida) o el carrito abierto en el celular,
 // el fondo no se mueve: solo se desplaza la ventana.

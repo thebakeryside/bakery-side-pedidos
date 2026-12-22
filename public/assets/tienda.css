@@ -74,6 +74,10 @@
 .cline .rm { background: none; border: 0; color: var(--text-2); font-size: 13px; text-decoration: underline; cursor: pointer; padding: 4px 0; justify-self: start; }
 .cline .rm:hover { color: var(--error); }
 .cart-empty { display: grid; gap: 4px; justify-items: start; padding: 6px 0; }
+/* Lati (mascota) acompaña el carrito vacío: aparece una vez, sin moverse después */
+.cart-lati { display: block; width: 72px; height: 72px; object-fit: contain; margin: 4px 0 2px; animation: latiPeek .55s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes latiPeek { from { opacity: 0; transform: translateY(12px) scale(.92); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cart-lati { animation: none; } }
 @media (max-width: 899px) {
   .cart { position: fixed; inset: auto 0 0 0; z-index: 40; border-radius: 18px 18px 0 0; max-height: 82vh; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateY(105%); transition: transform .25s ease; box-shadow: 0 -10px 30px rgb(28 23 20 / .2); }
   .cart.open { transform: none; }
