@@ -2,8 +2,9 @@ import { markTest } from "./funnel.js";
 markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, api, $, $$, money, esc, hhmm, when, dayLabel, orderRange, toast, waLink, waAttrs, waMode, setWaMode, waAuto, setWaAuto, openWa, fold, STATUS, todayLocal , tableSearch, localToISO } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
-import { renderManual, manualIncoming } from "./manual.js?v=24";
-import { renderQuotes } from "./cotizaciones.js?v=5";
+import { renderManual, manualIncoming } from "./manual.js?v=25";
+import { abrirFactura } from "./factura.js?v=1";
+import { renderQuotes } from "./cotizaciones.js?v=6";
 import { renderRecipes } from "./recetas.js?v=1";
 import { mobileTables } from "./mtables.js?v=4";
 import { themePref, setTheme } from "./theme.js?v=2";
@@ -893,6 +894,7 @@ function card(o) {
         ${Number(o.extra_paid) ? kv(Number(o.extra_paid) > 0 ? "Diferencia" : "Devuelto", `${money(Math.abs(Number(o.extra_paid)))}${o.extra_paid_at ? ` · ${hhmm(o.extra_paid_at)}` : ""}${o.extra_ref ? ` · ${esc(o.extra_ref)}` : ""}`) : ""}
         ${Number(o.discount) > 0 ? kv("Cumpleaños", `−${money(o.discount)}`) : ""}
         ${o.invoice_type === "con_datos" ? kv("Factura", `${esc(o.invoice_name)}<br>${esc(o.invoice_id_number)} · ${esc(o.invoice_email)}`) : ""}
+        ${o.invoice_no ? kv("Factura n.º", `${esc(o.invoice_no)} · autorizada`) : ""}
         ${o.user_id ? kv("Cuenta", "Con cuenta (suma sellos)") : ""}
         ${delivered}
         ${o.cancel_reason ? kv("Motivo", esc(o.cancel_reason)) : ""}
@@ -903,6 +905,7 @@ function card(o) {
       ${giftOk(o) && ["listo", "en_camino"].includes(o.status) ? `<a class="kic" title="Avisar a quien recibe el regalo" aria-label="Avisar a quien recibe el regalo" ${waAttrs(o.recipient_phone, giftText(o))}>🎁</a>` : ""}
       <a class="kic" title="Ver en el mapa" aria-label="Ver en el mapa" href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}" target="_blank" rel="noopener">${ICO.map}</a>
       ${o.status !== "cancelado" && S.editing?.id !== o.id ? `<button type="button" class="kic" title="Editar pedido" aria-label="Editar pedido" data-act="editOpen" data-id="${o.id}">${ICO.edit}</button>` : ""}
+      ${o.status !== "cancelado" || o.invoice_no ? `<button type="button" class="kic" title="Factura${o.invoice_no ? ` ${esc(o.invoice_no)}` : ""}" aria-label="Factura" data-act="factura" data-id="${o.id}">🧾</button>` : ""}
       <details class="kmenu" data-kmenu="${o.id}"${S.kmenu === o.id && Date.now() - S.kmenuAt < 30000 ? " open" : ""}><summary class="kic" title="Más acciones" aria-label="Más acciones">${ICO.dots}</summary><div class="kmenu-in">
         ${rainOk(o) ? `<a ${waAttrs(o.customer_phone, rainText(o))}>🌧️ Avisar retraso por lluvia</a>` : ""}
         ${needsUber(o) ? `<button type="button" data-act="uberCopy" data-id="${o.id}">📋 Copiar datos para el Uber</button>` : ""}
@@ -1031,6 +1034,7 @@ document.addEventListener("click", async (e) => {
       } catch (ex) { b.disabled = false; return toast(ex.message); }
       await loadOrders(); render(); return;
     }
+    case "factura": return abrirFactura(o.code, async () => { await loadOrders(); render(); });
     case "editOpen": return openEditor(o);
     case "edClose": S.editing = null; render(); return;
     case "edAdd": return edAdd();
