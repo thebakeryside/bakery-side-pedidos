@@ -2,7 +2,7 @@
 import { sb, api, $, $$, money, esc, hhmm, when, toast, waLink, waAttrs, openWa, normPhoneEC, fold, localToISO, todayLocal, parseBank } from "./common.js";
 import { createMap } from "./mapa.js";
 import { openUberTo } from "./uber.js?v=1";
-import { ticketBlob, shareTicket, envioBlob } from "./ticket.js?v=3";
+import { ticketBlob, shareTicket, envioBlob } from "./ticket.js?v=4";
 import { abrirFactura, facturaError, facturaRow } from "./factura.js?v=1";
 
 const SITE = "https://thebakeryside.com";
@@ -29,7 +29,7 @@ function collectDraft() {
     gift: $("#mGift").checked, rname: $("#mRName").value, rphone: $("#mRPhone").value, from: $("#mFrom").value, msg: $("#mMsg").value,
     fac: $("#mFac").checked, facId: $("#mFacId").value, facN: $("#mFacN").value, facE: $("#mFacE").value,
     pay: radio("mPay"), dep: $("#mDep").value, depManual: Boolean(st.depManual), noDeal: Boolean(st.noDeal),
-    total: subtotal() + (feeNow() || 0),
+    total: totalNow(), iva: conIva(),
   };
 }
 function storeDraft() {
@@ -71,6 +71,7 @@ function applyDraft(d) {
   pick("mMode", d.mode); pick("mWhen", d.when);
   if (d.date && [...$("#mDate").options].some((o) => o.value === d.date)) { $("#mDate").value = d.date; fillTimes(); if (d.time) $("#mTime").value = d.time; }
   $("#mGift").checked = Boolean(d.gift); $("#mGiftBox").hidden = !d.gift;
+  $("#mIva").checked = Boolean(d.iva);
   $("#mFac").checked = Boolean(d.fac); $("#mFacBox").hidden = !d.fac; set("#mFacId", d.facId); set("#mFacN", d.facN); set("#mFacE", d.facE);
   pick("mPay", d.pay); if (d.dep) { $("#mDep").value = d.dep; st.depManual = d.depManual; }
   if (d.loc) { st.loc = d.loc; st.locLabel = d.locLabel || ""; }
@@ -192,7 +193,7 @@ function drawSteps() {
     1: ["Cliente", stepOk[1]() ? first : ""],
     2: ["Productos", units ? `${units} u.` : ""],
     3: ["Entrega", isPickup() ? "Pick up" : st.quote ? money(feeNow() ?? st.quote.delivery_fee) : ""],
-    4: ["Pago", st.cart.size ? money(subtotal() + (feeNow() || 0)) : ""],
+    4: ["Pago", st.cart.size ? money(totalNow()) : ""],
   };
   for (const b of nav.querySelectorAll("[data-step]")) {
     const n = +b.dataset.step, ok = n < 4 ? stepOk[n]() : stepOk[1]() && stepOk[2]() && stepOk[3]();
@@ -448,12 +449,14 @@ export async function renderManual(view, draft = null, from = {}) {
           <div class="mdep-row"><span class="mdep-cur">$</span><input class="in" id="mDep" type="number" inputmode="decimal" min="0.01" step="0.01"><button type="button" class="btn small" id="mDep75">Usar ${depPctTxt()}</button></div>
           <p class="muted small" id="mDepNote" style="margin:6px 0 0"></p>
         </div>
+        <label class="check"><input type="checkbox" id="mIva"> Sumar 15 % de IVA al total</label>
+        <p class="muted small" id="mIvaNote" hidden style="margin:2px 0 8px">Solo si el precio que acordaste es «más IVA». Los precios del menú ya lo incluyen.</p>
         <label class="check"><input type="checkbox" id="mFac"> Quiere factura con sus datos</label>
         <div id="mFacBox" hidden>
           <label class="f" for="mFacId">Cédula o RUC</label><input class="in" id="mFacId" inputmode="numeric" maxlength="13" autocomplete="off">
           <label class="f" for="mFacN">Nombre o razón social</label><input class="in" id="mFacN" maxlength="120" autocomplete="off">
           <label class="f" for="mFacE">Correo para la factura</label><input class="in" id="mFacE" type="email" inputmode="email" maxlength="120" autocomplete="off">
-          <p class="muted small" style="margin:6px 0 0">Los precios ya incluyen el IVA: el total no cambia.</p>
+          <p class="muted small" id="mFacIva" style="margin:6px 0 0"></p>
         </div>
         <p class="muted small" id="mFacNote" hidden style="margin:8px 0 0">Pasa de $50: para facturarlo hace falta la cédula o el RUC del cliente.</p>
         <div id="mSum" class="msum"></div>
@@ -575,6 +578,7 @@ export async function renderManual(view, draft = null, from = {}) {
     drawSum();
   }));
   $("#mGift").onchange = () => ($("#mGiftBox").hidden = !$("#mGift").checked);
+  $("#mIva").onchange = () => drawSum();
   $("#mFac").onchange = () => {
     const on = $("#mFac").checked; $("#mFacBox").hidden = !on;
     if (on) { if (!$("#mFacN").value.trim()) $("#mFacN").value = $("#mName").value.trim(); if (!$("#mFacE").value.trim()) $("#mFacE").value = $("#mEmail").value.trim(); }
@@ -704,7 +708,11 @@ const isDone = () => Boolean($('input[name="mWhen"][value="done"]')?.checked);
 const pastDay = () => $("#mPastDate")?.value || "";
 const dayShort = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("es-EC", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).replace(/\./g, "");
 const isDeposit = () => Boolean($('input[name="mPay"][value="deposit"]')?.checked);
-const totalNow = () => subtotal() + (feeNow() || 0);
+// Precio acordado «más IVA»: 15 % sobre productos y envío. Mismo cálculo que el servidor (en centavos).
+const conIva = () => Boolean($("#mIva")?.checked);
+const netoNow = () => Math.round((subtotal() + (feeNow() || 0)) * 100) / 100;
+const ivaNow = () => (conIva() ? Math.round(Math.round(netoNow() * 100) * 15 / 100) / 100 : 0);
+const totalNow = () => Math.round((netoNow() + ivaNow()) * 100) / 100;
 const depPct = () => (st.qt && st.qt.dep > 0 && st.qt.dep < 1 ? st.qt.dep : 0.75); // anticipo de la cotización o 75 %
 const depPctTxt = () => `${Math.round(depPct() * 100)}%`;
 const setDep75 = () => { const t = totalNow(); $("#mDep").value = t ? (Math.round(t * depPct() * 100) / 100).toFixed(2) : ""; };
@@ -779,10 +787,12 @@ function drawSum() {
   const pk = addonPick();
   const dealCtl = pk ? `<div class="line deal-ctl"><span class="muted small">${st.noDeal ? `Sin precio especial en ${esc(lName(pk.k))}` : `Precio especial: 1 ${esc(lName(pk.k))} (ahorra ${money(pk.save)})`}</span><button type="button" class="btn small" data-deal="${st.noDeal ? "on" : "off"}">${st.noDeal ? "Volver a aplicar" : "Quitar descuento"}</button></div>` : "";
   $("#mSum").innerHTML = lines.length
-    ? `${lines.join("")}${dealCtl}<div class="line"><span>${isPickup() ? "Retira en la cocina" : ov != null ? "Envío (editado)" : freeShip() ? `Envío gratis (desde ${money(st.cfg.free_ship.min)})` : "Envío"}</span><span class="tabnum">${fee != null ? (freeShip() ? `<s class="muted">${money(st.quote.delivery_fee)}</s> ${money(fee)}` : money(fee)) : "—"}</span></div><div class="line total"><span>Total</span><span class="tabnum">${money(subtotal() + (fee || 0))}</span></div>`
+    ? `${lines.join("")}${dealCtl}<div class="line"><span>${isPickup() ? "Retira en la cocina" : ov != null ? "Envío (editado)" : freeShip() ? `Envío gratis (desde ${money(st.cfg.free_ship.min)})` : "Envío"}</span><span class="tabnum">${fee != null ? (freeShip() ? `<s class="muted">${money(st.quote.delivery_fee)}</s> ${money(fee)}` : money(fee)) : "—"}</span></div>${conIva() ? `<div class="line"><span>IVA 15 %</span><span class="tabnum">${money(ivaNow())}</span></div>` : ""}<div class="line total"><span>Total</span><span class="tabnum">${money(totalNow())}</span></div>`
     : `<p class="muted small" style="margin:10px 0 0">Agrega productos.</p>`;
   const paid = $('input[name="mPay"][value="paid"]')?.checked;
-  const t = subtotal() + (fee || 0);
+  const t = totalNow();
+  if ($("#mIvaNote")) $("#mIvaNote").hidden = !conIva();
+  if ($("#mFacIva")) $("#mFacIva").textContent = conIva() ? "La factura sale con el IVA que sumaste, por el mismo total." : "Los precios ya incluyen el IVA: el total no cambia.";
   if ($("#mFacNote")) $("#mFacNote").hidden = !(t > 50) || $("#mFac").checked;
   if (isDeposit()) {
     if (!st.depManual) setDep75(); // sigue al 75% del total hasta que cocina escriba otro valor
@@ -807,14 +817,14 @@ function drawSum() {
 }
 
 // Textos para mandarle al cliente por WhatsApp (siempre de "usted")
-const payAmount = () => (isDeposit() ? depNow() : subtotal() + (feeNow() || 0));
+const payAmount = () => (isDeposit() ? depNow() : totalNow());
 function summaryText() {
   const fee = feeNow();
   const lines = [...st.cart].map(([k, q]) => `${q} × ${lName(k)}${launchNote(k, q) ? ` (${launchNote(k, q)})` : ""} · ${money(lTotal(k, q))}`).join("\n");
   const was = shipWas(fee), saved = was ? ` (antes ${money(was)}, le regalamos ${money(was - (fee || 0))} 🎁)` : "";
   const ship = isPickup() ? "Retira en nuestra cocina" : (freeShip() || feeOverride() === 0) && !(fee > 0) ? `Envío: ¡gratis! 🎁${was ? ` (antes ${money(was)})` : ""}` : `Envío: ${money(fee || 0)}${saved}`;
-  const dep = isDeposit() ? `\nAnticipo para reservar: ${money(depNow())}\nSaldo el día del evento: ${money(Math.max(subtotal() + (fee || 0) - depNow(), 0))}` : "";
-  return `Este es el detalle de su pedido en The Bakery Side 🧁\n\n${lines}\n\nSubtotal: ${money(subtotal())}\n${ship}\nTotal: ${money(subtotal() + (fee || 0))}${dep}`;
+  const dep = isDeposit() ? `\nAnticipo para reservar: ${money(depNow())}\nSaldo el día del evento: ${money(Math.max(totalNow() - depNow(), 0))}` : "";
+  return `Este es el detalle de su pedido en The Bakery Side 🧁\n\n${lines}\n\nSubtotal: ${money(subtotal())}\n${ship}${conIva() ? `\nIVA 15 %: ${money(ivaNow())}` : ""}\nTotal: ${money(totalNow())}${dep}`;
 }
 function banksText() {
   const b = st.bank;
@@ -841,8 +851,8 @@ function ticketData(extra = {}) {
   const free = (freeShip() || feeOverride() === 0) && !(fee > 0);
   const was = fee == null ? 0 : shipWas(free ? 0 : fee);
   const ship = isPickup() ? { label: "Retira en nuestra cocina", amount: null } : { label: "Envío", amount: fee == null ? undefined : free ? 0 : fee, ...(was ? { was } : {}) };
-  const total = subtotal() + (fee || 0);
-  return { name: ($("#mName")?.value || "").trim().split(/\s+/)[0] || "", lines, subtotal: subtotal(), ship, total,
+  const total = totalNow();
+  return { name: ($("#mName")?.value || "").trim().split(/\s+/)[0] || "", lines, subtotal: subtotal(), ship, total, ...(conIva() ? { iva: ivaNow() } : {}),
     ...(isDeposit() ? { deposit: depNow(), balance: Math.max(total - depNow(), 0) } : {}), ...extra };
 }
 async function sendTicket(btn, data) {
@@ -995,7 +1005,7 @@ async function submit(e) {
   }
   const paid = delivered || $('input[name="mPay"][value="paid"]').checked;
   const deposit = !delivered && isDeposit() ? depNow() : null;
-  if (deposit != null && !(deposit > 0 && deposit < subtotal() + (feeNow() || 0))) return bad("El anticipo debe ser mayor a $0 y menor al total.", $("#mDep"));
+  if (deposit != null && !(deposit > 0 && deposit < totalNow())) return bad("El anticipo debe ser mayor a $0 y menor al total.", $("#mDep"));
   const gift = $("#mGift").checked;
   const addr = $("#mAddr").value.trim().slice(0, 130);
   const body = {
@@ -1010,7 +1020,7 @@ async function submit(e) {
     recipient_name: gift ? $("#mRName").value : null, recipient_phone: gift && $("#mRPhone").value ? $("#mRPhone").value : null,
     gift_message: gift ? $("#mMsg").value : null,
     gift_from: gift ? ($("#mFrom").value.trim() || $("#mName").value.trim()) : null,
-    paid, ...(deposit != null ? { deposit } : {}),
+    paid, ...(deposit != null ? { deposit } : {}), ...(conIva() ? { add_iva: true } : {}),
     ...(st.qt ? { quote_id: st.qt.id } : {}),
     ...(st.noDeal && addonPick() ? { no_addon: true } : {}),
     ...(!pickup && feeOverride() != null ? { delivery_fee_override: feeOverride() } : {}),
@@ -1043,7 +1053,7 @@ function done(res, body, paid, delivered = false) {
   const pickTxt = k?.lat ? `Retiras en nuestra cocina: https://maps.google.com/?q=${k.lat},${k.lng}` : "Retiras en nuestra cocina";
   const whenTxt = body.pickup ? (body.scheduled_for ? `Retiro: ${when(body.scheduled_for)}\n${pickTxt}` : pickTxt)
     : body.scheduled_for ? `Entrega: ${when(body.scheduled_for)}` : st.quote?.eta_if_now ? `Llega aprox. a las ${hhmm(st.quote.eta_if_now)}` : "";
-  const msg = `¡Hola ${first}! 🧁 Tu pedido ${res.code} en The Bakery Side:\n${lines}\n${body.pickup ? "" : `Envío: ${(res.delivery_promo || st.qt) && !Number(res.delivery_fee) ? "¡gratis! 🎁" : money(res.delivery_fee)}\n`}Total: ${money(res.total)}\n${whenTxt}\n\n` +
+  const msg = `¡Hola ${first}! 🧁 Tu pedido ${res.code} en The Bakery Side:\n${lines}\n${body.pickup ? "" : `Envío: ${(res.delivery_promo || st.qt) && !Number(res.delivery_fee) ? "¡gratis! 🎁" : money(res.delivery_fee)}\n`}${body.add_iva ? `IVA 15 %: ${money(ivaNow())}\n` : ""}Total: ${money(res.total)}\n${whenTxt}\n\n` +
     (res.deposit != null ? `Recibimos tu anticipo de ${money(res.deposit)}, ¡gracias! 🎉 El saldo de ${money(res.balance_due)} se paga el día del evento, antes de la entrega.\nSigue tu pedido aquí: ${link}`
       : paid ? `¡Pago recibido, gracias! Sigue tu pedido aquí: ${link}` : `Paga aquí con tarjeta, transferencia, PeiGo o DeUna y sigue tu pedido: ${link}`);
   $("#mForm").hidden = true;

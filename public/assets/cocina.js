@@ -2,9 +2,9 @@ import { markTest } from "./funnel.js";
 markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, api, $, $$, money, esc, hhmm, when, dayLabel, orderRange, toast, waLink, waAttrs, waMode, setWaMode, waAuto, setWaAuto, openWa, fold, STATUS, todayLocal , tableSearch, localToISO } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
-import { renderManual, manualIncoming } from "./manual.js?v=25";
+import { renderManual, manualIncoming } from "./manual.js?v=26";
 import { abrirFactura } from "./factura.js?v=1";
-import { renderQuotes } from "./cotizaciones.js?v=6";
+import { renderQuotes } from "./cotizaciones.js?v=7";
 import { renderRecipes } from "./recetas.js?v=1";
 import { mobileTables } from "./mtables.js?v=4";
 import { themePref, setTheme } from "./theme.js?v=2";
@@ -498,7 +498,7 @@ function tdetailHTML(o) {
       <div class="tdet-chips"><span>${n} ${n === 1 ? "producto" : "productos"}</span><span class="st st-${o.status}">${STATUS[o.status]}</span>${o.channel === "whatsapp" ? `<span>WhatsApp</span>` : ""}${o.user_id ? `<span>Con cuenta</span>` : ""}</div>
       ${notes.length ? `<div class="tdet-note">${notes.join("<hr>")}</div>` : ""}
       <ul class="tdet-items">${[...o.order_items].map((i) => `<li>${tItem(i).slice(4, -5)}<em class="tabnum">${money(i.line_total)}</em></li>`).join("")}</ul>
-      <dl class="tdet-sum tabnum"><div><dt>Subtotal</dt><dd>${money(o.subtotal)}</dd></div>${pick ? "" : `<div><dt>Envío${o.fee_edited ? " (editado)" : ""}</dt><dd>${money(o.delivery_fee)}</dd></div>`}${Number(o.discount) > 0 ? `<div><dt>Descuento</dt><dd>−${money(o.discount)}</dd></div>` : ""}<div class="tot"><dt>Total</dt><dd>${money(o.total)}</dd></div></dl>
+      <dl class="tdet-sum tabnum"><div><dt>Subtotal</dt><dd>${money(o.subtotal)}</dd></div>${pick ? "" : `<div><dt>Envío${o.fee_edited ? " (editado)" : ""}</dt><dd>${money(o.delivery_fee)}</dd></div>`}${Number(o.discount) > 0 ? `<div><dt>Descuento</dt><dd>−${money(o.discount)}</dd></div>` : ""}${Number(o.iva_added) > 0 ? `<div><dt>IVA 15 %</dt><dd>${money(o.iva_added)}</dd></div>` : ""}<div class="tot"><dt>Total</dt><dd>${money(o.total)}</dd></div></dl>
     </section>
     <aside class="tdet-r">
       <h3>${pick ? "Retira en la cocina" : "Entrega"}</h3>
@@ -1239,11 +1239,13 @@ function edCalc() {
   const added = S.editing.add.reduce((t, l) => t + edLinePrice(l) * l.quantity, 0);
   const feeIn = $("[data-edfee]", box);
   const fee = feeIn ? Math.round(Number(feeIn.value || 0) * 100) / 100 : Number(o.delivery_fee);
-  const total = Math.round((Number(o.subtotal) + added - Number(o.discount || 0) + fee) * 100) / 100;
-  return { o, box, added, fee, total, diff: Math.round((total - Number(o.total)) * 100) / 100, paidLike: ["pagado", "en_revision"].includes(o.payment_status) };
+  const neto = Math.round((Number(o.subtotal) + added - Number(o.discount || 0) + fee) * 100) / 100;
+  const iva = Number(o.iva_added) > 0 ? Math.round(Math.round(neto * 100) * 15 / 100) / 100 : 0; // pedido «más IVA»
+  const total = Math.round((neto + iva) * 100) / 100;
+  return { o, box, added, fee, iva, total, diff: Math.round((total - Number(o.total)) * 100) / 100, paidLike: ["pagado", "en_revision"].includes(o.payment_status) };
 }
 function edDrawSum() {
-  const { o, box, added, fee, total, diff, paidLike } = edCalc();
+  const { o, box, added, fee, iva, total, diff, paidLike } = edCalc();
   const mode = $("input[name=edpay]:checked", box)?.value || "due";
   const pend = Math.round((extraDue(o) + diff) * 100) / 100; // lo que quedaría por cobrar en total
   let pay = "";
@@ -1259,7 +1261,7 @@ function edDrawSum() {
   $("[data-edsum]", box).innerHTML = `<div class="msum" style="margin-top:10px">
       ${whenTxt}${added ? `<div class="line"><span>Productos agregados</span><span class="tabnum">+${money(added)}</span></div>` : ""}${feeTxt}
       <div class="line"><span>Total antes</span><span class="tabnum">${money(o.total)}</span></div>
-      <div class="line total"><span>Nuevo total</span><span class="tabnum">${money(total)}</span></div>
+      ${iva && diff ? `<div class="line"><span>IVA 15 % (incluido en el nuevo total)</span><span class="tabnum">${money(iva)}</span></div>` : ""}<div class="line total"><span>Nuevo total</span><span class="tabnum">${money(total)}</span></div>
       ${diff ? `<div class="line"><span>${diff > 0 ? "Diferencia a cobrar" : "Diferencia a devolver"}</span><span class="tabnum"><b>${money(Math.abs(diff))}</b></span></div>` : ""}
     </div>
     ${diff && !paidLike ? `<p class="muted small" style="margin:6px 0 0">El pedido aún no está pagado: el cliente pagará el nuevo total de ${money(total)}${o.payment_method === "tarjeta" ? ". Si ya abrió el pago con tarjeta, mándele de nuevo el enlace del pedido" : ""}.</p>` : ""}

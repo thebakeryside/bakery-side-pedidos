@@ -232,6 +232,7 @@ function render(o) {
       <div class="lines">${o.items.map((i) => `<div class="line"><span>${i.quantity} × ${esc(i.name)}</span><span class="tabnum">${money(i.line_total)}</span></div>`).join("")}
       ${Number(o.subtotal) + Number(o.delivery_fee) - Number(o.total) > 0.004 ? `<div class="line"><span>Regalo de cumpleaños</span><span class="tabnum">−${money(Number(o.subtotal) + Number(o.delivery_fee) - Number(o.total))}</span></div>` : ""}
       <div class="line"><span>Envío</span><span class="tabnum">${money(o.delivery_fee)}</span></div>
+      ${Number(o.total) - Number(o.subtotal) - Number(o.delivery_fee) > 0.004 ? `<div class="line"><span>IVA 15 %</span><span class="tabnum">${money(Number(o.total) - Number(o.subtotal) - Number(o.delivery_fee))}</span></div>` : ""}
       <div class="line total"><span>Total</span><span class="tabnum">${money(o.total)}</span></div></div>
       ${o.status === "entregado" || live ? "" : `<div class="social-wrap" style="margin:12px 0"><span class="lbl">Síguenos</span><div class="social">${socialLinks()}</div></div>`}
       ${cfg?.whatsapp && !live ? `<a class="btn block" href="${waHref(o)}" target="_blank" rel="noopener">Escribir por WhatsApp</a>` : ""}
