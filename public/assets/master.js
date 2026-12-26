@@ -2,10 +2,10 @@ import { markTest } from "./funnel.js";
 markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, $, $$, money, esc, toast, parseBank, ALLERGENS, tableSearch, media, mediaPath } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
-import { renderManual } from "./manual.js?v=25";
+import { renderManual } from "./manual.js?v=26";
 import { abrirFactura } from "./factura.js?v=1";
 import { costos } from "./costos.js";
-import { renderQuotes } from "./cotizaciones.js?v=6";
+import { renderQuotes } from "./cotizaciones.js?v=7";
 import { renderGastos } from "./gastos.js?v=1";
 import { renderAliados } from "./aliados-master.js?v=5";
 import { renderMuro } from "./muro.js?v=2";
@@ -191,14 +191,16 @@ async function fetchAll(q) { // PostgREST devuelve máx. 1000 filas por consulta
 const nOf = (rs) => rs.reduce((s, r) => s + (r.one ?? 1), 0); // pedidos: el saldo de un anticipo suma dinero, no otro pedido
 // Pagos de un pedido con anticipo: cuánto fue a productos (sold) y cuánto a envío (ship). Primero productos, el envío al final.
 function splitPayments(o) {
-  const total = Math.max(Number(o.subtotal) - Number(o.discount || 0), 0); let left = total;
+  const total = Math.max(Number(o.subtotal) - Number(o.discount || 0), 0); let left = total, iva = Number(o.iva_added || 0);
   return [["anticipo", o.deposit, o.paid_at], ["saldo", o.balance_due, o.balance_paid_at], ["diferencia", o.extra_paid, o.extra_paid_at]]
     .filter(([, v, at]) => at && Number(v) > 0)
-    .map(([k, v, at]) => { const sold = Math.round(Math.min(Number(v), left) * 100) / 100; left -= sold; return { k, at, sold, ship: Math.round((Number(v) - sold) * 100) / 100, part: total ? sold / total : 0 }; });
+    .map(([k, v, at]) => { const sold = Math.round(Math.min(Number(v), left) * 100) / 100; left -= sold;
+      const rest = Math.round((Number(v) - sold) * 100) / 100, tax = Math.min(rest, iva); iva = Math.round((iva - tax) * 100) / 100; // el IVA sumado no es venta ni envío
+      return { k, at, sold, amt: Number(v), ship: Math.round((rest - tax) * 100) / 100, part: total ? sold / total : 0 }; });
 }
 async function loadSales(from, to) {
   const a = utcStart(from), b = utcStart(addD(to, 1));
-  const cols = "id,code,created_at,channel,subtotal,discount,delivery_fee,rider_fee,total,payment_method,status,rider_id,riders(full_name),order_items(name,quantity,line_total)";
+  const cols = "id,code,created_at,channel,subtotal,discount,delivery_fee,iva_added,rider_fee,total,payment_method,status,rider_id,riders(full_name),order_items(name,quantity,line_total)";
   const inR = (c) => `and(${c}.gte."${a}",${c}.lt."${b}")`;
   const [web, deps, apps, als] = await Promise.all([
     fetchAll(() => sb.from("orders").select(cols).or("deposit.is.null,deposit.lte.0")
@@ -232,7 +234,7 @@ async function loadSales(from, to) {
   for (const o of deps) for (const p of splitPayments(o)) {
     const at = new Date(p.at); if (at < ini || at >= fin) continue;
     const first = p.k === "anticipo"; // unidades, descuento, envío regalado y motorizado van una sola vez
-    const card = o.payment_method === "tarjeta" ? (p.sold + p.ship) * 0.0575 : 0;
+    const card = o.payment_method === "tarjeta" ? p.amt * 0.0575 : 0;
     const gift = first ? Math.max(0, Number(o.rider_fee ?? o.delivery_fee) - Number(o.delivery_fee)) : 0;
     rows.push({ ch: ["whatsapp", "vendedora"].includes(o.channel) ? o.channel : "web", at: p.at, day: localDay(p.at), code: `${o.code} · ${p.k}`, one: first ? 1 : 0, sold: p.sold, kept: p.sold - card - gift, disc: first ? Number(o.discount || 0) : 0, gift, ship: p.ship,
       status: o.status, rider: first && o.status === "entregado" && o.rider_id ? (o.riders?.full_name || "Sin nombre") : null, riderFee: Number(o.rider_fee ?? o.delivery_fee),

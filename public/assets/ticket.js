@@ -24,7 +24,7 @@ export async function ticketBlob(t) {
   meas.font = `400 36px ${ARC}`;
   const rows = t.lines.map((l) => ({ ...l, wrapped: wrap(meas, `${l.q} ${l.name}`, descW) }));
   const HEAD = 330, rowsH = rows.reduce((s, r) => s + 34 + r.wrapped.length * 46 + (r.note ? 38 : 0) + 34, 0);
-  const extra = 2 + (t.deposit != null ? 2 : 0);
+  const extra = 2 + (t.iva ? 1 : 0) + (t.deposit != null ? 2 : 0);
   // ahorro: precios especiales de las líneas + lo que le regalamos del envío
   const shipSaved = t.ship.was > (t.ship.amount || 0) ? t.ship.was - (t.ship.amount || 0) : 0;
   const saved = t.lines.reduce((s, l) => s + (l.was > l.price ? l.was - l.price : 0), 0) + shipSaved;
@@ -91,6 +91,7 @@ export async function ticketBlob(t) {
     x.fillText(t.ship.amount === 0 ? "Le regalamos el envío 🎁" : `Le regalamos ${moneyT(shipSaved)} del envío 🎁`, PAD, y);
   }
   if (saved > 0.005) row("Usted ahorra", moneyT(saved), { color: C.tostado, font: `700 34px ${ARC}` });
+  if (t.iva) row("IVA 15 %", moneyT(t.iva));
   if (t.deposit != null) { row("Anticipo para reservar", moneyT(t.deposit), { font: `700 34px ${ARC}` }); row("Saldo el día del evento", moneyT(t.balance)); }
 
   // total destacado

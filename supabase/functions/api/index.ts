@@ -571,6 +571,7 @@ async function quoteCart(quoteId: unknown) {
 }
 
 // Crea un pedido (tienda o WhatsApp). staff = { paid, by } cuando lo registra cocina o master.
+const ivaDe = (neto: number) => Math.round(Math.round(neto * 100) * 15 / 100) / 100; // 15 %, en centavos exactos
 async function makeOrder(b: any, cust: Record<string, any> | null, staff: { paid: boolean; by: string; deposit?: number } | null, groupId: string | null = null, payLater = false) {
     const s = await getSettings();
     // complemento a precio especial: tienda y pedidos por WhatsApp, en una sola entrega
@@ -614,7 +615,9 @@ async function makeOrder(b: any, cust: Record<string, any> | null, staff: { paid
     const address = pickup ? "Retiro en cocina (pick up)" : clean(b.address, 200) || fail("Escribe la dirección de entrega.");
     const invoiceWith = b.invoice_type === "con_datos";
     if (invoiceWith && !/^\d{10}(\d{3})?$/.test(clean(b.invoice_id_number, 13))) fail("La cédula debe tener 10 dígitos o el RUC 13.");
-    const total = Math.round((cart.subtotal - discount + fee) * 100) / 100;
+    // precio acordado «más IVA» (solo cocina/master): se suma 15 % a productos y envío y queda aparte en iva_added
+    const iva = staff && b.add_iva === true ? ivaDe(cart.subtotal - discount + fee) : 0;
+    const total = Math.round((cart.subtotal - discount + fee + iva) * 100) / 100;
     let deposit: number | null = null; // anticipo de un evento (solo cocina/master)
     if (staff?.deposit != null) {
       deposit = Math.round(Number(staff.deposit) * 100) / 100;
@@ -645,6 +648,7 @@ async function makeOrder(b: any, cust: Record<string, any> | null, staff: { paid
     if (groupId) row.group_id = groupId;
     if (pickup) row.fulfillment = "pickup";
     if (feeEdited) row.fee_edited = true;
+    if (iva) row.iva_added = iva;
     if (staff) {
       row.channel = "whatsapp";
       row.payment_ref = `Pedido por WhatsApp · registrado por ${staff.by}`;
@@ -872,11 +876,13 @@ const actions: Record<string, (b: any, user: User) => Promise<unknown>> = {
     }
     if (!add && !feeChanged && !resched) fail("No hay cambios para guardar.");
     const subtotal = r2(Number(o!.subtotal) + (add?.subtotal ?? 0));
-    const total = r2(subtotal - Number(o!.discount || 0) + fee);
+    const neto = r2(subtotal - Number(o!.discount || 0) + fee);
+    const iva = Number(o!.iva_added) > 0 ? ivaDe(neto) : 0; // pedido «más IVA»: se recalcula con lo nuevo
+    const total = r2(neto + iva);
     const diff = r2(total - Number(o!.total));
     const paidLike = ["pagado", "en_revision"].includes(o!.payment_status);
     const now = new Date().toISOString();
-    const patch: Record<string, unknown> = { subtotal, delivery_fee: fee, total };
+    const patch: Record<string, unknown> = { subtotal, delivery_fee: fee, total, ...(iva ? { iva_added: iva } : {}) };
     if (feeChanged) patch.fee_edited = true;
     if (add) patch.prep_minutes = Math.max(Number(o!.prep_minutes ?? 0), add.prep);
     if (resched) {
