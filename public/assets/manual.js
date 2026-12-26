@@ -3,6 +3,7 @@ import { sb, api, $, $$, money, esc, hhmm, when, toast, waLink, waAttrs, openWa,
 import { createMap } from "./mapa.js";
 import { openUberTo } from "./uber.js?v=1";
 import { ticketBlob, shareTicket, envioBlob } from "./ticket.js?v=3";
+import { abrirFactura, facturaError, facturaRow } from "./factura.js?v=1";
 
 const SITE = "https://thebakeryside.com";
 const QUICK = [
@@ -26,6 +27,7 @@ function collectDraft() {
     addr: $("#mAddr").value, ref: $("#mRef").value, fee: $("#mFee").value,
     mode: radio("mMode"), when: radio("mWhen"), date: $("#mDate").value, time: $("#mTime").value,
     gift: $("#mGift").checked, rname: $("#mRName").value, rphone: $("#mRPhone").value, from: $("#mFrom").value, msg: $("#mMsg").value,
+    fac: $("#mFac").checked, facId: $("#mFacId").value, facN: $("#mFacN").value, facE: $("#mFacE").value,
     pay: radio("mPay"), dep: $("#mDep").value, depManual: Boolean(st.depManual), noDeal: Boolean(st.noDeal),
     total: subtotal() + (feeNow() || 0),
   };
@@ -69,6 +71,7 @@ function applyDraft(d) {
   pick("mMode", d.mode); pick("mWhen", d.when);
   if (d.date && [...$("#mDate").options].some((o) => o.value === d.date)) { $("#mDate").value = d.date; fillTimes(); if (d.time) $("#mTime").value = d.time; }
   $("#mGift").checked = Boolean(d.gift); $("#mGiftBox").hidden = !d.gift;
+  $("#mFac").checked = Boolean(d.fac); $("#mFacBox").hidden = !d.fac; set("#mFacId", d.facId); set("#mFacN", d.facN); set("#mFacE", d.facE);
   pick("mPay", d.pay); if (d.dep) { $("#mDep").value = d.dep; st.depManual = d.depManual; }
   if (d.loc) { st.loc = d.loc; st.locLabel = d.locLabel || ""; }
   drawProds(); quote();
@@ -445,6 +448,14 @@ export async function renderManual(view, draft = null, from = {}) {
           <div class="mdep-row"><span class="mdep-cur">$</span><input class="in" id="mDep" type="number" inputmode="decimal" min="0.01" step="0.01"><button type="button" class="btn small" id="mDep75">Usar ${depPctTxt()}</button></div>
           <p class="muted small" id="mDepNote" style="margin:6px 0 0"></p>
         </div>
+        <label class="check"><input type="checkbox" id="mFac"> Quiere factura con sus datos</label>
+        <div id="mFacBox" hidden>
+          <label class="f" for="mFacId">Cédula o RUC</label><input class="in" id="mFacId" inputmode="numeric" maxlength="13" autocomplete="off">
+          <label class="f" for="mFacN">Nombre o razón social</label><input class="in" id="mFacN" maxlength="120" autocomplete="off">
+          <label class="f" for="mFacE">Correo para la factura</label><input class="in" id="mFacE" type="email" inputmode="email" maxlength="120" autocomplete="off">
+          <p class="muted small" style="margin:6px 0 0">Los precios ya incluyen el IVA: el total no cambia.</p>
+        </div>
+        <p class="muted small" id="mFacNote" hidden style="margin:8px 0 0">Pasa de $50: para facturarlo hace falta la cédula o el RUC del cliente.</p>
         <div id="mSum" class="msum"></div>
         <div id="mCopyBox" class="mcopy" hidden></div>
         <button class="btn primary big" id="mGo" style="margin-top:12px">Registrar pedido</button>
@@ -564,6 +575,11 @@ export async function renderManual(view, draft = null, from = {}) {
     drawSum();
   }));
   $("#mGift").onchange = () => ($("#mGiftBox").hidden = !$("#mGift").checked);
+  $("#mFac").onchange = () => {
+    const on = $("#mFac").checked; $("#mFacBox").hidden = !on;
+    if (on) { if (!$("#mFacN").value.trim()) $("#mFacN").value = $("#mName").value.trim(); if (!$("#mFacE").value.trim()) $("#mFacE").value = $("#mEmail").value.trim(); }
+    drawSum();
+  };
   $$('input[name="mMode"]').forEach((r) => (r.onchange = () => { const p = isPickup(); $("#mDeliv").hidden = p; $("#mPickNote").hidden = !p; if (!p) quote(); drawSum(); }));
   $$('input[name="mPay"]').forEach((r) => (r.onchange = () => {
     const dep = isDeposit(); $("#mDepBox").hidden = !dep;
@@ -767,6 +783,7 @@ function drawSum() {
     : `<p class="muted small" style="margin:10px 0 0">Agrega productos.</p>`;
   const paid = $('input[name="mPay"][value="paid"]')?.checked;
   const t = subtotal() + (fee || 0);
+  if ($("#mFacNote")) $("#mFacNote").hidden = !(t > 50) || $("#mFac").checked;
   if (isDeposit()) {
     if (!st.depManual) setDep75(); // sigue al 75% del total hasta que cocina escriba otro valor
     const d = depNow();
@@ -998,6 +1015,8 @@ async function submit(e) {
     ...(st.noDeal && addonPick() ? { no_addon: true } : {}),
     ...(!pickup && feeOverride() != null ? { delivery_fee_override: feeOverride() } : {}),
   };
+  const wantFac = $("#mFac").checked, fac = { id: $("#mFacId").value, name: $("#mFacN").value, email: $("#mFacE").value };
+  if (wantFac) { const fe = facturaError(fac); if (fe) return bad(fe, /cédula/.test(fe) ? $("#mFacId") : /nombre/.test(fe) ? $("#mFacN") : $("#mFacE")); }
   const btn = $("#mGo"); btn.disabled = true; btn.textContent = "Registrando…";
   try {
     const res = await api("crear_manual", body);
@@ -1006,6 +1025,10 @@ async function submit(e) {
       const { error: be } = await sb.rpc("backdate_manual_order", { p_code: res.code, p_sold_at: soldAt });
       if (be) toast(`La venta ${res.code} quedó registrada con la fecha de hoy: no se pudo cambiar la fecha (${be.message}).`);
       else body.sold_at = soldAt;
+    }
+    if (wantFac) {
+      const { data: fu, error: fe } = await sb.from("orders").update(facturaRow(fac)).eq("code", res.code).select("id");
+      if (fe || !fu?.length) toast(`${res.code} quedó registrado, pero no se guardaron los datos de factura. Escríbelos con el botón 🧾 Factura.`, 6000);
     }
     if (st.draftId) { clearTimeout(st.autoT); dropDraft(st.draftId); st.draftId = null; }
     done(res, body, paid || deposit != null, delivered);
@@ -1035,10 +1058,12 @@ function done(res, body, paid, delivered = false) {
         <a class="btn primary" ${waAttrs(body.customer_phone, msg)}${body.customer_phone.replace(/\D/g, "") ? "" : ' title="Sin número: WhatsApp te pide elegir el chat"'}>${body.customer_phone.replace(/\D/g, "") ? "Enviar por WhatsApp" : "Enviar por WhatsApp (elegir chat)"}</a>
         <button class="btn" type="button" id="mTicket">🧾 Cuenta en imagen</button>
         <button class="btn" type="button" id="mCopy">Copiar mensaje</button>
+        <button class="btn" type="button" id="mFacGo">🧾 Factura</button>
         <button class="btn ghost" type="button" id="mNew">Nuevo pedido</button>
       </div>
     </div>`;
   $("#mCopy").onclick = () => copy(msg);
+  $("#mFacGo").onclick = () => abrirFactura(res.code);
   const tkData = ticketData({ code: res.code, total: Number(res.total), when: (whenTxt.split("\n")[0] || "").replace(/:\s*https?:\S+/, ""),
     ...(body.pickup ? {} : { ship: (() => { const a = res.delivery_promo && !Number(res.delivery_fee) ? 0 : Number(res.delivery_fee); const full = Number(st.quote?.delivery_fee || 0);
       return { label: "Envío", amount: a, ...(res.delivery_promo && full > a + 1e-9 ? { was: full } : {}) }; })() }) });

@@ -2,9 +2,10 @@ import { markTest } from "./funnel.js";
 markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, $, $$, money, esc, toast, parseBank, ALLERGENS, tableSearch, media, mediaPath } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
-import { renderManual } from "./manual.js?v=24";
+import { renderManual } from "./manual.js?v=25";
+import { abrirFactura } from "./factura.js?v=1";
 import { costos } from "./costos.js";
-import { renderQuotes } from "./cotizaciones.js?v=5";
+import { renderQuotes } from "./cotizaciones.js?v=6";
 import { renderGastos } from "./gastos.js?v=1";
 import { renderAliados } from "./aliados-master.js?v=5";
 import { renderMuro } from "./muro.js?v=2";
@@ -1622,7 +1623,7 @@ async function pedidos() {
 }
 async function pedRun() {
   const n = ++pedN, q = pedQ.replace(/[%,()*]/g, " ").trim();
-  let qb = sb.from("orders").select("code,created_at,scheduled_for,delivered_at,channel,status,payment_status,payment_method,fulfillment,total,delivery_fee,distance_km,customer_name,customer_phone,recipient_name,recipient_phone,address,reference,delivery_note,gift_message,gift_from,lat,lng,riders(full_name),order_items(name,quantity,line_total,options)")
+  let qb = sb.from("orders").select("code,created_at,scheduled_for,delivered_at,channel,status,payment_status,payment_method,fulfillment,total,delivery_fee,distance_km,customer_name,customer_phone,recipient_name,recipient_phone,address,reference,delivery_note,gift_message,gift_from,lat,lng,invoice_no,riders(full_name),order_items(name,quantity,line_total,options)")
     .order("created_at", { ascending: false }).limit(q ? 30 : 15);
   if (q) {
     const dig = q.replace(/\D/g, "");
@@ -1649,6 +1650,8 @@ async function pedRun() {
       <p class="small" style="margin:2px 0">${o.fulfillment === "pickup" ? "Retira en cocina" : `${esc(o.address || "Sin dirección")}${o.reference ? " · " + esc(o.reference) : ""}${o.distance_km ? ` · ${Number(o.distance_km).toFixed(1)} km` : ""}${map ? ` · <a href="${map}" target="_blank" rel="noopener">Ver en el mapa</a>` : ""}`}</p>
       ${o.delivery_note ? `<p class="small muted" style="margin:2px 0">Nota: ${esc(o.delivery_note)}${o.riders?.full_name ? " · Motorizado: " + esc(o.riders.full_name) : ""}</p>` : o.riders?.full_name ? `<p class="small muted" style="margin:2px 0">Motorizado: ${esc(o.riders.full_name)}</p>` : ""}
       ${o.gift_message ? `<p class="small" style="margin:2px 0">🎁 «${esc(o.gift_message)}»${o.gift_from ? " · de " + esc(o.gift_from) : ""}</p>` : ""}
-      <p class="small" style="margin:6px 0 0">${items}</p></div>`;
+      <p class="small" style="margin:6px 0 0">${items}</p>
+      ${o.status !== "cancelado" || o.invoice_no ? `<button type="button" class="btn small" data-fac="${esc(o.code)}" style="margin-top:8px">🧾 ${o.invoice_no ? `Factura ${esc(o.invoice_no)}` : "Factura"}</button>` : ""}</div>`;
   }).join("");
+  $$("#pedList [data-fac]").forEach((b) => (b.onclick = () => abrirFactura(b.dataset.fac, pedRun)));
 }
