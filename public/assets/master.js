@@ -142,7 +142,8 @@ function confirmRow(btn, text, onYes) {
 
 // ---------- ventas ----------
 // Todos los canales juntos (web, WhatsApp, PedidosYa y las apps que se sumen en channel_orders).
-// Regla de Boris (20 nov): se cuenta por el día en que se HIZO el pedido (created_at / placed_at), nunca por pago o entrega.
+// Regla de Boris (20 nov): se cuenta por el día en que se HIZO el pedido (created_at / placed_at), nunca por entrega.
+// Pedidos con anticipo (26 dic): cada pago suma el día en que entra el dinero (anticipo, saldo y diferencia). El pedido se cuenta una sola vez, con el anticipo.
 // «Vendido» = productos con los descuentos del negocio. «Te queda» = vendido − comisión de la app (con IVA) − tarifa Payphone − envío gratis que puso el negocio.
 const DAY = 86400000;
 const ldMs = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
@@ -186,11 +187,24 @@ function prevRange(f, t) {
 async function fetchAll(q) { // PostgREST devuelve máx. 1000 filas por consulta
   const out = []; for (let i = 0; ; i += 1000) { const { data, error } = await q().range(i, i + 999); if (error) throw error; out.push(...data); if (data.length < 1000) return out; }
 }
+const nOf = (rs) => rs.reduce((s, r) => s + (r.one ?? 1), 0); // pedidos: el saldo de un anticipo suma dinero, no otro pedido
+// Pagos de un pedido con anticipo: cuánto fue a productos (sold) y cuánto a envío (ship). Primero productos, el envío al final.
+function splitPayments(o) {
+  const total = Math.max(Number(o.subtotal) - Number(o.discount || 0), 0); let left = total;
+  return [["anticipo", o.deposit, o.paid_at], ["saldo", o.balance_due, o.balance_paid_at], ["diferencia", o.extra_paid, o.extra_paid_at]]
+    .filter(([, v, at]) => at && Number(v) > 0)
+    .map(([k, v, at]) => { const sold = Math.round(Math.min(Number(v), left) * 100) / 100; left -= sold; return { k, at, sold, ship: Math.round((Number(v) - sold) * 100) / 100, part: total ? sold / total : 0 }; });
+}
 async function loadSales(from, to) {
   const a = utcStart(from), b = utcStart(addD(to, 1));
-  const [web, apps, als] = await Promise.all([
-    fetchAll(() => sb.from("orders").select("id,code,created_at,channel,subtotal,discount,delivery_fee,rider_fee,total,payment_method,status,rider_id,riders(full_name),order_items(name,quantity,line_total)")
+  const cols = "id,code,created_at,channel,subtotal,discount,delivery_fee,rider_fee,total,payment_method,status,rider_id,riders(full_name),order_items(name,quantity,line_total)";
+  const inR = (c) => `and(${c}.gte."${a}",${c}.lt."${b}")`;
+  const [web, deps, apps, als] = await Promise.all([
+    fetchAll(() => sb.from("orders").select(cols).or("deposit.is.null,deposit.lte.0")
       .eq("payment_status", "pagado").neq("status", "cancelado").gte("created_at", a).lt("created_at", b).order("created_at")),
+    // con anticipo: los que tuvieron algún pago en el periodo, aunque se hayan pedido antes
+    fetchAll(() => sb.from("orders").select(cols + ",deposit,balance_due,paid_at,balance_paid_at,extra_paid,extra_paid_at").gt("deposit", 0)
+      .eq("payment_status", "pagado").neq("status", "cancelado").or([inR("paid_at"), inR("balance_paid_at"), inR("extra_paid_at")].join(",")).order("created_at")),
     fetchAll(() => sb.from("channel_orders").select("channel,external_id,placed_at,status,subtotal,local_discount,net,confirmed_at")
       .neq("status", "cancelado").gte("placed_at", a).lt("placed_at", b).order("placed_at")),
     // aliados (tiendas): por el día en que pidieron, sin IVA (el IVA no es venta)
@@ -212,6 +226,16 @@ async function loadSales(from, to) {
     rows.push({ ch: ["whatsapp", "vendedora"].includes(o.channel) ? o.channel : "web", at: o.created_at, day: localDay(o.created_at), code: o.code, sold, kept: sold - card - gift, disc: Number(o.discount || 0), gift, ship: Number(o.delivery_fee || 0),
       status: o.status, rider: o.status === "entregado" && o.rider_id ? (o.riders?.full_name || "Sin nombre") : null, riderFee: Number(o.rider_fee ?? o.delivery_fee),
       items: o.order_items.filter((i) => Number(i.line_total) > 0).map((i) => ({ n: i.name, q: i.quantity, v: Number(i.line_total) })) });
+  }
+  const ini = new Date(a), fin = new Date(b);
+  for (const o of deps) for (const p of splitPayments(o)) {
+    const at = new Date(p.at); if (at < ini || at >= fin) continue;
+    const first = p.k === "anticipo"; // unidades, descuento, envío regalado y motorizado van una sola vez
+    const card = o.payment_method === "tarjeta" ? (p.sold + p.ship) * 0.0575 : 0;
+    const gift = first ? Math.max(0, Number(o.rider_fee ?? o.delivery_fee) - Number(o.delivery_fee)) : 0;
+    rows.push({ ch: ["whatsapp", "vendedora"].includes(o.channel) ? o.channel : "web", at: p.at, day: localDay(p.at), code: `${o.code} · ${p.k}`, one: first ? 1 : 0, sold: p.sold, kept: p.sold - card - gift, disc: first ? Number(o.discount || 0) : 0, gift, ship: p.ship,
+      status: o.status, rider: first && o.status === "entregado" && o.rider_id ? (o.riders?.full_name || "Sin nombre") : null, riderFee: Number(o.rider_fee ?? o.delivery_fee),
+      items: o.order_items.filter((i) => Number(i.line_total) > 0).map((i) => ({ n: i.name, q: first ? i.quantity : 0, v: Number(i.line_total) * p.part })) });
   }
   for (const o of apps) {
     const sold = Number(o.subtotal) - Number(o.local_discount || 0);
@@ -247,10 +271,10 @@ async function inicio() {
   let rows, prev;
   try { [rows, prev] = await Promise.all([loadSales(f, t), loadSales(pf, pt)]); } catch (e) { $("#view").innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
   if (S.tab !== "inicio") return;
-  const sold = sumBy(rows, (r) => r.sold), kept = sumBy(rows, (r) => r.kept), n = rows.length;
-  const pSold = sumBy(prev, (r) => r.sold), pN = prev.length;
-  const dR = noAl(rows), dP = noAl(prev), hasAl = dR.length < n; // sin aliados: solo para el ticket
-  const tk = dR.length ? sumBy(dR, (r) => r.sold) / dR.length : 0, pTk = dP.length ? sumBy(dP, (r) => r.sold) / dP.length : 0;
+  const sold = sumBy(rows, (r) => r.sold), kept = sumBy(rows, (r) => r.kept), n = nOf(rows);
+  const pSold = sumBy(prev, (r) => r.sold), pN = nOf(prev);
+  const dR = noAl(rows), dP = noAl(prev), hasAl = rows.some(isAl); // sin aliados: solo para el ticket
+  const tk = nOf(dR) ? sumBy(dR, (r) => r.sold) / nOf(dR) : 0, pTk = nOf(dP) ? sumBy(dP, (r) => r.sold) / nOf(dP) : 0;
   // barras: por hora (hoy), por día (semana/mes) o por mes (año)
   let bars = [];
   if (S.home === "hoy") {
@@ -269,7 +293,7 @@ async function inicio() {
     ${bars.map((b, i) => { const h = Math.max(b.v ? 3 : 0, (b.v / max) * 86); return `<rect x="${(i * (bw + gap)).toFixed(1)}" y="${(92 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(5, bw / 3).toFixed(1)}" fill="${b.now ? "#C68A4E" : "#1C1714"}"><title>${mm(b.v)}</title></rect>`; }).join("")}
   </svg><div class="hlabels" style="grid-template-columns:repeat(${bars.length},minmax(0,1fr))">${bars.map((b) => `<span${b.now ? ' class="now"' : ""}>${esc(b.l)}</span>`).join("")}</div>`;
   // canales
-  const byCh = {}; rows.forEach((r) => { const c = (byCh[r.ch] ||= { v: 0, n: 0 }); c.v += r.sold; c.n++; });
+  const byCh = {}; rows.forEach((r) => { const c = (byCh[r.ch] ||= { v: 0, n: 0 }); c.v += r.sold; c.n += r.one ?? 1; });
   const chs = Object.entries(byCh).sort((a, b) => b[1].v - a[1].v);
   // más vendidos (sin las opciones entre paréntesis)
   const prod = {}; rows.forEach((r) => r.items.forEach((i) => { const k = String(i.n).replace(/\s*\(.*\)\s*$/, ""); const p = (prod[k] ||= { q: 0, v: 0 }); p.q += Number(i.q) || 0; p.v += i.v; }));
@@ -361,10 +385,10 @@ async function ventas() {
   chans.forEach(chInfo);
   const M = V.metric === "kept" ? "kept" : "sold", mName = M === "kept" ? "Te queda" : "Vendido";
 
-  const sold = sumBy(rows, (r) => r.sold), kept = sumBy(rows, (r) => r.kept), nOrd = rows.length;
-  const pSold = sumBy(prev, (r) => r.sold), pKept = sumBy(prev, (r) => r.kept), pN = prev.length;
+  const sold = sumBy(rows, (r) => r.sold), kept = sumBy(rows, (r) => r.kept), nOrd = nOf(rows);
+  const pSold = sumBy(prev, (r) => r.sold), pKept = sumBy(prev, (r) => r.kept), pN = nOf(prev);
   const prevLbl = n === 1 ? `el ${fmtL(pf, { weekday: "long", day: "numeric", month: "short" })}` : rangeLabel(pf, pt);
-  const tk = dR.length ? sumBy(dR, (r) => r.sold) / dR.length : 0, pTk = dP.length ? sumBy(dP, (r) => r.sold) / dP.length : 0;
+  const tk = nOf(dR) ? sumBy(dR, (r) => r.sold) / nOf(dR) : 0, pTk = nOf(dP) ? sumBy(dP, (r) => r.sold) / nOf(dP) : 0;
   const dayOnly = (b, m) => b[m] - (b.ch.aliados?.[m] || 0); // una barra o fila sin lo de aliados
   const cmpOk = pN >= (n === 1 ? 1 : 5); // con muy pocos pedidos antes (p. ej. antes del relanzamiento) el % no dice nada
 
@@ -381,7 +405,7 @@ async function ventas() {
   const bucket = (ks, rs) => {
     const B = ks.map((k) => ({ k, n: 0, sold: 0, kept: 0, pend: 0, ch: Object.fromEntries(chans.map((c) => [c, { n: 0, sold: 0, kept: 0 }])) }));
     const idx = new Map(ks.map((k, i) => [k, i]));
-    for (const r of rs) { const b = B[idx.get(keyOf(r))]; if (!b) continue; b.n++; b.sold += r.sold; b.kept += r.kept; if (r.pending) b.pend++; const c = b.ch[r.ch]; c.n++; c.sold += r.sold; c.kept += r.kept; }
+    for (const r of rs) { const b = B[idx.get(keyOf(r))]; if (!b) continue; const k1 = r.one ?? 1; b.n += k1; b.sold += r.sold; b.kept += r.kept; if (r.pending) b.pend++; const c = b.ch[r.ch]; c.n += k1; c.sold += r.sold; c.kept += r.kept; }
     return B;
   };
   const keys = keysFor(V.from, V.to, rows), B = bucket(keys, rows);
@@ -394,7 +418,7 @@ async function ventas() {
 
   // por canal
   const byCh = chans.map((k) => { const r = rows.filter((x) => x.ch === k), p = prev.filter((x) => x.ch === k);
-    return { k, n: r.length, sold: sumBy(r, (x) => x.sold), kept: sumBy(r, (x) => x.kept), disc: sumBy(r, (x) => x.disc), pend: r.filter((x) => x.pending).length, pSold: sumBy(p, (x) => x.sold),
+    return { k, n: nOf(r), sold: sumBy(r, (x) => x.sold), kept: sumBy(r, (x) => x.kept), disc: sumBy(r, (x) => x.disc), pend: r.filter((x) => x.pending).length, pSold: sumBy(p, (x) => x.sold),
       spark: B.map((b) => b.ch[k][M]) }; });
 
   // productos (los nombres de la app se pasan al nombre del menú cuando el producto es uno solo)
@@ -416,7 +440,7 @@ async function ventas() {
   // lo destacado
   const byDay = {}; rows.forEach((r) => (byDay[r.day] = (byDay[r.day] || 0) + r[M]));
   const bestDay = Object.entries(byDay).sort((a, b) => b[1] - a[1])[0];
-  const byHour = {}; rows.forEach((r) => { const h = localHour(r.at); byHour[h] = (byHour[h] || 0) + 1; });
+  const byHour = {}; rows.forEach((r) => { const h = localHour(r.at); byHour[h] = (byHour[h] || 0) + (r.one ?? 1); });
   const peak = Object.entries(byHour).sort((a, b) => b[1] - a[1])[0];
   const grow = cmpOk ? byCh.filter((c) => c.k !== "aliados" && c.pSold > 0 && c.sold > 0).map((c) => ({ ...c, g: c.sold / c.pSold - 1 })).sort((a, b) => b.g - a.g)[0] : null;
   const mainCh = [...byCh].sort((a, b) => b.sold - a.sold)[0];
@@ -469,7 +493,7 @@ async function ventas() {
     const hs = rows.map(hx), lo = Math.min(10, ...hs), hi = Math.max(22, ...hs), H = [];
     for (let h = lo; h <= hi; h++) H.push(h % 24);
     const g = WD.map(() => H.map(() => ({ n: 0, v: 0 })));
-    rows.forEach((r) => { const c = g[wdIdx(r.day)][hx(r) - lo]; c.n++; c.v += r.sold; });
+    rows.forEach((r) => { const c = g[wdIdx(r.day)][hx(r) - lo]; c.n += r.one ?? 1; c.v += r.sold; });
     const mx = Math.max(1, ...g.flat().map((c) => c.n));
     const dayTot = g.map((row) => row.reduce((s, c) => s + c.n, 0)), bestWd = dayTot.indexOf(Math.max(...dayTot));
     return `<div class="panel" style="margin-top:14px">
@@ -521,7 +545,7 @@ async function ventas() {
   const ordersList = [...rows].sort((a, b) => b.at.localeCompare(a.at));
   const ordersTbl = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cuándo</th><th>Canal</th><th>Pedido</th><th>Productos</th><th>Vendido</th><th>Te queda</th></tr></thead><tbody>
     ${ordersList.map((r) => `<tr><td class="tabnum small" style="white-space:nowrap">${n > 1 ? fmtL(r.day, { day: "numeric", month: "short" }) + " · " : ""}${hora(r.at)}</td><td class="small" style="white-space:nowrap">${dot(r.ch)}${esc(CH[r.ch].n)}${r.pending ? `<br><span class="vtag">por confirmar</span>` : ""}</td><td class="small">${esc(r.code || "")}</td>
-      <td class="small">${r.items.map((i) => `${i.q}× ${esc(i.n)}`).join(", ")}</td><td class="tabnum">${money(r.sold)}</td><td class="tabnum"><b>${money(r.kept)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Sin pedidos.</td></tr>`}
+      <td class="small">${r.items.map((i) => `${i.q ? i.q + "× " : ""}${esc(i.n)}`).join(", ")}</td><td class="tabnum">${money(r.sold)}</td><td class="tabnum"><b>${money(r.kept)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Sin pedidos.</td></tr>`}
     </tbody></table></div>`;
   const totalSpark = B.map((b) => b[M]);
   // promedio por día (sin contar hoy, que sigue abierto) / meta del día
@@ -532,7 +556,7 @@ async function ventas() {
       const avg = sumBy(done, (r) => r[M]) / days, pAvg = sumBy(dP, (r) => r[M]) / nDays(pf, pt);
       const dayVals = B.length && group === "dia" ? B.filter((b) => b.k < today).map((b) => dayOnly(b, M)) : [];
       avgCard = `<div class="vkpi vkpi-avg"><div class="vkpi-top"><span class="muted small">Promedio por día</span>${pctPill(avg, pAvg, cmpOk)}</div><b>${money(avg)}</b>
-        <span class="muted small">${(done.length / days).toFixed(1)} pedidos al día${cmpOk ? ` · antes ${money(pAvg)}` : ""}${V.to === today ? " · sin contar hoy" : ""}${sinAl}</span>${spark(dayVals, "#3E7A34")}</div>`;
+        <span class="muted small">${(nOf(done) / days).toFixed(1)} pedidos al día${cmpOk ? ` · antes ${money(pAvg)}` : ""}${V.to === today ? " · sin contar hoy" : ""}${sinAl}</span>${spark(dayVals, "#3E7A34")}</div>`;
     }
   } else if (base) {
     // solo cuenta los días desde la primera venta (antes del relanzamiento no había ventas)
@@ -602,7 +626,7 @@ async function ventas() {
         </div>`).join("")}
       </div>
       <details class="vhow"><summary class="small">¿Cómo se calcula?</summary>
-        <p class="muted small">Se cuenta por el día en que se hizo el pedido. Web y WhatsApp: pedidos pagados, sin cancelados. Apps: pedidos no cancelados. <b>Vendido</b> = productos con sus descuentos (en apps, precio de lista menos los descuentos que paga usted; los que pone la app no cuentan). <b>Te queda</b> = vendido menos la comisión de la app con IVA, la tarifa de Payphone (5,75 % aprox. en tarjeta) y el envío gratis que puso usted. Todavía no resta el costo de los productos ni el empaque. Los pedidos de apps salen <b>por confirmar</b> hasta que la tarea del viernes los cuadra con la factura. Los pedidos de <b>aliados</b> (al por mayor, sin IVA) suman en todo el dinero, pero no en el ticket promedio, el promedio por día ni la meta del día.</p></details>
+        <p class="muted small">Se cuenta por el día en que se hizo el pedido; si tiene anticipo, cada pago suma el día en que entra el dinero (el saldo, cuando se marca cobrado en Cocina) y el pedido se cuenta una sola vez. Web y WhatsApp: pedidos pagados, sin cancelados. Apps: pedidos no cancelados. <b>Vendido</b> = productos con sus descuentos (en apps, precio de lista menos los descuentos que paga usted; los que pone la app no cuentan). <b>Te queda</b> = vendido menos la comisión de la app con IVA, la tarifa de Payphone (5,75 % aprox. en tarjeta) y el envío gratis que puso usted. Todavía no resta el costo de los productos ni el empaque. Los pedidos de apps salen <b>por confirmar</b> hasta que la tarea del viernes los cuadra con la factura. Los pedidos de <b>aliados</b> (al por mayor, sin IVA) suman en todo el dinero, pero no en el ticket promedio, el promedio por día ni la meta del día.</p></details>
       ${pyPending > 0.004 || (ppLast && Number(ppLast.balance_end) > 0.004) ? `<div class="vmoney">💰 Dinero por llegar: ${pyPending > 0.004 ? `<b>${money(pyPending)}</b> de PedidosYa por depositar` : ""}${pyPending > 0.004 && ppLast && Number(ppLast.balance_end) > 0.004 ? " · " : ""}${ppLast && Number(ppLast.balance_end) > 0.004 ? `<b>${money(Number(ppLast.balance_end))}</b> en Payphone sin retirar` : ""}</div>` : ""}
     </div>
 
@@ -612,9 +636,9 @@ async function ventas() {
       <h3 class="group-title" style="margin:0 0 4px">${mName} por ${gName}</h3>
       <p class="muted small" style="margin:0 0 10px">Toque una fila para ver ese ${gName}.</p>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>${cap(gName)}</th><th>Pedidos</th>${chans.map((c) => `<th style="white-space:nowrap">${dot(c)}${esc(CH[c].n)}</th>`).join("")}<th>Total</th><th>Ticket</th></tr></thead><tbody>
-      ${[...B].map((b, i) => ({ b, p: PB[i] })).reverse().filter(({ b }) => b.n || group !== "dia").map(({ b }) => `<tr data-drill="${bRange(b.k).join("|")}" style="cursor:pointer${(group === "dia" && b.k === today) || (group === "semana" && b.k === mondayOf(today)) || (group === "mes" && b.k === today.slice(0, 7)) ? ";background:var(--crema)" : ""}">
+      ${[...B].map((b, i) => ({ b, p: PB[i] })).reverse().filter(({ b }) => b.n || b.sold || group !== "dia").map(({ b }) => `<tr data-drill="${bRange(b.k).join("|")}" style="cursor:pointer${(group === "dia" && b.k === today) || (group === "semana" && b.k === mondayOf(today)) || (group === "mes" && b.k === today.slice(0, 7)) ? ";background:var(--crema)" : ""}">
         <td style="text-transform:capitalize;white-space:nowrap">${esc(bLabel(b.k, true))}${b.pend ? ` <span class="vtag" title="${b.pend} pedidos de apps por confirmar">•</span>` : ""}</td><td class="tabnum">${b.n}</td>
-        ${chans.map((c) => `<td class="tabnum">${b.ch[c].n ? money(b.ch[c][M]) + ` <span class="muted small">· ${b.ch[c].n}</span>` : `<span class="muted">—</span>`}</td>`).join("")}
+        ${chans.map((c) => `<td class="tabnum">${b.ch[c].n || b.ch[c].sold ? money(b.ch[c][M]) + ` <span class="muted small">· ${b.ch[c].n}</span>` : `<span class="muted">—</span>`}</td>`).join("")}
         <td class="tabnum"><b>${money(b[M])}</b></td><td class="tabnum">${b.n > (b.ch.aliados?.n || 0) ? money(dayOnly(b, "sold") / (b.n - (b.ch.aliados?.n || 0))) : "—"}</td></tr>`).join("") || `<tr><td colspan="${chans.length + 4}" class="muted">Sin ventas en este periodo.</td></tr>`}
       </tbody></table></div>
       ${group === "dia" && B.some((b) => !b.n) ? `<p class="muted small" style="margin:8px 0 0">Los días sin pedidos no salen en la tabla (sí en el gráfico).</p>` : ""}
@@ -667,7 +691,7 @@ async function ventas() {
     const b = B[i], p = PB[i], r = bRange(b.k);
     tip.innerHTML = `<b style="text-transform:capitalize">${esc(bLabel(b.k, true))}</b>
       <div class="vtip-big">${money(b[M])} <span class="muted small">${mName.toLowerCase()} · ${b.n} pedido${b.n === 1 ? "" : "s"}</span></div>
-      ${chans.filter((c) => b.ch[c].n).map((c) => `<div class="vtip-row">${dot(c)}${esc(CH[c].n)}<span>${money(b.ch[c][M])} · ${b.ch[c].n}</span></div>`).join("")}
+      ${chans.filter((c) => b.ch[c].n || b.ch[c].sold).map((c) => `<div class="vtip-row">${dot(c)}${esc(CH[c].n)}<span>${money(b.ch[c][M])} · ${b.ch[c].n}</span></div>`).join("")}
       ${cmpOk && p ? `<div class="vtip-row muted"><span class="vprev-key"></span>Antes<span>${money(p[M])} · ${p.n}</span></div>` : ""}
       ${b.pend ? `<div class="small" style="margin-top:4px">${b.pend} de apps por confirmar</div>` : ""}
       ${r && !hover ? `<button class="btn small primary block" type="button" id="vtipGo" style="margin-top:8px">Ver detalle →</button>` : ""}`;
