@@ -169,7 +169,7 @@ async function loadOrders() {
   // added_at marca lo agregado después (Editar pedido); si la columna aún no existe, se carga sin ella
   const q = (items) => sb.from("orders")
     .select(`*, order_items(${items}), riders(full_name,phone)`)
-    .or(`status.in.(${ACTIVE.join(",")}),created_at.gte."${since}",scheduled_for.gte."${new Date().toISOString()}"`)
+    .or(`status.in.(${ACTIVE.join(",")}),created_at.gte."${since}",balance_paid_at.gte."${since}",scheduled_for.gte."${new Date().toISOString()}"`)
     .order("created_at", { ascending: false }).limit(300);
   let { data, error } = await q("id,name,quantity,line_total,options,added_at");
   if (error && /added_at/.test(error.message)) ({ data, error } = await q("id,name,quantity,line_total,options"));
@@ -376,7 +376,7 @@ function render(force = false) {
     const today = new Date().toLocaleDateString("es-EC", { timeZone: "America/Guayaquil" });
     const isToday = (d) => d && new Date(d).toLocaleDateString("es-EC", { timeZone: "America/Guayaquil" }) === today;
     const done = S.orders.filter((o) => o.status === "entregado" && isToday(o.delivered_at));
-    const sales = S.orders.filter((o) => o.payment_status === "pagado" && o.status !== "cancelado" && isToday(o.paid_at)).reduce((s, o) => s + Number(o.subtotal), 0);
+    const sales = S.orders.filter((o) => o.payment_status === "pagado" && o.status !== "cancelado").reduce((s, o) => s + productsPaid(o, isToday), 0);
     const unpaid = S.orders.filter((o) => o.status === "pendiente_pago" && !o.scheduled_for && Date.now() - new Date(o.created_at) < 2 * 3600000);
     const by = (st) => active.filter((o) => st.includes(o.status)).sort((a, b) => new Date(a.eta) - new Date(b.eta));
     const show = (k) => !MOBILE.matches || !S.stage || S.stage === "todos" || S.stage === k;
@@ -721,6 +721,19 @@ function timeState(o) {
   return m < -1 ? "late" : m <= 15 ? "soon" : "ok";
 }
 const balancePending = (o) => Number(o.balance_due) > 0 && !o.balance_paid_at && o.status !== "cancelado";
+// Productos cobrados en un día: cada pago suma el día en que entra el dinero.
+// Con anticipo: el anticipo suma el día que se pagó y el saldo, el día que se marca cobrado (primero productos, el envío al final).
+function productsPaid(o, isDay) {
+  if (!(Number(o.deposit) > 0)) return isDay(o.paid_at) ? Number(o.subtotal) : 0;
+  let left = Math.max(Number(o.subtotal) - Number(o.discount || 0), 0), sum = 0;
+  for (const [amount, at] of [[o.deposit, o.paid_at], [o.balance_due, o.balance_paid_at], [o.extra_paid, o.extra_paid_at]]) {
+    if (!at) continue;
+    const part = Math.min(Math.max(Number(amount || 0), 0), left);
+    left -= part;
+    if (isDay(at)) sum += part;
+  }
+  return Math.round(sum * 100) / 100;
+}
 const extraDue = (o) => (o.status === "cancelado" ? 0 : Math.round(Number(o.extra_due || 0) * 100) / 100);
 function payChip(o) {
   const ex = extraDue(o);
