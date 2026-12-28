@@ -57,7 +57,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=Bebas+Neue&family=Cormorant+Garamond:ital,wght@0,500;1,500;1,700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/assets/app.css">
-<link rel="stylesheet" href="/assets/tienda.css?v=67">
+<link rel="stylesheet" href="/assets/tienda.css?v=68">
 <link rel="stylesheet" href="/assets/account.css">
 <!-- Temporada navideña (se activa sola por fecha; ver assets/temporada.js) -->
 <script src="/assets/pruebas.js?v=9"></script>
@@ -234,6 +234,7 @@
         <!-- Los radios de siempre (tarjeta / transferencia) siguen mandando; los botones solo los marcan -->
         <div hidden><input type="radio" name="pay" value="tarjeta" id="payCard"><input type="radio" name="pay" value="transferencia" id="payTransfer"></div>
         <div class="pay3" role="radiogroup" aria-label="Forma de pago">
+          <button type="button" role="radio" aria-checked="false" data-via="zelle" id="viaZelle" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7v10M14.4 9.2c-.5-.7-1.4-1-2.4-1-1.4 0-2.4.7-2.4 1.8 0 2.5 4.9 1.3 4.9 3.9 0 1.1-1.1 1.9-2.5 1.9-1.1 0-2-.4-2.5-1.2"/></svg><span>Zelle</span></button>
           <button type="button" role="radio" aria-checked="false" data-via="banco"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg><span>Transferencia</span></button>
           <button type="button" role="radio" aria-checked="false" data-via="tarjeta" id="viaCard"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg><span>Tarjeta</span></button>
           <button type="button" role="radio" aria-checked="false" data-via="qr"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg><span>DeUna o PeiGo</span></button>
@@ -327,6 +328,6 @@
 <!-- Saludo de Navidad de Lati: solo el 24 y 25 dic 2026, se apaga solo -->
 <script defer src="/assets/navidad-lati.js?v=1"></script>
 <script type="module" src="/assets/muro-tienda.js?v=15"></script>
-<script type="module" src="/assets/tienda.js?v=103"></script>
+<script type="module" src="/assets/tienda.js?v=104"></script>
 </body>
 </html>

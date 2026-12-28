@@ -1,3 +1,4 @@
+import { usPhone, enUSA } from "./zelle.js?v=1";
 import { sb, api, $, $$, money, esc, hhmm, hm, etaRange, dayLabel, localToISO, todayLocal, toast, mountSocial, ALLERGENS, allergenNames, media, mediaPath } from "./common.js";
 import { openPayphone } from "./payphone.js";
 import { track, markTest } from "./funnel.js";
@@ -1448,7 +1449,7 @@ function openCheckout() {
   $("#viaCard").disabled = !c.card_enabled;
   try { payLast = localStorage.getItem(PAY_KEY); } catch {}
   if (!["tarjeta", "qr", "banco"].includes(payLast) || (payLast === "tarjeta" && !c.card_enabled)) payLast = null;
-  setVia(payLast || (c.card_enabled ? "tarjeta" : "qr"), true);
+  setVia(payLast || (c.card_enabled ? "tarjeta" : "qr"), true); zelleOn = telUSA = paySeen = false;
   // datos guardados del cliente
   try { const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || "{}"); for (const k of ["cName", "cPhone", "cEmail", "address", "reference"]) if (p[k] && !$("#" + k).value) $("#" + k).value = k === "address" ? splitAddr(p[k]) : p[k]; if (p.locLabel && !state.locLabel) setLocLabel(p.locLabel); if (p.lat && !state.loc) state.loc = { lat: p.lat, lng: p.lng }; } catch {}
   OPEN.when = OPEN.addr = OPEN.data = false;
@@ -1894,6 +1895,7 @@ function giftFromSync() {
 }
 $("#giftFromChg").onclick = () => { $("#giftFrom").hidden = false; if (!$("#giftFrom").value) $("#giftFrom").value = $("#giftFromTxt").textContent === "ti" ? "" : $("#giftFromTxt").textContent; $("#giftFrom").focus(); };
 ["cName", "giftFrom", "rName"].forEach((id) => $("#" + id).addEventListener("input", giftFromSync));
+$("#cPhone").addEventListener("input", () => syncZelle());
 ["cName", "cPhone", "cEmail", "address"].forEach((id) => $("#" + id).addEventListener("change", () => renderRows()));
 
 // ---------- resúmenes de una línea con «Cambiar» (cliente que vuelve) ----------
@@ -1932,6 +1934,7 @@ function renderRows() {
   $("#addrRow").hidden = !ac; $("#addrPanel").hidden = ac;
   $("#dataRow").hidden = !dc; $("#dataPanel").hidden = dc;
   $("#coRows").hidden = !wc && !ac && !dc;
+  syncZelle();
 }
 function openPanel(row, focus) {
   const [k, sel] = PANEL[row]; OPEN[k] = true; renderRows();
@@ -1945,17 +1948,30 @@ $$("#coRows [data-open]").forEach((b) => (b.onclick = () => { track("cambiar", {
 const PAY_KEY = "tbs_pago";
 let payVia = null, payLast = null;
 function setVia(v, quiet) {
+  if (v === "zelle" && !zelleOn) v = "tarjeta";
   if (v === "tarjeta" && $("#payCard").disabled) v = "qr";
   payVia = v;
   $("#payCard").checked = v === "tarjeta"; $("#payTransfer").checked = v !== "tarjeta";
   $$(".pay3 [data-via]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.via === v)));
   $("#payNote").textContent = (v === payLast ? "Como la última vez. " : "") +
-    (v === "tarjeta" ? "Pagas con tu tarjeta en la ventana segura de Payphone." : v === "qr" ? "Al confirmar te mostramos el QR de DeUna y el de PeiGo." : "Al confirmar te mostramos los datos de nuestras cuentas.") +
+    (v === "zelle" ? "Al confirmar te mostramos el número para enviar el Zelle." : v === "tarjeta" ? `Pagas con tu tarjeta en la ventana segura de Payphone.${zelleOn ? " Si tu tarjeta de Estados Unidos no pasa, usa Zelle." : ""}` : v === "qr" ? "Al confirmar te mostramos el QR de DeUna y el de PeiGo." : "Al confirmar te mostramos los datos de nuestras cuentas.") +
     ($("#payCard").disabled ? " El pago con tarjeta vuelve muy pronto." : "");
   if (!quiet) track("pago", { again: true, data: { metodo: v === "tarjeta" ? "tarjeta" : "transferencia", via: v } });
   syncPay();
 }
-$$(".pay3 [data-via]").forEach((b) => (b.onclick = () => setVia(b.dataset.via)));
+$$(".pay3 [data-via]").forEach((b) => (b.onclick = () => { paySeen = true; setVia(b.dataset.via); }));
+// Zelle aparece con un número de Estados Unidos o si entran desde allá. Con número de USA queda ya elegido
+// (muchas tarjetas de afuera no pasan), salvo que la persona ya haya tocado otra forma de pago.
+let zelleOn = false, telUSA = false, paySeen = false, desdeUSA = false;
+enUSA().then((us) => { desdeUSA = us; if (us && !$("#checkout").hidden) syncZelle(); });
+function syncZelle() {
+  const tel = usPhone($("#cPhone").value), on = tel || desdeUSA;
+  if (on === zelleOn && tel === telUSA) return;
+  zelleOn = on; telUSA = tel;
+  $("#viaZelle").hidden = !on; $(".pay3").classList.toggle("us", on);
+  if (on && tel && !paySeen) setVia("zelle", true);
+  else setVia((on || payVia !== "zelle") && payVia || "tarjeta", true);
+}
 $("#wantInvoice").onchange = (e) => ($("#invoiceBox").hidden = !e.target.checked);
 function syncPay() { $("#transferBox").hidden = !$("#payTransfer").checked; renderQuote(); if (state.cfg) fillDates(); renderSummary(); }
 $$('input[name="pay"]').forEach((r) => r.addEventListener("change", () => { track("pago", { again: true, data: { metodo: $("#payCard").checked ? "tarjeta" : "transferencia" } }); syncPay(); }));
@@ -2028,7 +2044,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
   try {
     const res = await api("crear", body);
     await saveNewOnes(body);
-    try { localStorage.setItem("tbs_ultimo_pedido", res.tracking_token); localStorage.removeItem(CART_KEY); localStorage.setItem(PAY_KEY, payVia); } catch {}
+    try { localStorage.setItem("tbs_ultimo_pedido", res.tracking_token); localStorage.removeItem(CART_KEY); localStorage.setItem(PAY_KEY, payVia === "zelle" ? "tarjeta" : payVia); } catch {}
     const milNote = !$("#milNoteBox")?.hidden && $("#milNote")?.value.trim();
     if (milNote) sb.rpc("mil_nota", { p_token: res.tracking_token, p_note: milNote }).then(() => {}, () => {});
     track("pedido", { value: res.total, data: { code: res.code, metodo: pay } });
@@ -2037,7 +2053,7 @@ $("#orderForm").addEventListener("submit", async (e) => {
       openPayphone(res.payphone, `Pedido ${res.code} · Total ${money(res.total)}`, res.tracking_token);
     } else {
       // Los datos para pagar (QR o cuenta) solo se muestran a quien ya tiene un pedido
-      location.href = `/pedido?t=${res.tracking_token}&pagar=1&via=${payVia === "qr" ? "deuna" : "banco"}`;
+      location.href = `/pedido?t=${res.tracking_token}&pagar=1&via=${payVia === "qr" ? "deuna" : payVia === "zelle" ? "zelle" : "banco"}`;
     }
   } catch (ex) {
     btn.disabled = false; renderSummary(); err.textContent = ex.message;
