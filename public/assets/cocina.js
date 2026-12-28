@@ -2,9 +2,9 @@ import { markTest } from "./funnel.js";
 markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, api, $, $$, money, esc, hhmm, when, dayLabel, orderRange, toast, waLink, waAttrs, waMode, setWaMode, waAuto, setWaAuto, openWa, fold, STATUS, todayLocal , tableSearch, localToISO } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
-import { renderManual, manualIncoming } from "./manual.js?v=26";
+import { renderManual, manualIncoming } from "./manual.js?v=27";
 import { abrirFactura } from "./factura.js?v=1";
-import { renderQuotes } from "./cotizaciones.js?v=7";
+import { renderQuotes } from "./cotizaciones.js?v=8";
 import { renderRecipes } from "./recetas.js?v=1";
 import { mobileTables } from "./mtables.js?v=4";
 import { themePref, setTheme } from "./theme.js?v=2";
@@ -746,7 +746,7 @@ function payChip(o) {
 function payChipBase(o) {
   if (o.payment_status === "pagado" && balancePending(o)) return `<span class="chip warn">${ICON.pay}Anticipo ${money(o.deposit)} · falta ${money(o.balance_due)}</span>`;
   if (o.payment_status === "pagado") return `<span class="chip ok">${ICON.pay}Pagado${Number(o.balance_due) > 0 ? " (saldo cobrado)" : ""}</span>`;
-  if (o.payment_status === "en_revision") return `<span class="chip warn">${ICON.pay}Transferencia por verificar</span>`;
+  if (o.payment_status === "en_revision") return `<span class="chip warn">${ICON.pay}${o.pay_via === "zelle" ? "Zelle" : "Transferencia"} por verificar</span>`;
   return `<span class="chip warn">${ICON.pay}${o.payment_status === "fallido" ? "Pago fallido" : "Sin pagar"}</span>`;
 }
 function riderChip(o) {
@@ -888,7 +888,7 @@ function card(o) {
           return kv(o.fulfillment === "pickup" ? "Retira" : "Dirección", esc(dir || "—")) + (mapa ? kv("Ubicación", `<a href="https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}" target="_blank" rel="noopener">${esc(mapa)}</a>`) : ""); })()}
         ${o.reference ? kv("Referencia", esc(o.reference)) : ""}
         ${kv("Total", `<b>${money(o.total)}</b> <span class="muted">· envío ${money(o.delivery_fee)}${o.fee_edited ? " (editado)" : ""}</span>`)}
-        ${kv("Pago", o.payment_method === "tarjeta" ? "Tarjeta" : "Transferencia")}
+        ${kv("Pago", o.payment_method === "tarjeta" ? "Tarjeta" : o.pay_via === "zelle" ? "Zelle" : "Transferencia")}
         ${Number(o.deposit) > 0 ? kv("Evento", `anticipo ${money(o.deposit)} · saldo ${money(o.balance_due)}${o.balance_paid_at ? ` cobrado ${hhmm(o.balance_paid_at)}` : " por cobrar"}`) : ""}
         ${o.uber_cost != null ? kv("Uber", `pagado <b>${money(o.uber_cost)}</b> · ${Number(o.delivery_fee) - Number(o.uber_cost) >= 0 ? "sobra" : "pone el negocio"} ${money(Math.abs(Number(o.delivery_fee) - Number(o.uber_cost)))}${o.uber_match_sure === false ? " (emparejado por hora)" : ""}`) : ""}
         ${Number(o.extra_paid) ? kv(Number(o.extra_paid) > 0 ? "Diferencia" : "Devuelto", `${money(Math.abs(Number(o.extra_paid)))}${o.extra_paid_at ? ` · ${hhmm(o.extra_paid_at)}` : ""}${o.extra_ref ? ` · ${esc(o.extra_ref)}` : ""}`) : ""}
@@ -915,7 +915,7 @@ function card(o) {
     </div>
     ${o.status === "pendiente_pago" ? `<div class="confirm-row" data-mpay="${o.id}" hidden>
       <p class="small" style="margin:0;width:100%">¿Cómo pagó los <b>${money(o.total)}</b>? Revisa que el dinero ya esté en la cuenta o en Payphone.</p>
-      <select class="in" data-mpaym="${o.id}" aria-label="Forma de pago"><option value="link">Link de pago Payphone</option><option value="transferencia">Transferencia</option></select>
+      <select class="in" data-mpaym="${o.id}" aria-label="Forma de pago"><option value="link">Link de pago Payphone</option><option value="transferencia">Transferencia</option><option value="zelle"${String(o.customer_phone).startsWith("+1") ? " selected" : ""}>Zelle</option></select>
       <input class="in" placeholder="Referencia o nombre de quien pagó (opcional)" data-mpayr="${o.id}" style="flex:1;min-width:160px">
       <button class="btn small primary" data-act="manualPay" data-id="${o.id}">Sí, ya pagó</button>
     </div>` : ""}
@@ -1003,10 +1003,10 @@ document.addEventListener("click", async (e) => {
     // Pago fuera de la tienda (link de pago o transferencia por WhatsApp): cocina lo marca a mano
     case "manualPayAsk": $(`[data-mpay="${id}"]`).hidden = false; break;
     case "manualPay": {
-      const link = $(`[data-mpaym="${id}"]`).value === "link";
+      const how = $(`[data-mpaym="${id}"]`).value, link = how === "link";
       const note = $(`[data-mpayr="${id}"]`).value.trim().slice(0, 120);
-      const ref = `${link ? "Link de pago Payphone" : "Transferencia"} · marcado en cocina${note ? " · " + note : ""}`;
-      const patch = { payment_status: "pagado", status: "confirmado", paid_at: now, payment_method: link ? "tarjeta" : "transferencia", payment_ref: ref };
+      const ref = `${link ? "Link de pago Payphone" : how === "zelle" ? "Zelle" : "Transferencia"} · marcado en cocina${note ? " · " + note : ""}`;
+      const patch = { payment_status: "pagado", status: "confirmado", paid_at: now, payment_method: link ? "tarjeta" : "transferencia", pay_via: how === "zelle" ? "zelle" : null, payment_ref: ref };
       const group = o.group_id ? S.orders.filter((x) => x.group_id === o.group_id && x.status !== "cancelado") : [o];
       for (const g of group) {
         const { error } = await sb.from("orders").update(patch).eq("id", g.id);
@@ -1063,7 +1063,7 @@ document.addEventListener("click", async (e) => {
     case "cancel": {
       const reason = $(`[data-reason="${id}"]`).value.trim();
       if (!reason) return toast("Escribe el motivo para cancelar.");
-      const refund = o.payment_status === "pagado" && o.payment_method === "tarjeta" ? " Recuerda hacer el reverso en Payphone." : o.payment_status === "pagado" ? " Recuerda devolver la transferencia." : "";
+      const refund = o.payment_status === "pagado" && o.payment_method === "tarjeta" ? " Recuerda hacer el reverso en Payphone." : o.payment_status === "pagado" ? ` Recuerda devolver ${o.pay_via === "zelle" ? "el Zelle" : "la transferencia"}.` : "";
       return upd(id, { status: "cancelado", cancelled_at: now, cancel_reason: reason }, `${o.code} cancelado.${refund}`);
     }
   }
@@ -1453,8 +1453,9 @@ function showReceipt(o, url) {
   }
   const pdf = /\.pdf($|\?)/i.test(o.transfer_receipt_path || "");
   d.innerHTML = `<div class="rcpt-box">
-    <div class="rcpt-head"><b>Comprobante · ${esc(o.code)}</b><span>${money(o.total)}</span><button type="button" class="rcpt-x" data-rclose aria-label="Cerrar">×</button></div>
+    <div class="rcpt-head"><b>${o.pay_via === "zelle" ? "Zelle" : "Comprobante"} · ${esc(o.code)}</b><span>${money(o.total)}</span><button type="button" class="rcpt-x" data-rclose aria-label="Cerrar">×</button></div>
     <div class="rcpt-body">${pdf ? `<iframe src="${esc(url)}" title="Comprobante"></iframe>` : `<img src="${esc(url)}" alt="Comprobante de ${esc(o.code)}" data-rimg>`}</div>
+    ${o.pay_via === "zelle" && o.status === "por_confirmar" ? `<p class="small" style="margin:8px 14px 0"><b>Es Zelle:</b> revisa en la app de tu banco de Estados Unidos que el dinero ya llegó antes de confirmar.</p>` : ""}
     <div class="rcpt-foot">${o.status === "por_confirmar" ? `<button class="btn primary" data-act="confirmPay" data-id="${o.id}">Confirmar pago</button>` : ""}<button type="button" class="btn ghost" data-rclose>Cerrar</button></div>
   </div>`;
   // sin extensión no se sabe si es foto o PDF: si la imagen no carga, se muestra como documento

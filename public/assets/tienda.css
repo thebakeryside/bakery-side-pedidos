@@ -790,6 +790,8 @@ body.in-checkout main { padding-bottom: 24px; }
 /* Cómo pagas */
 .co-k { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
 .pay3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pay3.us { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pay3 button[hidden] { display: none; }
 .pay3 button { min-height: 68px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px 4px; }
 .pay3 button span { font-size: 13px; font-weight: 600; line-height: 1.15; text-align: center; }
 .pay3 button[aria-checked="true"] { border: 2px solid var(--tinta); background: var(--crema); }

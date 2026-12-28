@@ -2,6 +2,7 @@
 import { sb, api, $, $$, money, esc, hhmm, when, toast, waLink, waAttrs, openWa, normPhoneEC, fold, localToISO, todayLocal, parseBank } from "./common.js";
 import { createMap } from "./mapa.js";
 import { openUberTo } from "./uber.js?v=1";
+import { usPhone } from "./zelle.js?v=1";
 import { ticketBlob, shareTicket, envioBlob } from "./ticket.js?v=4";
 import { abrirFactura, facturaError, facturaRow } from "./factura.js?v=1";
 
@@ -1055,7 +1056,7 @@ function done(res, body, paid, delivered = false) {
     : body.scheduled_for ? `Entrega: ${when(body.scheduled_for)}` : st.quote?.eta_if_now ? `Llega aprox. a las ${hhmm(st.quote.eta_if_now)}` : "";
   const msg = `¡Hola ${first}! 🧁 Tu pedido ${res.code} en The Bakery Side:\n${lines}\n${body.pickup ? "" : `Envío: ${(res.delivery_promo || st.qt) && !Number(res.delivery_fee) ? "¡gratis! 🎁" : money(res.delivery_fee)}\n`}${body.add_iva ? `IVA 15 %: ${money(ivaNow())}\n` : ""}Total: ${money(res.total)}\n${whenTxt}\n\n` +
     (res.deposit != null ? `Recibimos tu anticipo de ${money(res.deposit)}, ¡gracias! 🎉 El saldo de ${money(res.balance_due)} se paga el día del evento, antes de la entrega.\nSigue tu pedido aquí: ${link}`
-      : paid ? `¡Pago recibido, gracias! Sigue tu pedido aquí: ${link}` : `Paga aquí con tarjeta, transferencia, PeiGo o DeUna y sigue tu pedido: ${link}`);
+      : paid ? `¡Pago recibido, gracias! Sigue tu pedido aquí: ${link}` : `Paga aquí con ${usPhone(body.customer_phone) ? "Zelle, " : ""}tarjeta, transferencia, PeiGo o DeUna y sigue tu pedido: ${link}`);
   $("#mForm").hidden = true;
   if ($("#mBar")) $("#mBar").remove();
   $("#mDone").innerHTML = `

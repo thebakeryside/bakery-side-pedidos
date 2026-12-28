@@ -193,6 +193,8 @@ export default {
     if (url.pathname.startsWith("/media/")) {
       try { return await media(request, url, ctx); } catch { return Response.redirect(MEDIA_ORIGIN + url.pathname.slice(7) + url.search, 302); }
     }
+    // País de quien visita (lo da Cloudflare): sirve para ofrecer Zelle a quien compra desde Estados Unidos
+    if (url.pathname === "/pais") return new Response(JSON.stringify({ c: request.cf?.country || null }), { headers: { "content-type": "application/json", "cache-control": "private, no-store" } });
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const asset = await env.ASSETS.fetch(request);
     if (request.method !== "GET" || !asset.ok) return asset;

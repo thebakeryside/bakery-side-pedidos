@@ -4,6 +4,7 @@ import { sb, api, $, money, esc, toast, hhmm, when, dayLabel, orderRange, parseB
 const S = (key, normal, vars) => globalThis.TBS_SEASON?.t?.(key, normal, vars) ?? normal;
 const SS = (key, i, normal) => { const v = S(key, null); return Array.isArray(v) && v[i] != null ? v[i] : normal; };
 import { openPayphone } from "./payphone.js";
+import { enUSA, fmtUS } from "./zelle.js?v=1";
 import { celebrar, campanita, desbloquearSonido } from "./celebra.js?v=9";
 import { currentUser, loadAccount, signInWithGoogle, STAMPS_TOTAL } from "./account.js";
 
@@ -251,11 +252,17 @@ function render(o) {
     const seg = (alt) => {
       $("#segCard").setAttribute("aria-selected", !alt); $("#segAlt").setAttribute("aria-selected", alt);
       $("#altPay").hidden = !alt; $("#cardPay").hidden = alt; $("#err").textContent = "";
-      if (alt && !loaded) { loaded = true; api("pago_info", { tracking_token: token }).then(renderPayOptions).catch((e) => { loaded = false; $("#payPane").innerHTML = `<p class="err">${esc(e.message)}</p>`; }); }
+      if (alt && !loaded) { loaded = true; Promise.all([api("pago_info", { tracking_token: token }), zelle()]).then(([i, z]) => renderPayOptions({ ...i, zelle: z })).catch((e) => { loaded = false; $("#payPane").innerHTML = `<p class="err">${esc(e.message)}</p>`; }); }
     };
     $("#segCard").onclick = () => seg(false);
     $("#segAlt").onclick = () => seg(true);
     if (wantAlt) seg(true);
+    // Zelle (número de Estados Unidos o visita desde allá): si la tarjeta no pasó, se abre solo
+    zelle().then((z) => {
+      if (!z || !$("#segAlt")) return;
+      $("#segAlt b").textContent = "Zelle"; $("#segAlt small").textContent = "También transferencia";
+      if (o.payment_status === "fallido") { $(".payseg").insertAdjacentHTML("beforebegin", `<p class="small" style="margin:0 0 10px">Algunas tarjetas de Estados Unidos no pasan con Payphone. Puedes pagar con <b>Zelle</b>.</p>`); if (!wantAlt) seg(true); }
+    });
     $("#receipt").onchange = () => {
       const f = $("#receipt").files[0];
       $(".drop-empty").hidden = !!f; $(".drop-full").hidden = !f; $("#drop").classList.toggle("has", !!f);
@@ -273,6 +280,8 @@ function render(o) {
         const up = await api("subir", { tracking_token: token });
         const { error } = await sb.storage.from("comprobantes").uploadToSignedUrl(up.path, up.token, f, { contentType: f.type || "image/jpeg" });
         if (error) throw new Error("No pudimos subir la foto. Intenta de nuevo.");
+        const conZelle = $("#payTabs [aria-selected=true]")?.dataset.k === "zelle";
+        if (conZelle) await sb.rpc("zelle_marca", { p_token: token, p_on: true }).then(() => {}, () => {});
         await api("comprobante", { tracking_token: token, path: up.path });
         history.replaceState(null, "", `/pedido?t=${token}`);
         await load();
@@ -296,10 +305,16 @@ const bankColor = (n) => (BANK_COLORS.find(([re]) => re.test(n)) || [0, "#C68A4E
 const bankInitial = (n) => (String(n).replace(/^banco\s+(del?\s+)?/i, "")[0] || "B").toUpperCase();
 const bankSort = (n) => String(n).replace(/^banco\s+(del?\s+)?/i, "");
 
-// Opciones para pagar sin tarjeta: transferencia, QR de PeiGo y QR de DeUna
+// Datos de Zelle: la base solo los da si el pedido está sin pagar y es de alguien de Estados Unidos
+async function zelle() {
+  try { const { data } = await sb.rpc("zelle_info", { p_token: token, p_us: await enUSA() }); return data?.number ? data : null; } catch { return null; }
+}
+
+// Opciones para pagar sin tarjeta: Zelle (USA), transferencia, QR de PeiGo y QR de DeUna
 function renderPayOptions(info) {
   const opts = [];
   const bank = parseBank(info.bank_info);
+  if (info.zelle) opts.push(["zelle", "Zelle"]);
   if (bank && bank.accounts.length) opts.push(["banco", "Transferencia directa"]);
   if (info.qr?.peigo) opts.push(["peigo", "PeiGo"]);
   if (info.qr?.deuna) opts.push(["deuna", "DeUna"]);
@@ -307,6 +322,16 @@ function renderPayOptions(info) {
   if (!opts.length) { $("#payTabs").innerHTML = ""; $("#payPane").innerHTML = `<p class="muted small">Escríbenos por WhatsApp y te enviamos cómo pagar.</p>`; return; }
   const show = (k) => {
     $("#payTabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", b.dataset.k === k));
+    if (k === "zelle") {
+      const z = info.zelle, cp = (v, lbl) => `<button type="button" class="copy" data-copy="${esc(v)}" aria-label="Copiar ${esc(lbl)}">Copiar</button>`;
+      $("#payPane").innerHTML = `<div class="bank">
+        <div class="bank-who"><span class="lbl">Envía el Zelle a este número</span><span class="row"><b class="tabnum" style="font-size:20px;color:var(--text)">${esc(fmtUS(z.number))}</b>${cp(String(z.number).replace(/\D/g, ""), "número de Zelle")}</span>${z.name ? `<span class="small">A nombre de <b style="font-size:inherit">${esc(z.name)}</b></span>` : ""}</div>
+        <p class="bank-amt">Monto exacto <b class="tabnum">${money(info.total)}</b> · En la nota (memo) escribe <b>${esc(info.code)}</b> ${cp(info.code, "código del pedido")}</p>
+        <p class="muted small" style="margin:0">Hazlo desde la app de tu banco de Estados Unidos.</p>
+      </div>`;
+      $("#payPane").querySelectorAll("[data-copy]").forEach((b) => (b.onclick = () => navigator.clipboard?.writeText(b.dataset.copy).then(() => { b.textContent = "Copiado"; setTimeout(() => (b.textContent = "Copiar"), 1600); })));
+      return;
+    }
     if (k === "banco") {
       // Transferencia dentro del mismo banco: solo nombre y correo (sin cédula)
       const copyBtn = (v, lbl) => `<button type="button" class="copy" data-copy="${esc(v)}" aria-label="Copiar ${esc(lbl)}">Copiar</button>`;

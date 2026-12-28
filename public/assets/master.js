@@ -2,10 +2,10 @@ import { markTest } from "./funnel.js";
 markTest(); // este navegador es del equipo: no cuenta en el embudo de la web
 import { sb, $, $$, money, esc, toast, parseBank, ALLERGENS, tableSearch, media, mediaPath } from "./common.js";
 import { requireLogin, loginHTML } from "./auth.js";
-import { renderManual } from "./manual.js?v=26";
+import { renderManual } from "./manual.js?v=27";
 import { abrirFactura } from "./factura.js?v=1";
 import { costos } from "./costos.js";
-import { renderQuotes } from "./cotizaciones.js?v=7";
+import { renderQuotes } from "./cotizaciones.js?v=8";
 import { renderGastos } from "./gastos.js?v=1";
 import { renderAliados } from "./aliados-master.js?v=5";
 import { renderMuro } from "./muro.js?v=2";
@@ -1200,6 +1200,7 @@ async function ajustes() {
   const { data: s, error } = await sb.from("settings").select("*").single();
   if (error) return ($("#view").innerHTML = `<p class="err">${esc(error.message)}</p>`);
   const bankData = parseBank(s.bank_info);
+  const { data: z, error: zErr } = await sb.from("pagos_privados").select("*").maybeSingle();
   const f = (id, label, val, type = "text", extra = "") => `<div><label class="f" for="${id}">${label}</label><input class="in" id="${id}" type="${type}" value="${esc(val ?? "")}" ${extra}></div>`;
   $("#view").innerHTML = `
     <form class="panel" id="setForm" novalidate>
@@ -1264,6 +1265,9 @@ async function ajustes() {
       </div>
       <div id="bankRows" class="bank-rows"></div>
       <button class="btn small" type="button" id="addBank" style="margin-top:6px">+ Agregar cuenta</button>
+      <h3 class="group-title">Zelle (clientes de Estados Unidos)</h3>
+      <p class="muted small" style="margin:0 0 8px">Sale solo si el cliente pone un número +1 o entra desde Estados Unidos, y únicamente con un pedido sin pagar. Deja el número vacío para apagarlo.</p>
+      <div class="form-grid">${f("sZNum", "Número de Zelle", z?.zelle_number, "tel")}${f("sZName", "Nombre que sale en Zelle", z?.zelle_name)}</div>
       <button class="btn primary" style="margin-top:14px">Guardar ajustes</button>
     </form>`;
   // Igual que el servidor: base + km hasta el corte + km lejanos, redondeado hacia arriba a $0,25
@@ -1311,6 +1315,10 @@ async function ajustes() {
     };
     const { error } = await sb.from("settings").update(patch).eq("id", true);
     if (error) return rpcErr(error);
+    if (!zErr) {
+      const { error: ze } = await sb.from("pagos_privados").upsert({ id: true, zelle_number: $("#sZNum").value.replace(/\D/g, "") || null, zelle_name: $("#sZName").value.trim() || null, updated_at: new Date().toISOString() });
+      if (ze) return rpcErr(ze);
+    }
     toast("Ajustes guardados");
   };
 }
