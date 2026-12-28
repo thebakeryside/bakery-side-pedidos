@@ -759,11 +759,13 @@ async function topUpStamps(orderId: string) {
 
 // ---------- acciones ----------
 const actions: Record<string, (b: any, user: User) => Promise<unknown>> = {
-  async config() {
+  async config(_b, user) {
+    const team = await isStaff(user); // el punto exacto de la cocina solo lo ve el equipo
+    const near = (n: number | null) => (n == null || team ? n : Math.round(Number(n) * 100) / 100);
     const s = await getSettings();
     return {
       ...todayHours(s), store_open: s.store_open,
-      slot_minutes: s.slot_minutes, kitchen: { lat: s.kitchen_lat, lng: s.kitchen_lng },
+      slot_minutes: s.slot_minutes, kitchen: { lat: near(s.kitchen_lat), lng: near(s.kitchen_lng) },
       fee: { base: s.fee_base, included_km: s.fee_included_km, per_km: s.fee_per_km },
       free_ship: { min: Number(s.free_ship_min ?? 0), max_km: Number(s.free_ship_max_km ?? 0), welcome_min: Number(s.welcome_ship_min ?? 0), welcome_max_km: welcomeCap(s) },
       max_km: s.max_km, whatsapp: s.whatsapp_number,
@@ -1037,7 +1039,8 @@ const actions: Record<string, (b: any, user: User) => Promise<unknown>> = {
     const o = await orderByToken(b.tracking_token);
     if (o.payment_status === "pagado" || o.status === "cancelado") fail("Este pedido ya no necesita pago.");
     const s = await getSettings();
-    return { code: o.code, total: await groupTotal(o), bank_info: s.bank_info, qr: await payQrs() };
+    const { data: pv } = await db.from("pagos_privados").select("*").maybeSingle();
+    return { code: o.code, total: await groupTotal(o), bank_info: (pv as any)?.bank_info ?? s.bank_info, qr: await payQrs() };
   },
 
   // Permiso para subir un comprobante a un pedido aún no pagado
@@ -1066,11 +1069,14 @@ const actions: Record<string, (b: any, user: User) => Promise<unknown>> = {
   },
 };
 
+// Lo que llega de internet no puede traer campos internos (_quoteCart, _no_welcome…): solo los pone el servidor.
+const publico = (b: any) => (b && typeof b === "object" && !Array.isArray(b) ? Object.fromEntries(Object.entries(b).filter(([k]) => !k.startsWith("_"))) : {}) as any;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
   try {
-    const body = await req.json().catch(() => ({}));
+    const body = publico(await req.json().catch(() => ({})));
     const fn = actions[String(body.action)];
     if (!fn) return json({ error: "Acción desconocida" }, 400);
     return json(await fn(body, await userFrom(req)));

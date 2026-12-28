@@ -187,8 +187,15 @@ async function llms(asset) {
   });
 }
 
+// Cabeceras de seguridad para todas las páginas: siempre https, sin mostrarse dentro de otra web y sin adivinar tipos de archivo.
+const SEG = { "strict-transport-security": "max-age=31536000", "x-content-type-options": "nosniff", "x-frame-options": "SAMEORIGIN", "referrer-policy": "strict-origin-when-cross-origin" };
+const seguro = (res) => { const out = new Response(res.body, res); for (const [k, v] of Object.entries(SEG)) out.headers.set(k, v); return out; };
+
 export default {
-  async fetch(request, env, ctx) {
+  async fetch(request, env, ctx) { return seguro(await responder(request, env, ctx)); },
+};
+
+async function responder(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith("/media/")) {
       try { return await media(request, url, ctx); } catch { return Response.redirect(MEDIA_ORIGIN + url.pathname.slice(7) + url.search, 302); }
@@ -215,5 +222,4 @@ export default {
     } catch {
       try { return withHotfix(asset); } catch { return asset; }
     }
-  },
-};
+}
