@@ -16,7 +16,7 @@
   var MSG = eve ? "Gracias por endulzar nuestro 2026. Que el 2027 te llegue lleno de abrazos y sueños cumplidos." : "Que este 2027 te sobren los abrazos, los sueños cumplidos y las cositas dulces.";
   var REST = eve
     ? (hm < "16:00" ? "Hoy recibimos pedidos hasta las <b>16h00</b>.<br>Mañana abrimos de <b>10h30 a 22h30</b>." : "Mañana abrimos de <b>10h30 a 22h30</b>.")
-    : (hm < "22:30" ? "Hoy abrimos de <b>10h30 a 22h30</b>." : "Mañana abrimos desde las <b>8h30</b>.");
+    : "Hoy descansamos. Agenda tu antojito desde mañana, <b>sábado 2</b>.";
   var STAY = 7500;
 
   var CSS = `
