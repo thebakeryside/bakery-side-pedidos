@@ -884,14 +884,13 @@ function renderPicks() {
   el.innerHTML = top.length ? `<section class="picks" aria-labelledby="pkT"><div class="pk-head"><h2 id="pkT" class="display">Las más pedidas</h2><button type="button" class="pk-all" data-gf="menu">Ver todo</button></div><div class="pk-row">${top.map(card).join("")}</div></section>` : "";
   void fam;
 }
-// Prueba social en «Las más pedidas» (14 dic, estilo Amazon «100+ bought in past month» + DoorDash «#1 Most liked»):
-// cifra REAL de los últimos 30 días (menu_rank), redondeada hacia abajo; con menos de 20 no se muestra número.
+// Etiqueta en «Las más pedidas» según ventas REALES de los últimos 30 días (menu_rank), sin mostrar la cantidad;
+// con menos de 20 vendidas no sale etiqueta.
 function pkProof(p) {
   const n = sold(p); if (n < 20) return "";
-  const r = n >= 100 ? Math.floor(n / 50) * 50 : Math.floor(n / 10) * 10;
   const pos = [...topTwo()].indexOf(p.id);
-  // dos líneas iguales en todas: qué es (negrita) y la cifra
-  const line = (t, c = "") => `<span class="pk-proof${c}"><b>${t}</b><span>+${r} ${isNuevo(p) ? "desde que salió" : "este mes"}</span></span>`;
+  // 1 ene 2027: solo la etiqueta, sin cantidades vendidas
+  const line = (t, c = "") => `<span class="pk-proof${c}"><b>${t}</b></span>`;
   if (isNuevo(p)) return line("✨ Nueva", " pk-new");
   if (pos >= 0) return line(`#${pos + 1} más pedida`);
   if (p.seasonal) return line("🎄 Favorita navideña", " pk-xm");
